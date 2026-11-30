@@ -340,6 +340,8 @@ html:lang(en) .ev .time b { font-size: 14px; line-height: 1.5; }
 .welcome .btn.go { width: 100%; margin-top: 16px; min-height: 50px; font-size: 17px; background: var(--go); }
 .welcome .seg { margin-top: 0; }
 body.fresh .tabs, body.fresh #add-pill { display: none; }
+/* Until the app has read what it keeps and put up its first screen, the frame around the screens waits. */
+body.starting .tabs, body.starting #add-pill { visibility: hidden; }
 
 /* A question, and a few words at the foot */
 dialog.ask-box { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--ink); padding: 18px; width: min(420px, calc(100vw - 40px)); }
@@ -352,7 +354,7 @@ dialog.ask-box .links { justify-content: flex-end; margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
 </head>
-<body>
+<body class="starting">
 <header class="top"><div class="wrap">
   <a class="brand" href="#/" aria-label="イベント予定帳 ホーム" data-t-label="top.home">
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#8FCDF7"/><rect x="13" y="17" width="38" height="34" rx="7" fill="#fff"/><path d="M13 24a7 7 0 0 1 7-7h24a7 7 0 0 1 7 7v4H13z" fill="#FFD166"/><rect x="22" y="11" width="5" height="12" rx="2.5" fill="#fff" stroke="#1F82D0" stroke-width="2"/><rect x="37" y="11" width="5" height="12" rx="2.5" fill="#fff" stroke="#1F82D0" stroke-width="2"/><path d="M32 31.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="#1F82D0"/></svg>

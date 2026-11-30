@@ -135,6 +135,7 @@ function route(keepPlace) {
   const tab = TABS[view] || 'home';
   for (const a of document.querySelectorAll('.tabs a')) { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   document.body.classList.toggle('fresh', fresh());
+  document.body.classList.remove('starting');
   if (keepPlace) window.scrollTo(0, y); else if (nav.lastPath !== pathname) window.scrollTo(0, 0);
   nav.lastPath = pathname; nav.lastHash = location.hash;
   /* What was read is on the screen now. */
@@ -179,4 +180,5 @@ try {
 } catch (e) {
   /* What went wrong is shown, not hidden: nothing is sent anywhere, so it can only be read here. */
   main.replaceChildren(h('div', { class: 'empty' }, h('b', { text: 'Could not start / 起動できませんでした' }), String((e && e.stack) || e)));
+  document.body.classList.remove('starting');
 }

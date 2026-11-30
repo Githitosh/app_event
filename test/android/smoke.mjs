@@ -25,7 +25,8 @@ assert.ok(apk, 'give the path of the APK');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6 }).trim();
 const sh = cmd => { try { return adb('shell', cmd); } catch (e) { return String(e.stdout || '').trim(); } };
-const shot = name => { if (!shots) return; mkdirSync(shots, { recursive: true }); writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })); };
+/* A picture of the screen, a moment after the app drew it (the emulator shows a frame late). */
+const shot = async name => { if (!shots) return; await sleep(900); mkdirSync(shots, { recursive: true }); writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })); };
 const step = async (name, run) => { const t = Date.now(); process.stdout.write(`· ${name} … `); await run(); console.log(`ok (${((Date.now() - t) / 1000).toFixed(1)}s)`); };
 const within = (ms, what, promise) => Promise.race([promise, new Promise((x, no) => setTimeout(() => no(new Error(`${what}: no answer in ${ms / 1000}s`)), ms))]);
 
@@ -125,10 +126,8 @@ try {
     assert.deepEqual([about.platform, about.native, about.at.replace(/#.*$/, '')], ['android', true, 'https://localhost/']);
     assert.equal(await waitFor('.welcome h1'), 'イベント予定帳へようこそ');
     assert.equal(await page(() => getComputedStyle(document.querySelector('.tabs')).display), 'none');
-    shot('01-welcome');
-    /* Android's own views of the app's window: the web view and what holds it, nothing drawn over it. */
-    const views = sh('dumpsys activity top').split('\n').filter(l => /^\s+(?:\S+\.)?[A-Z]\w*(?:\$\w+)?\{[0-9a-f]+ [VIG]/.test(l)).map(l => l.replace(/\{[0-9a-f]+ /, '{').trimEnd());
-    console.log('\n   views:\n' + views.slice(0, 24).join('\n'));
+    await shot('01-welcome');
+
   });
 
   await step('the room the phone keeps for its bars is known to the page: nothing of the app is under them', async () => {
@@ -141,7 +140,7 @@ try {
     console.log('\n  ', room);
     assert.match(room.top, /^\d+px$/);                         // Capacitor has told the page
     assert.ok(room.bar >= parseInt(room.top, 10) && room.tabs >= parseInt(room.bottom, 10), 'the app is under a bar');
-    shot('02-home-empty');
+    await shot('02-home-empty');
   });
 
   await step('the agreement is in the phone\'s own storage (SharedPreferences)', async () => {
@@ -171,7 +170,7 @@ try {
     assert.equal(await count('.idol'), 2);
     await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('#main > .box details.ev h3'), 'サンプルフェス 冬の陣');
-    shot('03-calendar');
+    await shot('03-calendar');
   });
 
   await step('an event is corrected by hand, with a note', async () => {
@@ -182,7 +181,7 @@ try {
     await click('.edit .save');
     assert.equal(await waitFor('details.ev[open] .tags .hand'), '編集済み');
     assert.equal(await text('details.ev[open] h3'), '直した題名');
-    shot('04-edited');
+    await shot('04-edited');
   });
 
   await step('the app is stopped and started again, still in flight mode: everything is there', async () => {
@@ -201,7 +200,7 @@ try {
     await click('#main > .box details.ev summary');
     assert.match(await text('details.ev[open] > .body > .facts'), /B列 12番/);
     assert.match(await text('details.ev[open] .was'), /サンプルフェス 冬の陣/);
-    shot('05-after-restart-offline');
+    await shot('05-after-restart-offline');
   });
 
   await step('English: the words, and the calendar of the United States', async () => {
@@ -212,7 +211,7 @@ try {
     assert.equal(await text('.tabs a[data-tab="calendar"] span'), 'Calendar');
     await go('#/calendar');
     assert.equal(await waitFor('.cal-head .cal-wd'), 'Sun');
-    shot('06-calendar-english');
+    await shot('06-calendar-english');
     await go('#/settings');
     await waitFor('#set-lang');
     await click('#set-lang button[data-value="ja"]');
@@ -269,7 +268,7 @@ try {
     assert.match(made, new RegExp(`event-${D1}\\.ics`));
     assert.match(made, /BEGIN:VCALENDAR[\s\S]*SUMMARY:直した題名[\s\S]*END:VCALENDAR/);
     assert.match(focus, /Chooser|Resolver/);
-    shot('07-share-sheet');
+    await shot('07-share-sheet');
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     await sleep(1500);
   });
@@ -310,7 +309,7 @@ try {
   if (said.length) console.log('written to the console as errors (shown, not counted):\n  ' + [...new Set(said)].join('\n  '));
   console.log('all ok');
 } catch (e) {
-  try { shot('99-failed'); } catch (x) { /* the phone is gone */ }
+  try { await shot('99-failed'); } catch (x) { /* the phone is gone */ }
   console.error('\nFAILED\n', e);
   console.error('\nin front: ' + sh('dumpsys window | grep mCurrentFocus'));
   console.error('\nerrors in the app:\n' + trouble.join('\n') + '\nwritten to its console:\n' + [...new Set(said)].join('\n'));
