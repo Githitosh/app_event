@@ -19,7 +19,7 @@
 
    EVENTBOOK_EMULATOR_FLAGS: more words for the emulator (the tests start it with no window). */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, openSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, openSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,7 +48,7 @@ function run(cmd, args, opt = {}) {
   if (r.error) stop(`${cmd} を実行できませんでした：${r.error.message}`);
   return r.status;
 }
-const out = (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8' }); return `${r.stdout || ''}${r.stderr || ''}`; };
+const out = (cmd, args, more = {}) => { const r = spawnSync(cmd, args, { encoding: 'utf8', env: { ...process.env, ...more } }); return `${r.stdout || ''}${r.stderr || ''}`; };
 
 /* ---------- where Android's tools are ---------- */
 function sdkDir() {
@@ -70,6 +70,18 @@ function javaHome() {
   stop('JDK 21 が見つかりません。Android Studio を入れると一緒に入ります（https://developer.android.com/studio）。\n  すでに入っているのにこの文が出るときは、環境変数 JAVA_HOME に JDK 21 の場所を入れてください。');
 }
 
+/* Where the virtual devices are kept. The tool that makes them and the emulator that runs them do not
+   always look in the same folder (on Linux, with XDG_CONFIG_HOME set, the first writes under
+   ~/.config/.android and the second reads ~/.android), so both are told the same one: the folder that has
+   virtual devices in it, else the usual ~/.android/avd. Left alone when the owner has set it. */
+function avdHome() {
+  if (['ANDROID_AVD_HOME', 'ANDROID_USER_HOME', 'ANDROID_SDK_HOME', 'ANDROID_EMULATOR_HOME'].some(k => process.env[k])) return {};
+  const places = [path.join(os.homedir(), '.android', 'avd'), process.env.XDG_CONFIG_HOME && path.join(process.env.XDG_CONFIG_HOME, '.android', 'avd')].filter(Boolean);
+  const home = places.find(d => existsSync(d) && readdirSync(d).some(f => f.endsWith('.ini'))) || places[0];
+  mkdirSync(home, { recursive: true });
+  return { ANDROID_AVD_HOME: home };
+}
+
 /* ---------- 1. the web side into the Android project ---------- */
 say('アプリの中身を作っています（src/ → www/ → android/）');
 if (run(process.execPath, [path.join(root, 'scripts', 'build.mjs')])) stop('www/ を作れませんでした。');
@@ -80,14 +92,14 @@ const sdk = sdkDir();
 if (!sdk) stop('Android SDK が見つかりません。Android Studio を入れて一度起動すると、SDK も入ります（https://developer.android.com/studio）。\n  別の場所に入れてあるときは、環境変数 ANDROID_HOME にその場所を入れてください。');
 const adb = path.join(sdk, 'platform-tools', exe('adb')), emulator = path.join(sdk, 'emulator', exe('emulator'));
 const java = javaHome();
-const env = { ANDROID_HOME: sdk, ...(java ? { JAVA_HOME: java } : {}) };
+const env = { ANDROID_HOME: sdk, ...(java ? { JAVA_HOME: java } : {}), ...avdHome() };
 const devices = () => out(adb, ['devices']).split('\n').slice(1).map(l => l.trim().split(/\s+/)).filter(p => p[1] === 'device').map(p => p[0]);
 
 /* ---------- 2. a device ---------- */
 /* The virtual devices this computer has. When it has none and the SDK's command-line tools are there, one is made. */
 function virtualDevice() {
   if (!existsSync(emulator)) stop('Android のエミュレータが入っていません。Android Studio の「SDK Manager → SDK Tools」で「Android Emulator」にチェックを入れてください。');
-  const list = () => out(emulator, ['-list-avds']).split('\n').map(l => l.trim()).filter(l => /^[\w.-]+$/.test(l));
+  const list = () => out(emulator, ['-list-avds'], env).split('\n').map(l => l.trim()).filter(l => /^[\w.-]+$/.test(l));
   const wanted = value('avd');
   if (wanted) return list().includes(wanted) ? wanted : stop(`仮想デバイス「${wanted}」がありません。あるのは：${list().join('、') || '（なし）'}`);
   if (list().length) return list()[0];

@@ -50,6 +50,10 @@ jobs:
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # The tool that makes a virtual device and the emulator that runs it are told the same folder
+      # (on these machines they would not look in the same one by themselves).
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     strategy:
       fail-fast: false
       matrix:
@@ -73,11 +77,13 @@ jobs:
           SDK="$ANDROID_HOME"
           export ADB="$SDK/platform-tools/adb"
           IMAGE="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME"
           set +o pipefail   # "yes" is cut off when the installer has heard enough
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           set -o pipefail
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n eventbook -k "$IMAGE" -d pixel_6
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          "$ADB" start-server
           nohup "$SDK/emulator/emulator" -avd eventbook -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 3072 > emulator.log 2>&1 &
           ls -l /dev/kvm && "$SDK/emulator/emulator" -accel-check
           timeout 180 "$ADB" wait-for-device || { echo "the emulator did not come up:"; tail -n 60 emulator.log; exit 1; }
@@ -116,6 +122,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Made without saying where: on this machine that is ~/.config/.android/avd, where the emulator
+      # would not look by itself. The script has to find it there.
       - name: A virtual device, as Android Studio would have made one (not started)
         run: |
           SDK="$ANDROID_HOME"
