@@ -1,0 +1,96 @@
+/* The reader's own copy of everything, as a file, and back. Accounts and events are made up. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pack, unpack, join, settingsFrom, FORMAT, VERSION } from '../src/lib/backup.mjs';
+
+const item = (h, id, date, more = {}) => ({
+  found: { date, until: '', open: '17:30', start: '18:00', turn: '', title: 'サンプルライブ', auto: false, venue: '新宿BLAZE', pref: '東京都', price: '', kind: 'ライブ', ...more },
+  src: { h, post: `https://x.com/${h}/status/${id}`, at: '2026-11-29T03:00:00.000Z', text: '12/5(土) サンプルライブ', ticket: 'https://t.livepocket.jp/e/s', link: '', pics: ['https://pbs.twimg.com/media/AbCdEf123456?format=jpg&name=small'] },
+});
+const state = () => ({
+  accounts: [{ h: 'sample_idol', name: 'さんぷる', added: '2026-11-29' }, { h: 'Sample_Actor', name: '', added: '2026-11-30' }],
+  cache: { sample_idol: { v: 6, at: 1000, tried: 1000, name: 'さんぷる', list: [item('sample_idol', '101', '2026-12-05')], state: '', pending: [{ id: '9' }] }, gone: { at: 5, list: [] } },
+  edits: { '101:2026-12-05': { title: '直した題名', memo: 'メモ', at: 2000 }, '102:2026-12-06': { hidden: true, at: 2100 } },
+  settings: { lang: 'en', weekStart: 'sun', holidays: 'jp', pictures: false, eve: true, morning: false, bogus: 1 },
+  gcal: { sent: { '101:2026-12-05': { at: 3000, sig: 'a|b' } }, later: { '102:2026-12-06': 3100 } },
+});
+
+test('a backup holds the favourites, what was read of them, the corrections, the settings and the calendar marks', () => {
+  const file = pack(state(), Date.parse('2026-11-30T01:02:03Z'), '1.0.0');
+  assert.deepEqual([file.format, file.version, file.exportedAt, file.app], [FORMAT, VERSION, '2026-11-30T01:02:03.000Z', '1.0.0']);
+  assert.deepEqual(Object.keys(file.cache), ['sample_idol']);          // only what belongs to a favourite
+  assert.equal('pending' in file.cache.sample_idol, false);            // pictures still to be read are read again
+  assert.equal('bogus' in file.settings, false);
+  const back = unpack(JSON.stringify(file));
+  assert.equal(back.ok, true);
+  assert.deepEqual(back.data.accounts, state().accounts);
+  assert.deepEqual(back.data.cache.sample_idol.list, state().cache.sample_idol.list);
+  assert.deepEqual(back.data.edits, state().edits);
+  assert.deepEqual(back.data.settings, { lang: 'en', weekStart: 'sun', holidays: 'jp', pictures: false, eve: true, morning: false });
+  assert.deepEqual(back.data.gcal, state().gcal);
+});
+
+test('a file that is not a backup is not read', () => {
+  assert.deepEqual(unpack('not json'), { ok: false, why: 'notjson' });
+  assert.deepEqual(unpack('{"accounts":[]}'), { ok: false, why: 'format' });
+  assert.deepEqual(unpack('[1,2]'), { ok: false, why: 'format' });
+  assert.deepEqual(unpack(JSON.stringify({ format: FORMAT, version: VERSION + 1 })), { ok: false, why: 'newer' });
+  assert.deepEqual(unpack(JSON.stringify({ format: FORMAT })), { ok: false, why: 'newer' });
+});
+
+test('a file from outside may hold anything: only what has the right shape comes in', () => {
+  const bad = {
+    format: FORMAT, version: 1,
+    accounts: [{ h: 'ok_name', name: 'x'.repeat(500) }, { h: 'bad name!' }, { h: 'OK_NAME' }, null, 'str', { h: '<script>' }],
+    cache: {
+      ok_name: { at: 'soon', list: [
+        item('ok_name', '5', '2026-12-05', { open: '25:99x', start: 'evening', until: '2026-12-01' }),
+        { found: { date: 'tomorrow', title: 'x' }, src: { h: 'ok_name' } },
+        { found: { date: '2026-12-05', title: 'x' }, src: { h: 'ok_name', post: 'javascript:alert(1)', ticket: 'http://insecure.example', link: 'https://example.com/a b', pics: ['https://evil.example/x.jpg', 'https://pbs.twimg.com/profile_images/1/a.jpg'] } },
+        'junk',
+      ], state: 'weird' },
+      stranger: { list: [item('stranger', '1', '2026-12-05')] },
+    },
+    edits: { '5:2026-12-05': { title: 'ok', open: 'late', date: 'x', extra: '<b>', at: 1 }, 'not a key': { title: 'x' }, '6:2026-12-06': 'junk' },
+    settings: { lang: 'fr', weekStart: 'mon', holidays: 'moon' },
+    calendar: { sent: { '5:2026-12-05': { at: 'x' }, '6:2026-12-06': { at: 9, sig: 7 } }, later: 'junk' },
+  };
+  const { ok, data } = unpack(JSON.stringify(bad));
+  assert.equal(ok, true);
+  assert.deepEqual(data.accounts.map(a => a.h), ['ok_name']);
+  assert.equal(data.accounts[0].name.length, 100);
+  assert.deepEqual(Object.keys(data.cache), ['ok_name']);
+  const [first, second] = data.cache.ok_name.list;
+  assert.equal(data.cache.ok_name.list.length, 2);
+  assert.deepEqual([first.found.open, first.found.start, first.found.until, data.cache.ok_name.at, data.cache.ok_name.state], ['', '', '', 0, '']);
+  assert.deepEqual([second.src.post, second.src.ticket, second.src.link, second.src.pics], ['', '', '', []]);
+  assert.deepEqual(data.edits, { '5:2026-12-05': { at: 1, title: 'ok', open: '' } });
+  assert.deepEqual(data.settings, { weekStart: 'mon' });
+  assert.deepEqual(data.gcal, { sent: { '6:2026-12-06': { at: 9, sig: '' } }, later: {} });
+});
+
+test('read back in: nothing here is lost, what is missing is added, the newer wins', () => {
+  const mine = {
+    accounts: [{ h: 'sample_idol', name: 'さんぷる', added: '2026-11-01' }],
+    cache: { sample_idol: { at: 5000, list: [item('sample_idol', '200', '2026-12-20')] } },
+    edits: { '101:2026-12-05': { title: 'ここで直した', at: 9000 } }, gcal: { sent: {}, later: {} },
+  };
+  const all = join(mine, unpack(JSON.stringify(pack(state()))).data);
+  assert.deepEqual(all.accounts.map(a => a.h), ['sample_idol', 'Sample_Actor']);
+  assert.deepEqual([all.added, all.corrections], [1, 1]);
+  assert.equal(all.cache.sample_idol.at, 5000);                                  // read later here than in the file
+  assert.equal(all.edits['101:2026-12-05'].title, 'ここで直した');                // corrected later here
+  assert.equal(all.edits['102:2026-12-06'].hidden, true);
+  assert.deepEqual(Object.keys(all.gcal.sent), ['101:2026-12-05']);
+  /* The file's reading wins when it is the later one; a hundred favourites at most. */
+  assert.equal(join({ accounts: mine.accounts, cache: { sample_idol: { at: 1, list: [] } } }, state()).cache.sample_idol.at, 1000);
+  const many = { accounts: Array.from({ length: 150 }, (x, i) => ({ h: 'acc_' + i, name: '' })) };
+  assert.equal(join(mine, many).accounts.length, 100);
+  assert.equal(unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: many.accounts })).data.accounts.length, 100);
+});
+
+test('the settings the device may hold', () => {
+  assert.deepEqual(settingsFrom({ lang: 'en', pictures: 'yes', eve: true }), { lang: 'en', eve: true });
+  assert.deepEqual(settingsFrom(null), {});
+  assert.deepEqual(settingsFrom([1]), {});
+});

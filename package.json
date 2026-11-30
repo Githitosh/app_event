@@ -1,0 +1,32 @@
+{
+  "name": "app-event",
+  "version": "1.0.0",
+  "private": true,
+  "description": "イベント予定帳 (Event Book): an offline-first app that keeps the events announced by the X accounts you name, on the device only.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node scripts/build.mjs && node test/e2e/run.cjs",
+    "sync": "node scripts/build.mjs && cap sync",
+    "ios": "node scripts/build.mjs && cap sync ios && cap open ios",
+    "android": "node scripts/build.mjs && cap sync android && cap open android",
+    "serve": "node scripts/build.mjs && node scripts/serve.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capacitor/network": "8.0.1",
+    "@capacitor/preferences": "8.0.1",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,29 @@
+/* Events as Google Calendar takes them. The events are made up. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { when, describe, googleLink, place } from '../src/lib/calendar.mjs';
+
+const act = (h, turn = '', keys = ['101:2026-12-05']) => ({ h, turn, post: `https://x.com/${h}/status/101`, at: '', text: '', pics: [], keys });
+const ev = (more = {}) => ({ id: 'x', date: '2026-12-05', until: '', open: '17:30', start: '18:00', title: 'サンプルフェス', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス', ticket: 'https://t.livepocket.jp/e/s', link: '', acts: [act('sample_idol', '19:20')], ...more });
+
+test('when an event is: with a time, two hours from its start; with none, or over several days, whole days', () => {
+  const w = when(ev());
+  assert.deepEqual([w.allDay, new Date(w.start).toISOString(), new Date(w.end).toISOString()], [false, '2026-12-05T09:00:00.000Z', '2026-12-05T11:00:00.000Z']);
+  assert.equal(new Date(when(ev({ start: '' })).start).toISOString(), '2026-12-05T08:30:00.000Z');                  // the doors, when no start is written
+  assert.equal(new Date(when(ev({ start: '', open: '' })).start).toISOString(), '2026-12-05T10:20:00.000Z');         // the only act's own time
+  assert.deepEqual(when(ev({ start: '', open: '', acts: [act('a'), act('b', '19:00')] })), { allDay: true, start: '2026-12-05', end: '2026-12-06' });
+  assert.deepEqual(when(ev({ until: '2026-12-14' })), { allDay: true, start: '2026-12-05', end: '2026-12-15' });   // a run: the day after its last day
+  assert.equal(new Date(when(ev({ start: '25:00', open: '' })).start).toISOString(), '2026-12-05T16:00:00.000Z');    // 25:00 is one in the night
+});
+
+test('the link that opens Google Calendar with the event filled in', () => {
+  const u = new URL(googleLink(ev(), h => 'さんぷる'));
+  assert.equal(u.origin + u.pathname, 'https://calendar.google.com/calendar/r/eventedit');
+  assert.deepEqual([u.searchParams.get('action'), u.searchParams.get('text'), u.searchParams.get('dates'), u.searchParams.get('stz'), u.searchParams.get('location')],
+    ['TEMPLATE', 'サンプルフェス', '20261205T090000Z/20261205T110000Z', 'Asia/Tokyo', '新宿BLAZE　東京都']);
+  assert.match(u.searchParams.get('details'), /^出演：さんぷる（出番 19:20〜）\n開場 17:30 ／ 開演 18:00\n料金：前売 ¥3,000\nチケット：https:\/\/t\.livepocket\.jp\/e\/s\n投稿：https:\/\/x\.com\/sample_idol\/status\/101\n（イベント予定帳が投稿から読み取った/);
+  const day = new URL(googleLink(ev({ start: '', open: '', acts: [act('a')], venue: '', pref: '' })));
+  assert.deepEqual([day.searchParams.get('dates'), day.searchParams.get('stz'), day.searchParams.get('location')], ['20261205/20261206', null, null]);
+  assert.equal(place(ev({ venue: '東京都 サンプルホール' })), '東京都 サンプルホール');
+  assert.match(describe(ev({ image: true })), /投稿の画像から読み取った/);
+});

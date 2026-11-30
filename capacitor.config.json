@@ -1,0 +1,21 @@
+{
+  "appId": "io.github.githitosh.eventbook",
+  "appName": "イベント予定帳",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "minWebViewVersion": 100
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_event",
+      "iconColor": "#1F82D0"
+    }
+  }
+}

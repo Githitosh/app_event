@@ -1,0 +1,362 @@
+/* run.cjs: the app as a reader uses it, in a browser the width of a phone.
+
+     npm run test:e2e        (builds www/ first; needs Playwright with its Chromium)
+
+   The two readers of X and the picture host are stood in for here (the posts below are made up), so the
+   test asks nobody; the clock is set to noon of 1 December 2026 in Japan. What this shows is the web
+   side of the app: the screens, the two languages and calendars, corrections kept across a restart,
+   starting and working with no connection, the calendar file and the backup. The phone's own parts
+   (its storage, its share sheet, its notifications) are stood in for by the browser's and are to be
+   seen on a phone (README). */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { chromium, devices } = require('playwright');
+
+const NOW = '2026-12-01T03:00:00Z';
+const NAMES = { sample_idol: 'ほしぞらパレット', sample_actor: '森野さんぷる' };
+const POSTS = {
+  sample_idol: [
+    { id: '1001', at: '2026-11-29T03:00:00Z', text: '【出演情報】\n12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00\n出番 19:20〜\n前売 ¥3,000\nチケット→ https://t.livepocket.jp/e/sample' },
+    { id: '1002', at: '2026-11-28T03:00:00Z', text: '12月23日(水) ワンマンライブ「ほしぞらの夜」\n会場：渋谷WWW\n開場 18:30 / 開演 19:00' },
+    { id: '1003', at: '2026-11-27T03:00:00Z', text: '今日はレッスンでした！たのしかった〜' },
+  ],
+  sample_actor: [
+    { id: '2001', at: '2026-11-29T05:00:00Z', text: '舞台「さんぷるの森」\n12/10(木)〜12/20(日)\n会場：サンプル劇場（東京都）\nチケット発売中' },
+    { id: '2002', at: '2026-11-29T06:00:00Z', text: '【出演情報】\n12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00\n出番 20:00〜' },
+  ],
+};
+const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
+
+(async () => {
+  const { serve } = await import('../../scripts/serve.mjs');
+  const server = await serve(0);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, acceptDownloads: true });
+  const net = { off: false, asked: [] }, trouble = [];
+  const cors = { 'access-control-allow-origin': '*' };
+  await context.route(u => OUTSIDE.includes(u.host) || u.host === 'calendar.google.com', route => {
+    const url = new URL(route.request().url());
+    if (url.host === 'calendar.google.com') return route.fulfill({ contentType: 'text/html', body: '<title>calendar</title>' });
+    net.asked.push(url.host + url.pathname);
+    if (net.off) return route.abort('internetdisconnected');
+    const m = /^\/2\/profile\/([^/]+)\/statuses$/.exec(url.pathname);
+    if (url.host === 'api.fxtwitter.com' && m && POSTS[m[1]]) {
+      const h = m[1];
+      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h] }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
+      return route.fulfill({ json: { code: 200, results, cursor: { bottom: 'older' } }, headers: cors });
+    }
+    return route.fulfill({ status: 404, json: { code: 404, message: 'not found' }, headers: cors });
+  });
+  /* The connection as the test says it is: the app asks the browser (navigator.onLine and its events). */
+  await context.addInitScript(() => {
+    window.__off = sessionStorage.getItem('__off') === '1';
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => !window.__off });
+  });
+  const watch = page => {
+    page.on('pageerror', e => trouble.push('error: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/internetdisconnected|ERR_INTERNET_DISCONNECTED|404/i.test(m.text())) trouble.push('console: ' + m.text()); });
+  };
+  let page = await context.newPage();
+  watch(page);
+  await page.clock.install({ time: new Date(NOW) });
+  const connection = async on => {
+    net.off = !on;
+    await page.evaluate(v => { sessionStorage.setItem('__off', v ? '0' : '1'); window.__off = !v; window.dispatchEvent(new Event(v ? 'online' : 'offline')); }, on);
+  };
+  const text = sel => page.locator(sel).first().innerText();
+  const go = async hash => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(150); };
+  const step = async (name, run) => { process.stdout.write('· ' + name + ' … '); await run(); console.log('ok'); };
+  const fileOf = async download => fs.readFileSync(await download.path(), 'utf8');
+  /* SHOTS=<folder>: pictures of the screens along the way (for the eye, and for a store's listing). */
+  const shot = async name => { if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(250); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); } };
+
+  await step('first start: the first screen, in either language; nothing is read before the reader agrees', async () => {
+    await page.goto(base);
+    await page.waitForSelector('.welcome h1');
+    assert.equal(await text('.welcome h1'), 'イベント予定帳へようこそ');
+    assert.equal(await page.locator('.tabs').isVisible(), false);
+    await shot('01-welcome');
+    await page.click('.welcome-lang button[data-value="en"]');
+    assert.equal(await text('.welcome h1'), 'Welcome to Event Book');
+    assert.equal(await page.getAttribute('html', 'lang'), 'en');
+    await page.click('.welcome-lang button[data-value="ja"]');
+    await page.click('.welcome a[href="#/terms"]');
+    assert.equal(await text('.legal h1'), '利用規約');
+    assert.match(await text('.legal'), /api\.fxtwitter\.com/);
+    await page.click('.back');
+    await go('#/favs');                                   // any address is the first screen until then
+    assert.equal(await page.locator('.welcome').count(), 1);
+    assert.deepEqual(net.asked, []);
+    await page.click('#agree');
+    await page.waitForSelector('.hero h1');
+    assert.match(await text('.hero h1'), /今日のイベント/);
+    assert.equal(await page.locator('.tabs').isVisible(), true);
+  });
+
+  await step('an account is named: its events show, read from its posts; it is kept as a favourite', async () => {
+    await page.fill('.ask textarea', '@sample_idol');
+    await page.click('.ask .btn');
+    await page.waitForSelector('.result details.ev');
+    assert.deepEqual(await page.locator('.result details.ev h3').allInnerTexts(), ['サンプルフェス 冬の陣', 'ほしぞらの夜']);
+    await shot('02-add-account');
+    await page.click('.result .rowbtns button');
+    await go('#/add?q=' + encodeURIComponent('https://x.com/sample_actor'));
+    await page.waitForSelector('.result details.ev');
+    await page.click('.result .rowbtns button');
+    await go('#/add?q=no_such_account');
+    await page.waitForSelector('.result .msg.bad');
+    assert.match(await text('.result .msg.bad'), /アカウントが見つかりません/);
+    await go('#/favs');
+    assert.deepEqual(await page.locator('.idol .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);
+    assert.ok(net.asked.every(a => OUTSIDE.some(h => a.startsWith(h))));
+  });
+
+  await step("Japanese: Japan's calendar (weeks from Monday, Japan's holidays), the same event of two accounts as one", async () => {
+    await go('#/calendar');
+    assert.equal(await text('.cal-title'), '2026年12月');
+    assert.deepEqual(await page.locator('.cal-head .cal-wd').allInnerTexts(), ['月', '火', '水', '木', '金', '土', '日']);
+    assert.equal(await text('.cal-day[data-day="2026-12-05"] .c'), '1');
+    assert.equal(await text('.cal-day[data-day="2026-12-15"] .c'), '1');               // a day of the play's run
+    assert.equal(await page.locator('.cal-day[data-day="2026-12-25"].hol').count(), 0);
+    assert.equal(await text('.cal-note'), '日本の祝日を表示しています');
+    await page.click('.cal-day[data-day="2026-12-05"]');
+    assert.deepEqual(await page.locator('#main > .box details.ev h3').allInnerTexts(), ['サンプルフェス 冬の陣']);
+    await shot('03-calendar-ja');
+    assert.equal(await page.locator('#main > .box details.ev .who .av').count(), 2);
+    assert.equal(await text('#main > .box details.ev .time b'), '18:00');
+    await page.click('.cal-top .next');
+    assert.equal(await text('.cal-title'), '2027年1月');
+    assert.equal(await text('.cal-day[data-day="2027-01-01"].hol .hn'), '元日');
+    assert.equal(await text('.cal-day[data-day="2027-01-11"].hol .hn'), '成人の日');
+    await page.click('.cal-day[data-day="2027-01-11"]');
+    assert.match(await text('.dayline'), /1月11日\(月\).*成人の日/s);
+    await page.click('.cal-top .today');
+    assert.equal(await text('.cal-title'), '2026年12月');
+  });
+
+  await step('an event is corrected by hand: marked as edited, what was read shown beside it', async () => {
+    await go('#/calendar?d=2026-12-05');
+    await page.click('#main > .box details.ev summary');
+    await page.click('.edit .links button');
+    await page.fill('.edit input[name="title"]', '直した題名');
+    await page.fill('.edit input[name="start"]', '18:30');
+    await page.fill('.edit textarea[name="memo"]', 'B列 12番');
+    await page.evaluate(() => document.activeElement.blur());
+    await shot('04-edit-form');
+    await page.click('.edit .save');
+    await page.waitForSelector('details.ev[open] .tags .hand');
+    assert.equal(await text('details.ev[open] h3'), '直した題名');
+    assert.equal(await text('details.ev[open] .tags .hand'), '編集済み');
+    assert.match(await text('details.ev[open] .was'), /読み取ったままの内容[\s\S]*サンプルフェス 冬の陣[\s\S]*18:00/);
+    assert.match(await text('details.ev[open] > .body > .facts'), /開演 18:30[\s\S]*B列 12番/);
+    await page.locator('details.ev[open]').scrollIntoViewIfNeeded();
+    await shot('05-edited');
+  });
+
+  await step('the app is closed and opened: everything is still there', async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.cal-day');
+    await page.click('.cal-day[data-day="2026-12-05"]');
+    assert.deepEqual(await page.locator('#main > .box details.ev h3').allInnerTexts(), ['直した題名']);
+    assert.equal(await page.locator('#main > .box details.ev .tags .hand').count(), 1);
+  });
+
+  await step('started with no connection: what is kept shows, nobody is asked, corrections still work', async () => {
+    await connection(false);
+    net.asked.length = 0;
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    assert.match(await text('#status'), /オフライン/);
+    await shot('06-offline-home');
+    await go('#/search');
+    assert.equal((await page.locator('details.ev h3').allInnerTexts()).length, 3);
+    await page.click('details.ev summary');
+    await page.click('.edit .links button');
+    await page.fill('.edit input[name="venue"]', '新宿BLAZE 2F');
+    await page.click('.edit .save');
+    await page.waitForSelector('details.ev[open] .tags .hand');
+    assert.match(await text('details.ev[open] .place'), /新宿BLAZE 2F/);
+    await go('#/add?q=sample_writer');
+    assert.match(await text('.result .msg.bad'), /オフラインのため/);
+    assert.deepEqual(net.asked, []);
+  });
+
+  await step('no connection: a calendar file is made on the device; "add to Google Calendar" waits on a list', async () => {
+    await go('#/search');
+    await page.click('details.ev summary');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('details.ev[open] .ics')]);
+    assert.equal(download.suggestedFilename(), 'event-2026-12-05.ics');
+    const ics = (await fileOf(download)).replace(/\r\n /g, '');
+    assert.match(ics, /BEGIN:VEVENT[\s\S]*DTSTART:20261205T093000Z[\s\S]*SUMMARY:直した題名[\s\S]*LOCATION:新宿BLAZE 2F[\s\S]*メモ：B列 12番/);
+    const pages = context.pages().length;
+    await page.click('details.ev[open] .gcal');
+    await page.waitForSelector('details.ev[open] .tags .cal.wait');
+    assert.equal(context.pages().length, pages);
+    assert.equal(await text('details.ev[open] .tags .cal.wait'), 'あとで追加');
+    await shot('07-offline-later');
+  });
+
+  await step('the connection is back: the waiting event is handed to Google Calendar, and marked', async () => {
+    await connection(true);
+    await page.waitForFunction(() => !/オフライン/.test(document.getElementById('status').textContent));
+    await go('#/');
+    assert.match(await text('.banner'), /追加待ちの予定が 1 件/);
+    await page.click('.banner');
+    await shot('08-later-list');
+    const [popup] = await Promise.all([context.waitForEvent('page'), page.click('.later .gcal')]);
+    const link = new URL(popup.url());
+    assert.equal(link.origin + link.pathname, 'https://calendar.google.com/calendar/r/eventedit');
+    assert.deepEqual([link.searchParams.get('action'), link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['TEMPLATE', '直した題名', '20261205T093000Z/20261205T113000Z', '新宿BLAZE 2F　東京都']);
+    await popup.close();
+    await page.clock.runFor(1500);
+    await page.waitForSelector('.empty');
+    await go('#/calendar?d=2026-12-05');
+    assert.equal(await text('#main > .box details.ev .tags .cal'), 'カレンダーに追加済み');
+    /* Corrected again after it was handed over: the app says the calendar entry does not follow. */
+    await page.click('#main > .box details.ev summary');
+    await page.click('.edit .links button');
+    await page.fill('.edit input[name="start"]', '19:00');
+    await page.click('.edit .save');
+    await page.waitForSelector('details.ev[open] .note.warn');
+    assert.equal(await text('details.ev[open] .gcal'), 'Googleカレンダーにもう一度追加 ↗');
+  });
+
+  await step("English: the United States' calendar (weeks from Sunday, federal holidays), the clock with AM and PM", async () => {
+    await go('#/settings');
+    await page.click('#set-lang button[data-value="en"]');
+    assert.equal(await text('.hero h1'), 'Settings');
+    assert.deepEqual(await page.locator('.tabs a span').allInnerTexts(), ['Today', 'Calendar', 'Search', 'Favorites', 'Settings']);
+    await go('#/calendar?d=2026-12-05');
+    assert.equal(await text('.cal-title'), 'December 2026');
+    assert.deepEqual(await page.locator('.cal-head .cal-wd').allInnerTexts(), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    assert.equal(await page.locator('.cal-row:nth-child(2) .cal-day').first().getAttribute('data-day'), '2026-11-29');
+    assert.equal(await text('.cal-day[data-day="2026-12-25"].hol .hn'), 'Christmas');
+    assert.equal(await text('.cal-note'), 'Showing the federal holidays of the United States');
+    assert.equal(await text('#main > .box details.ev .time b'), '7:00 PM');
+    assert.match(await text('.dayline'), /Sat, Dec 5/);
+    assert.equal(await text('#main > .box details.ev .tags .hand'), 'Edited');
+    await shot('09-calendar-en');
+    await page.click('.cal-top .next');
+    assert.equal(await text('.cal-day[data-day="2027-01-18"].hol .hn'), 'MLK Day');
+    assert.equal(await page.locator('.cal-day[data-day="2027-01-11"].hol').count(), 0);
+    /* The reader's own choice wins over the language. */
+    await go('#/settings');
+    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="mon"]');
+    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="jp"]');
+    await go('#/calendar');
+    assert.equal(await text('.cal-head .cal-wd'), 'Mon');
+    assert.equal(await text('.cal-day[data-day="2027-01-11"].hol .hn'), 'Coming of Age');
+    await page.reload();                                            // the language is kept on the device
+    await page.waitForSelector('.cal-title');
+    assert.equal(await page.getAttribute('html', 'lang'), 'en');
+    assert.equal(await text('.tabs a.on span'), 'Calendar');
+    await go('#/settings');
+    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="auto"]');
+    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="auto"]');
+    await page.click('#set-lang button[data-value="ja"]');
+    assert.equal(await text('.hero h1'), '設定');
+  });
+
+  await step('saving a correction with nothing changed keeps nothing; every screen opens in both languages', async () => {
+    await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
+    await page.click('details.ev summary');
+    await page.click('.edit .links button');
+    await page.click('.edit .save');
+    assert.equal(await page.locator('details.ev .tags .hand').count(), 0);
+    assert.equal(await page.locator('.edit .links button').count(), 1);          // no "undo": there is nothing to undo
+    for (const lang of ['en', 'ja']) {
+      await go('#/settings');
+      await page.click(`#set-lang button[data-value="${lang}"]`);
+      for (const [hash, sel] of [['#/', '.hero h1'], ['#/weekend', '.hero h1'], ['#/calendar', '.cal-title'], ['#/search?area=' + encodeURIComponent('東京都'), '.hero h1'], ['#/favs', '.hero h1'],
+        ['#/account/sample_idol', '.profile h1'], ['#/add', '.hero h1'], ['#/settings', '.hero h1'], ['#/edits', '.hero h1'], ['#/later', '.hero h1'], ['#/how', '.legal h1'], ['#/terms', '.legal h1'], ['#/privacy', '.legal h1'], ['#/licenses', '.legal h1']]) {
+        await go(hash);
+        assert.ok((await text(sel)).trim().length > 0, hash);
+        assert.equal(/\b[a-z]+\.[a-z.]+\b/.test(await text('.hero h1, .legal h1, .cal-title, .profile h1')), false, hash);   // no word left as its key
+      }
+      assert.equal(await page.locator('.tabs a.on').count(), 1);
+    }
+    await go('#/account/sample_idol');
+    assert.deepEqual([await text('.profile h1'), await page.locator('details.ev').count()], ['ほしぞらパレット', 2]);
+    await go('#/weekend');
+    assert.match(await text('.hero .date'), /12月5日\(土\) ・ 12月6日\(日\)/);
+    assert.equal(await page.locator('details.ev').count(), 1);
+  });
+
+  await step('an event is put away, and brought back from the settings', async () => {
+    await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
+    await page.click('details.ev summary');
+    await page.click('.edit .links button');
+    await page.click('.edit .hide');
+    await shot('10-confirm');
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForSelector('.empty');
+    await go('#/edits');
+    assert.equal(await page.locator('.idol').count(), 2);
+    assert.match(await text('.idol:has-text("ほしぞらの夜")'), /表示しない/);
+    await shot('11-edits');
+    await page.click('.idol:has-text("ほしぞらの夜") button');
+    await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
+    assert.equal(await page.locator('details.ev').count(), 1);
+  });
+
+  let backup = '';
+  await step('a backup is written; everything is erased; the backup brings it back', async () => {
+    await go('#/settings');
+    if (process.env.SHOTS) { await page.screenshot({ path: `${process.env.SHOTS}/12-settings.png`, fullPage: true }); await go('#/'); await shot('13-home'); await go('#/privacy'); await shot('14-privacy'); await go('#/settings'); }
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#backup-out')]);
+    assert.equal(download.suggestedFilename(), 'eventbook-backup-2026-12-01.json');
+    backup = await download.path();
+    const file = JSON.parse(fs.readFileSync(backup, 'utf8'));
+    assert.deepEqual([file.format, file.accounts.map(a => a.h), Object.keys(file.edits).length >= 2], ['eventbook-backup', ['sample_idol', 'sample_actor'], true]);
+    const [all] = await Promise.all([page.waitForEvent('download'), page.click('#ics-all')]);
+    assert.equal(((await fileOf(all)).match(/BEGIN:VEVENT/g) || []).length, 3);
+    await page.click('#wipe');
+    await Promise.all([page.waitForNavigation(), page.click('dialog.ask-box button[value="yes"]')]);
+    await page.waitForSelector('.welcome h1');
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => /eventbook/.test(k)).length), 0);
+    net.off = true;                                                 // what comes back comes from the file, not from the readers
+    await page.click('#agree');
+    await page.waitForSelector('.hero h1');
+    assert.equal(await page.locator('details.ev').count(), 0);
+    await go('#/settings');
+    await page.setInputFiles('#backup-file', backup);
+    await page.click('dialog.ask-box button[value="yes"]');
+    await go('#/calendar?d=2026-12-05');
+    assert.deepEqual(await page.locator('#main > .box details.ev h3').allInnerTexts(), ['直した題名']);
+    assert.equal(await page.locator('#main > .box details.ev .tags .hand').count(), 1);
+    assert.equal(await text('#main > .box details.ev .tags .cal'), 'カレンダーに追加済み');
+    await go('#/favs');
+    assert.equal(await page.locator('.idol').count(), 2);
+    net.off = false;
+  });
+
+  await step('a file that is not a backup is refused', async () => {
+    const bad = backup.replace(/[^/\\]+$/, 'not-a-backup.json');
+    fs.writeFileSync(bad, '{"accounts":[{"h":"evil"}]}');
+    await go('#/settings');
+    await page.setInputFiles('#backup-file', bad);
+    await page.waitForSelector('.toast.on');
+    assert.match(await text('.toast'), /読み込めません/);
+    await go('#/favs');
+    assert.equal(await page.locator('.idol').count(), 2);
+  });
+
+  await step('the sample shows made-up events, keeps nothing and asks nobody', async () => {
+    net.asked.length = 0;
+    await page.goto(base + '?demo=1');
+    await page.waitForSelector('details.ev');
+    assert.equal(await page.locator('#demo').isVisible(), true);
+    assert.ok(await page.locator('details.ev').count() >= 2);
+    assert.deepEqual(net.asked, []);
+    await page.goto(base + '#/favs');
+    await page.waitForSelector('.idol');
+    assert.deepEqual(await page.locator('.idol .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);
+  });
+
+  assert.deepEqual(trouble, []);
+  await browser.close();
+  server.close();
+  console.log('all ok');
+})().catch(e => { console.error('\nFAILED\n', e); process.exit(1); });

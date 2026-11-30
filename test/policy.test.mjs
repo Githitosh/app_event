@@ -1,0 +1,59 @@
+/* The owner's rules (AGENTS.md), held by a test: the app asks only the two readers and X's picture host,
+   loads nothing from another site, keeps nothing in the web view's own storage, and ships no .mjs file
+   (an iPhone's web view would not run it). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+
+const at = p => new URL('../' + p, import.meta.url);
+const files = async dir => Promise.all((await readdir(at(dir))).filter(f => /\.(mjs|html)$/.test(f)).map(async f => [dir + f, await readFile(at(dir + f), 'utf8')]));
+const READERS = ['api.fxtwitter.com', 'api.vxtwitter.com'], PICTURES = 'pbs.twimg.com';
+
+test('the page may ask its own files, the two readers and the picture host, and nobody else', async () => {
+  const html = await readFile(at('src/index.html'), 'utf8');
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
+  const part = name => (csp.split(';').map(s => s.trim()).find(s => s.startsWith(name + ' ')) || '').split(' ').slice(1);
+  const own = ["'self'", 'capacitor://localhost'];
+  assert.deepEqual(part('default-src'), own);
+  assert.deepEqual(part('connect-src').sort(), [...own, ...READERS.map(h => 'https://' + h), 'https://' + PICTURES].sort());
+  assert.deepEqual(part('img-src').sort(), [...own, 'data:', 'https://' + PICTURES].sort());
+  assert.deepEqual(part('script-src').sort(), [...own, "'unsafe-inline'", "'wasm-unsafe-eval'"].sort());
+  assert.deepEqual(part('worker-src'), own);
+  assert.deepEqual([part('base-uri'), part('form-action')], [["'none'"], ["'none'"]]);
+  /* No script, style, font or picture from another site in the page itself. */
+  assert.deepEqual([...html.matchAll(/<(?:script|link|img|iframe)[^>]+(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(u => /^(?:[a-z]+:)?\/\//i.test(u)), []);
+  assert.equal(/@import|url\(\s*['"]?https?:/i.test(html), false);
+});
+
+test('the only addresses that are asked are in lib/readers.mjs; the picture host is asked for pictures of posts only', async () => {
+  const all = [...await files('src/lib/'), ...await files('src/app/')];
+  for (const [name, code] of all) {
+    const fetched = /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/.test(code);
+    if (name === 'src/lib/readers.mjs') { for (const h of READERS) assert.ok(code.includes('https://' + h), h); continue; }
+    /* core.mjs fetches a picture's bytes to read its letters: the address comes from readers.mjs picture(). */
+    if (name === 'src/app/core.mjs') { assert.equal((code.match(/\bfetch\(/g) || []).length, 1); assert.match(code, /letters\(picture\(p\.url, 'medium'\)\)/); continue; }
+    assert.equal(fetched, false, name + ' asks the network');
+    for (const h of READERS) assert.equal(code.includes('https://' + h), false, name + ' names a reader');
+  }
+  const hosts = new Set(all.flatMap(([, code]) => [...code.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map(m => m[1].toLowerCase())));
+  /* Addresses that are only written or opened as links (the post on X, Google's page for a new event,
+     the contact page), or stand in the sample and in the standards' names. */
+  const known = [...READERS, PICTURES, 'x.com', 'calendar.google.com', 'github.com', 'example.com', 'www.w3.org', 'eventbook.githitosh.github.io'];
+  for (const h of hosts) assert.ok(known.includes(h), 'an address nobody decided on: ' + h);
+});
+
+test('nothing is kept in the web view\'s own storage, and nothing of Google\'s is loaded', async () => {
+  for (const [name, code] of [...await files('src/lib/'), ...await files('src/app/')]) {
+    const said = code.replace(/\/\*[\s\S]*?\*\//g, '');   // what the code does, not what its notes say
+    assert.equal(/\b(?:localStorage|sessionStorage|indexedDB|document\.cookie)\b/.test(said), false, name);
+    assert.equal(/googleapis|gapi\.|accounts\.google|gstatic/.test(said), false, name);
+  }
+});
+
+test('what is built for the phone has no .mjs file in it', async () => {
+  const build = await readFile(at('scripts/build.mjs'), 'utf8');
+  assert.match(build, /outfile: at\('www', 'app\.js'\)/);
+  assert.match(await readFile(at('src/index.html'), 'utf8'), /<script type="module" src="app\.js"><\/script>/);
+  const vendor = await readdir(at('src/vendor/'), { recursive: true });
+  assert.deepEqual(vendor.filter(f => /\.mjs$/.test(f)), []);
+});

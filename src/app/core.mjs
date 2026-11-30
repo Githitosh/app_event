@@ -1,0 +1,388 @@
+/* core.mjs: what the app knows, how it is kept on the device, and how accounts are read.
+
+   Name an X account (a singer, an actor, a comedian, an idol: anybody) and its events show, read fresh;
+   accounts kept as favourites (a hundred at most) show together.
+
+   The app is its own files: the screens, the code and the engine that reads pictures are all inside it,
+   so it starts and shows what it keeps with no connection at all. It connects to three hosts only, and
+   only to read: the two readers of X (lib/readers.mjs) for the posts of the accounts somebody named,
+   and X's own picture host for the pictures of those posts. The Content-Security-Policy of index.html
+   holds it to that. The events are read from the posts' words here (lib/extract.mjs); the letters in a
+   picture are read on this device (vendor/tesseract), one picture at a time, each picture once.
+
+   Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
+import { readAccount, ReadFailed, picture } from '../lib/readers.mjs';
+import { announcements, mergeAll, carryOver, showDay, picturePosts, eventsInPicture, RULES } from '../lib/merge.mjs';
+import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
+import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
+import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
+import { holidayOn } from '../lib/holidays.mjs';
+import { createStore } from '../lib/store.mjs';
+import { settingsFrom } from '../lib/backup.mjs';
+import { plan } from '../lib/reminders.mjs';
+import * as native from './native.mjs';
+
+export const MAX = 100;          // favourites
+const FIRST_PAGES = 2;           // a first read goes about forty posts back; later reads take the latest twenty
+const TTL = 30 * 60e3;           // an account read less than half an hour ago is not read again by itself
+const RETRY = 5 * 60e3;          // an account that could not be read is left alone for five minutes
+const PARALLEL = 2, GAP = 500;   // two at a time, half a second between two reads
+const PICTURES = 80;             // pictures whose letters are read in one visit, at most
+export const REMINDERS = 48;     // reminders the phone is asked to keep (an iPhone keeps 64 at most)
+const DAY = 86400e3, JST = 9 * 3600e3;
+export const QUERY = new URLSearchParams(location.search);
+export const DEMO = QUERY.has('demo');
+/* The app's version, written in by the build (scripts/build.mjs, from package.json). */
+export const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
+/* ---------- small things ---------- */
+export const todayIso = () => new Date(Date.now() + JST).toISOString().slice(0, 10);
+const ms = iso => Date.parse(iso + 'T00:00:00Z');
+export const addDays = (iso, n) => new Date(ms(iso) + n * DAY).toISOString().slice(0, 10);
+export const dow = iso => new Date(ms(iso)).getUTCDay();
+export const fold = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・\-_.,'’!?()「」『』【】[\]~〜:/|&+#@]+/g, '');
+export const httpsOnly = u => (/^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '');
+export const xPost = u => (/^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/\d+$/.test(String(u || '')) ? u : '');
+export const key = hdl => String(hdl).toLowerCase();
+const sleep = t => new Promise(r => setTimeout(r, t));
+
+/* ---------- what the app knows ----------
+   accounts   the favourites, in the order they were added: [{ h, name, added }]
+   cache      what was read of each: { [name in small letters]: { at, tried, name, list, state } }
+              list = [{ found, src }] (lib/merge.mjs), state = '' | 'unread' | 'locked' | 'notfound'
+   edits      what the reader corrected or put away by hand, by announcement (lib/merge.mjs applyEdit)
+   seen       what was read in the pictures of a post, by the post's id: { v, at, items } (a picture is read once)
+   settings   lang 'ja' | 'en', weekStart, holidays, pictures, eve, morning (lib/backup.mjs SETTINGS)
+   agreed     the day the reader agreed to the terms ('' before): nothing is read from outside until then
+   gcal       sent:  { [announcement key]: { at, sig } }  handed to Google Calendar, and as what
+              later: { [announcement key]: at }           asked for while offline, to hand over later */
+export const S = {
+  accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
+  edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
+  settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', pictures: true, eve: false, morning: false },
+  online: true, unsaved: false, reminders: { state: '', count: 0 },
+  calDay: '', calMonth: '',
+};
+/* What the screens are told when something changes (app/main.mjs sets them). */
+export const hooks = { status: () => {}, redraw: () => {}, route: () => {}, shell: () => {} };
+/* Where the app is: the address of the screen that is up. */
+export const nav = { lastPath: null, lastHash: null };
+
+/* ---------- the language, and the calendar that goes with it ---------- */
+export let t = words('ja');
+export let W = writer('ja');
+export function setLang(lang) {
+  S.settings.lang = langOf(lang);
+  t = words(S.settings.lang);
+  W = writer(S.settings.lang);
+  document.documentElement.lang = S.settings.lang;
+  document.title = t('app.name');
+}
+export const lang = () => S.settings.lang;
+export const region = () => regionOf(S.settings.lang, S.settings.holidays);
+export const weekStart = () => weekStartOf(S.settings.lang, S.settings.weekStart);
+/* The holiday a day is, by the calendar in use, in the language in use ('' when it is none). */
+export function holidayName(iso, short) {
+  const r = region();
+  const hol = r === 'none' ? null : holidayOn(iso, r);
+  return hol ? hol[S.settings.lang + (short ? 'Short' : '')] : '';
+}
+export const wdClass = iso => (dow(iso) === 6 ? 'sat' : dow(iso) === 0 ? 'sun' : '') + (holidayName(iso) ? ' hol' : '');
+/* The fixed words the app gives an event, in the language in use. */
+export const kindOf = e => kindWord(e.kind, S.settings.lang);
+export const prefOf = e => prefWord(e.pref, S.settings.lang);
+export const titleOf = e => (e.auto ? kindWord(e.title, S.settings.lang) : e.title);
+export const priceOf = e => (e.price === '入場無料' ? t('ev.free') : e.price);
+
+/* ---------- kept on the device ---------- */
+const store = createStore(native.backend, () => { if (!S.unsaved) { S.unsaved = true; hooks.status(); } });
+const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+export async function restore() {
+  const [settings, agreed] = await Promise.all([store.get('settings', {}), store.get('agreed', '')]);
+  Object.assign(S.settings, settingsFrom(settings));
+  S.agreed = typeof agreed === 'string' ? agreed : '';
+  setLang(S.settings.lang);
+  if (DEMO) { Object.assign(S, sample()); return; }
+  const [accounts, edits, gcal, seen] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {})]);
+  S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
+  S.edits = obj(edits); S.seen = obj(seen);
+  S.gcal = { sent: obj(obj(gcal).sent), later: obj(obj(gcal).later) };
+  S.cache = {};
+  await Promise.all(S.accounts.map(async a => { const c = await store.get('cache/' + key(a.h), null); if (c && typeof c === 'object' && !Array.isArray(c)) S.cache[key(a.h)] = c; }));
+}
+export function save() {
+  /* The sample keeps nothing but the settings (the language chosen while looking at it). */
+  store.set('settings', S.settings);
+  if (DEMO) return;
+  store.set('agreed', S.agreed);
+  store.set('accounts', S.accounts);
+  for (const a of S.accounts) if (S.cache[key(a.h)]) store.set('cache/' + key(a.h), S.cache[key(a.h)]);
+  const newest = Object.entries(S.seen).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
+  store.set('seen', Object.fromEntries(newest));
+  /* A correction is kept for two hundred days: its event is long over by then. So are the calendar marks. */
+  const old = v => !v || Date.now() - ((typeof v === 'number' ? v : v.at) || 0) > 200 * DAY;
+  for (const [k, v] of Object.entries(S.edits)) if (old(v)) delete S.edits[k];
+  for (const part of [S.gcal.sent, S.gcal.later]) for (const [k, v] of Object.entries(part)) if (old(v)) delete part[k];
+  store.set('edits', S.edits);
+  store.set('gcal', S.gcal);
+}
+/* Answers when what was handed over is on the device (before the app goes to the back). */
+export const saved = () => store.flush();
+/* Everything gone from the device: as on the first day. */
+export async function wipe() {
+  await store.flush();
+  await native.wipe();
+  await native.reminders.replace([]).catch(() => {});
+}
+
+export const has = hdl => S.accounts.some(a => key(a.h) === key(hdl));
+export const nameOf = hdl => (S.accounts.find(a => key(a.h) === key(hdl)) || {}).name || (S.look && key(S.look.h) === key(hdl) && S.look.name) || '@' + hdl;
+export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.isArray(c.list) ? c.list : []; };
+export function rebuild() {
+  S.events = mergeAll(S.accounts.map(a => listOf(a.h)), S.today, S.edits);
+  remindSoon();
+}
+export const within = (list, days) => { const end = addDays(S.today, days); return list.filter(e => showDay(e, S.today) < end); };
+/* The announcements an event was read from: what a correction and a calendar mark belong to. */
+export const keysOf = e => e.acts.flatMap(a => a.keys || []);
+
+/* ---------- reading ---------- */
+/* One account read now. Its events replace the ones kept; when it could not be read, what was kept stays. */
+export async function read(hdl) {
+  const now = Date.now();
+  const had = S.cache[key(hdl)];
+  const old = had && had.v === RULES ? had : null;
+  const r = await readAccount(hdl, { pages: old && old.at ? 1 : FIRST_PAGES });
+  const got = !r.unread && !r.locked;
+  /* Posts that talk about an event but name no day in words: what their pictures say. A picture read
+     before is not read again; the others wait their turn (pictures()). */
+  const { ready, ask } = got ? picturePosts(r.posts, r.h, now) : { ready: [], ask: [] };
+  const known = p => { const k = S.seen[p.id]; return k && k.v === RULES && (!k.failed || now - k.at < DAY) ? k : null; };
+  const fresh = got ? [...announcements(r.posts, r.h, now), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
+  return {
+    h: r.h, name: r.name || (had && had.name) || '',
+    at: got ? now : (old && old.at) || 0, tried: now,
+    /* An announcement that has moved down the account's page since it was read stays until its day is over. */
+    list: got ? carryOver(old && old.list, fresh, r.posts, now) : (old && old.list) || [],
+    state: r.locked ? 'locked' : r.unread ? 'unread' : '',
+    pending: got ? ask.filter(p => !known(p)).map(p => ({ id: p.id, at: p.at, text: p.text, pics: p.pics.slice(0, 2) })) : (old && old.pending) || [],
+  };
+}
+const intoCache = hdl => items => { const c = S.cache[key(hdl)]; if (c) c.list = [...c.list, ...items]; };
+export function keep(entry) {
+  const a = S.accounts.find(x => key(x.h) === key(entry.h));
+  if (a) { a.h = entry.h; if (entry.name) a.name = entry.name; }
+  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [] };
+  pictures(entry.h, entry.pending, intoCache(entry.h));
+}
+
+/* ---------- the letters in pictures ----------
+   One picture at a time, each post's pictures once. The engine (vendor/tesseract, inside the app) starts
+   only when a picture is waiting, and is let go a minute after the last one. A picture that cannot be
+   fetched or read is left alone for a day. */
+export const pic = { jobs: [], ids: new Set(), busy: false, done: 0, total: 0, asked: 0, engine: null, off: false, rest: 0 };
+async function letters(url) {
+  if (!pic.engine) {
+    try {
+      const at = p => new URL(p, document.baseURI).href;
+      /* Loaded from the app's own folder when the first picture waits, not before. */
+      const T = (await import(at('vendor/tesseract/tesseract.esm.min.js'))).default;
+      /* The data is in the app itself, so the engine keeps no second copy of it. */
+      pic.engine = await T.createWorker('jpn', 1, { workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: true, workerBlobURL: false, cacheMethod: 'none' });
+    } catch (e) { throw Object.assign(new Error('the engine did not start'), { engine: true }); }
+  }
+  const res = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
+  if (!res.ok) throw new Error('picture ' + res.status);
+  const blob = await res.blob();
+  /* The picture is read up to three times, each time made ready in another way (lib/ocr.mjs says why),
+     and each line is kept as two readings agree on it, or else as the surest reads it. When the first
+     two readings agree on every line, the third is not needed. */
+  let shot = null;
+  try {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bmp, 0, 0, c.width, c.height);
+    shot = { c, x, first: x.getImageData(0, 0, c.width, c.height) };
+  } catch (e) { /* the web view cannot hand the pixels over: the picture is read once, as it is */ }
+  const linesOf = data => ((data && data.blocks) || []).flatMap(b => (b.paragraphs || []).flatMap(p => p.lines || [])).map(l => ({ text: l.text, confidence: l.confidence, y0: l.bbox.y0, y1: l.bbox.y1 }));
+  if (!shot) {
+    const { data } = await pic.engine.recognize(blob, {}, { blocks: true });
+    return mergeReadings([linesOf(data)]);
+  }
+  const readings = [];
+  for (const how of PREPARATIONS) {
+    const im = new ImageData(new Uint8ClampedArray(shot.first.data), shot.c.width, shot.c.height);
+    prepare(im.data, how);
+    shot.x.putImageData(im, 0, 0);
+    const { data } = await pic.engine.recognize(shot.c, {}, { blocks: true });
+    readings.push(linesOf(data));
+    const same = readings.length === 2 && readings[0].length === readings[1].length && readings[0].every((l, i) => l.text.replace(/\s+/g, '') === readings[1][i].text.replace(/\s+/g, ''));
+    if (same) break;
+  }
+  return mergeReadings(readings);
+}
+/* How the reading of pictures has gone, in a few words (for the settings screen). */
+export function pictureCount() {
+  const all = Object.values(S.seen).filter(k => k && k.v === RULES);
+  const bad = all.filter(k => k.failed).length, hit = all.filter(k => (k.items || []).length).length;
+  if (pic.off) return t('pic.off');
+  return all.length ? t('pic.count', all.length, hit) + (bad ? t('pic.bad', bad) : '') : '';
+}
+export function pictures(hdl, posts, sink) {
+  if (DEMO || !S.settings.pictures || pic.off || !S.online) return;
+  for (const post of posts || []) {
+    /* A post whose pictures are waiting or being read is not asked for twice. */
+    if (pic.asked >= PICTURES || pic.ids.has(post.id)) continue;
+    pic.ids.add(post.id); pic.jobs.push({ h: hdl, post, sink }); pic.total++; pic.asked++;
+  }
+  if (pic.busy || !pic.jobs.length) return;
+  pic.busy = true; clearTimeout(pic.rest); hooks.status();
+  (async () => {
+    while (pic.jobs.length && !pic.off && S.settings.pictures && S.online) {
+      const job = pic.jobs.shift();
+      let items = [], failed = false;
+      try {
+        for (const p of job.post.pics) {
+          const got = await letters(picture(p.url, 'medium'));
+          items = eventsInPicture(got.text, job.post, job.h, Date.now(), 1, got.unsure);
+          if (items.length) break;
+        }
+      } catch (e) { if (e && e.engine) { pic.off = true; break; } failed = true; }
+      S.seen[job.post.id] = { v: RULES, at: Date.now(), items, ...(failed ? { failed: true } : {}) };
+      const c = S.cache[key(job.h)];
+      if (c && c.pending) c.pending = c.pending.filter(p => p.id !== job.post.id);
+      if (items.length) { job.sink(items); dirty.now = true; }
+      pic.done++; hooks.status();
+    }
+    pic.busy = false; pic.jobs.length = 0; pic.ids.clear(); pic.done = pic.total = 0;
+    save(); hooks.status(); hooks.redraw(true);
+    pic.rest = setTimeout(() => { if (!pic.busy && pic.engine) { pic.engine.terminate(); pic.engine = null; } }, 60e3);
+  })();
+}
+/* The pictures that were left waiting (the app was closed, or had no connection) are read now. */
+export function picturesWaiting() {
+  for (const a of S.accounts) pictures(a.h, (S.cache[key(a.h)] || {}).pending, intoCache(a.h));
+}
+const stale = (a, now) => { const c = S.cache[key(a.h)]; return !c || (now - (c.at || 0) > TTL && now - (c.tried || 0) > RETRY); };
+
+/* `run`: the reading that is going on, or null. `dirty.now`: something was read that the screen does not show yet. */
+export let run = null;
+export const dirty = { now: false };
+/* The favourites that are due (or all of them) are read, two at a time. Nothing is read before the
+   reader has agreed to the terms, and nothing is asked of anybody while the phone has no connection:
+   what is kept is shown as it is. */
+export function refresh(all) {
+  if (DEMO || !S.agreed) return;
+  if (!S.online) return hooks.status();
+  const now = Date.now();
+  const due = S.accounts.filter(a => (all ? now - ((S.cache[key(a.h)] || {}).tried || 0) > 15e3 : stale(a, now)))
+    .sort((a, b) => ((S.cache[key(a.h)] || {}).at || 0) - ((S.cache[key(b.h)] || {}).at || 0)).map(a => a.h);
+  if (run) { for (const x of due) if (!run.todo.includes(x)) { run.todo.push(x); run.total++; } return hooks.status(); }
+  if (!due.length) return hooks.status();
+  S.note = '';
+  run = { todo: due, done: 0, total: due.length };
+  hooks.status();
+  const worker = async () => {
+    while (run.todo.length) {
+      const hdl = run.todo.shift();
+      if (has(hdl)) {
+        try { keep(await read(hdl)); }
+        catch (e) {
+          const c = S.cache[key(hdl)] || (S.cache[key(hdl)] = { at: 0, name: '', list: [], state: '' });
+          c.tried = Date.now();
+          if (e instanceof ReadFailed && e.why === 'notfound') c.state = 'notfound';
+          else if (e instanceof ReadFailed && (e.why === 'busy' || e.why === 'offline')) { S.note = e.why; run.todo.length = 0; }
+          else c.state = 'unread';
+        }
+        dirty.now = true;
+      }
+      run.done++;
+      hooks.status();
+      if (run.todo.length) await sleep(GAP);
+    }
+  };
+  Promise.all(Array.from({ length: Math.min(PARALLEL, due.length) }, worker)).then(() => {
+    run = null; save(); hooks.status(); hooks.redraw(true);
+  });
+}
+
+/* ---------- favourites ---------- */
+export function register(entry) {
+  if (has(entry.h)) { keep(entry); return 'already'; }
+  if (S.accounts.length >= MAX) return 'full';
+  S.accounts.push({ h: entry.h, name: entry.name || '', added: S.today });
+  if (entry.at || entry.state) keep(entry);
+  rebuild(); save();
+  return 'added';
+}
+export function unregister(hdl) {
+  S.accounts = S.accounts.filter(a => key(a.h) !== key(hdl));
+  delete S.cache[key(hdl)];
+  store.remove('cache/' + key(hdl));
+  rebuild(); save();
+}
+/* The accounts written in a field: @name, a link to the account, or names apart by spaces or lines.
+   A list shared from the web page of the same name (…?add=name,name) is read too. */
+export function namesIn(text) {
+  const out = [];
+  const add = x => { if (/^[A-Za-z0-9_]{1,15}$/.test(x) && !/^(?:home|explore|search|i|intent|share|hashtag|settings|notifications|messages|compose|login|signup|status)$/i.test(x) && !out.some(y => key(y) === key(x))) out.push(x); };
+  const listed = String(text || '').replace(/https?:\/\/\S*[?&]add=([A-Za-z0-9_,]+)\S*/gi, (m, list) => { list.split(',').forEach(add); return ' '; });
+  const rest = listed.replace(/https?:\/\/(?:mobile\.|www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})(?:[/?#]\S*)?/gi, (m, x) => { add(x); return ' '; });
+  const plain = rest.replace(/https?:\/\/\S+/g, ' ');
+  for (const m of plain.matchAll(/(?:^|[^A-Za-z0-9_@.])@([A-Za-z0-9_]{1,15})(?![A-Za-z0-9_@.])/g)) add(m[1]);
+  for (const part of plain.split(/[\s,、]+/)) if (part.length >= 2 && /^[A-Za-z0-9_]{1,15}$/.test(part)) add(part);
+  return out;
+}
+export const why = e => (e instanceof ReadFailed && ['notfound', 'busy', 'offline'].includes(e.why) ? t('why.' + e.why) : t('why.other'));
+export const stateWord = state => (['unread', 'locked', 'notfound'].includes(state) ? t('state.' + state) : '');
+
+/* ---------- reminders ----------
+   The phone is asked to remind of the events the app knows, the nearest first. Asked again whenever the
+   events change, a moment later, so that many changes in a row ask once. */
+let remindTimer = 0, remindSig = null;
+export function remindSoon() { clearTimeout(remindTimer); remindTimer = setTimeout(() => { remind().catch(() => {}); }, 1500); }
+export async function remind() {
+  if (DEMO) return;
+  const state = await native.reminders.permission();
+  S.reminders.state = state;
+  const on = state === 'granted' && (S.settings.eve || S.settings.morning);
+  const list = on ? plan(S.events, { eve: S.settings.eve ? '20:00' : '', morning: S.settings.morning ? '08:00' : '', most: REMINDERS }).map(r => {
+    const e = r.event, time = e.start || e.open;
+    const body = [time ? `${W.clock(time)} ${t(e.start ? 'ev.start' : 'ev.doors')}` : W.mdw(e.date), e.venue].filter(Boolean).join(' ・ ');
+    return { id: r.id, at: r.at, title: t(r.kind === 'eve' ? 'remind.eve' : 'remind.morning', titleOf(e)), body, route: '#/calendar?d=' + e.date };
+  }) : [];
+  const sig = JSON.stringify(list);
+  if (sig === remindSig) return;
+  if (state === 'granted') S.reminders.count = await native.reminders.replace(list, t('remind.channel'));
+  else S.reminders.count = 0;
+  remindSig = sig;
+}
+
+/* Made-up accounts and events, to see what the app looks like before anything is added. Nothing of it
+   is kept, and nothing is read from outside while it shows. */
+function sample() {
+  const J = writer('ja');
+  const today = todayIso(), sat0 = addDays(today, (6 - dow(today) + 7) % 7), sat = sat0 === today ? addDays(today, 7) : sat0;
+  const acc = [['sample_singer', 'あおいろ音楽室（サンプル歌手）'], ['sample_actor', '森野さんぷる（サンプル俳優）'], ['sample_owarai', 'さんぷる寄席（サンプル芸人）'], ['sample_idol', 'ほしぞらパレット（サンプルアイドル）'], ['sample_writer', '本田さんぷる（サンプル作家）']];
+  const cache = Object.fromEntries(acc.map(([hdl, name]) => [hdl, { at: Date.now(), tried: Date.now(), name, list: [], state: '' }]));
+  const ev = (date, until, open, start, title, venue, pref, price, kind, acts, ticket) => {
+    for (const [i, turn] of acts) cache[acc[i][0]].list.push({
+      found: { date, until, open, start, turn, title, auto: false, venue, pref, price, kind },
+      src: { h: acc[i][0], post: '', at: new Date().toISOString(), ticket: ticket ? 'https://example.com/ticket' : '', link: '', text: `【出演情報】\n${J.mdw(date)}${until ? '〜' + J.md(until) : ''}\n『${title}』\n📍${venue}\n${open ? `開場 ${open} / ` : ''}${start ? `開演 ${start}` : ''}${turn ? `\n出番 ${turn}〜` : ''}\n（サンプルの投稿文です）` },
+    });
+  };
+  ev(today, '', '17:00', '18:00', 'あおいろ音楽室 LIVE TOUR 2026 "blue"', 'サンプルホール東京', '東京都', '前売 ¥6,800', 'ツアー', [[0, '']], true);
+  ev(addDays(today, -3), addDays(today, 6), '', '13:00', '舞台「さんぷるの森」', 'デモ劇場 小劇場', '東京都', '前売 ¥8,000', '舞台', [[1, '']], true);
+  ev(today, '', '18:30', '19:00', 'サンプル寄席 冬の陣', 'なんばサンプル花月', '大阪府', '前売 ¥3,000', 'お笑いライブ', [[2, '19:40']]);
+  ev(today, '', '11:30', '12:00', 'サンプルアイドルまつり', '渋谷サンプルホール', '東京都', '前売 ¥2,500 / 当日 ¥3,000（+1D）', 'フェス', [[3, '13:10']], true);
+  ev(addDays(today, 1), '', '', '19:00', '新刊発売記念トークショー＆サイン会', 'サンプル書店 新宿本店', '東京都', '', 'トークイベント', [[4, '']]);
+  ev(addDays(today, 3), '', '17:30', '18:30', 'あおいろ音楽室 LIVE TOUR 2026 "blue"', 'デモホール名古屋', '愛知県', '前売 ¥6,800', 'ツアー', [[0, '']], true);
+  ev(sat, '', '10:30', '11:00', '週末サンプルフェス', '名古屋デモホール', '愛知県', '前売 ¥3,000', 'フェス', [[3, '12:25'], [0, '15:00']], true);
+  ev(addDays(sat, 1), '', '', '13:00', '映画『さんぷるの夏』公開記念舞台挨拶', 'サンプルシネマズ天神', '福岡県', '', '上映・舞台挨拶', [[1, '']]);
+  ev(addDays(today, 12), addDays(today, 20), '', '', '個展「ひかりの標本」', '横浜サンプルギャラリー', '神奈川県', '入場無料', '展示', [[4, '']]);
+  ev(addDays(today, 20), '', '18:00', '18:30', 'サンプル寄席 単独ライブ', '札幌デモホール', '北海道', '', 'お笑いライブ', [[2, '']]);
+  return { accounts: acc.map(([hdl, name]) => ({ h: hdl, name, added: today })), cache };
+}
