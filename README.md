@@ -84,13 +84,14 @@ npm run android
 （GitHub Actions の Android エミュレータで撮った画面です。左端は、上の4つのコマンドを実行した直後。予定は架空のものです。）
 
 1. アプリの中身を作る（`src/` → `www/` → `android/`）。
-2. 端末を見つける。USB でつないだ実機（「開発者向けオプション → USB デバッグ」がオン）か、動いているエミュレータがあればそれを使い、なければ Android Studio の仮想デバイスでエミュレータを起動する（はじめは数分かかります）。
+2. 端末を見つける。USB でつないだスマホがあればそれを使い（エミュレータより先に選びます）、なければ動いているエミュレータを、それもなければ Android Studio の仮想デバイスでエミュレータを起動する（はじめは数分かかります）。
 3. Android のアプリをビルドして（Gradle。はじめは数分かかります）、入れて、起動する。
 
 | こうしたいとき | |
 |---|---|
 | 仮想デバイスを選ぶ | `npm run android -- --avd 名前`（名前は Android Studio の Device Manager に出ているもの。空白は `_`） |
-| つないだ実機を選ぶ | `npm run android -- --device ID`（ID は `adb devices` で出るもの） |
+| USB でつないだスマホに入れる | `npm run android:phone`（下の「スマホに入れる」） |
+| 何台もつないでいて、1台を選ぶ | `npm run android -- --device ID`（ID は `adb devices` で出るもの） |
 | 作るだけ（APK） | `npm run android:apk` → `android/app/build/outputs/apk/debug/app-debug.apk` |
 | Android Studio で開く | `npm run android:studio` |
 | 別の鍵で作った版が入っていて上書きできない | `npm run android -- --replace`（端末の中のアプリのデータは消えます） |
@@ -104,7 +105,24 @@ npm run android
 
 `npm ci` は Capacitor の公式パッケージ（`package.json` に版を固定）と、ビルドに使う esbuild だけを入れます。`node tools/check-apk.mjs （APKのパス）` で、できた APK の権限と中身を確かめられます。
 
-### 実機に入れる：GitHub で作られた APK を使う
+### スマホに入れる
+
+**A. パソコンに USB でつないで入れる**（上の「パソコンのエミュレータで動かす」の用意ができているとき）
+
+1. スマホの「設定 → デバイス情報（端末情報）」で「ビルド番号」を7回タップして「開発者向けオプション」を出し、その中の「USB デバッグ」をオンにする。
+2. データ転送のできる USB ケーブルでパソコンにつなぐ。スマホの画面に「USB デバッグを許可しますか？」と出たら「許可」を押す。
+3. パソコンで：
+
+```bash
+npm run android:phone
+```
+
+アプリを作ってスマホに入れ、起動します。ケーブルを抜いても、アプリはスマホに残ります。同じパソコンからなら、何度でも上から入れ直せます（データは残ります）。
+
+スマホが見つからないとき・まだ使えないとき（許可を押していない、応答しない）は、何を確かめればよいかをその場で表示します。`npm run android` でも、スマホがつながっていればスマホに入ります（つながっていなければエミュレータで動かします）。
+
+**B. パソコンの道具なしで入れる：GitHub で作られた APK を使う**
+
 
 このリポジトリは、プッシュのたびに GitHub Actions が Android 用のアプリ（APK）を作り、Android のエミュレータで実際に動かして確かめています（`.github/workflows/android.yml`）。その APK を、そのまま自分の端末に入れられます。パソコンに開発の道具は要りません。
 
@@ -199,7 +217,7 @@ Web版（githitosh.github.io/event）の保存内容は、アプリとは別の�
 | `src/lib/store.mjs` | 端末への書き込みの順番と重複の整理 |
 | `src/vendor/tesseract/` | 画像の文字を読むエンジン（tesseract.js 7.0.0、Apache-2.0）と日本語の学習データ |
 | `scripts/build.mjs` | `src/` → `www/`（1本の `app.js` にまとめる） |
-| `scripts/android.mjs` | `npm run android`：ビルドして、エミュレータ（か実機）に入れて表示する |
+| `scripts/android.mjs`・`devices.mjs` | `npm run android`：ビルドして、USB でつないだスマホ（なければエミュレータ）に入れて表示する |
 | `scripts/serve.mjs` | 手元のブラウザで見る |
 | `scripts/legal-pages.mjs` | 規約のページ（`docs/*.html`）を書き出す |
 | `tools/make-assets.cjs` | アイコンと起動画面を描く（アプリのマークから。写真やよその素材は使っていません） |
@@ -250,6 +268,7 @@ npm run test:e2e
   - Web 表示が新しい端末（版 140 以上）での、ステータスバー／ナビゲーションバーとの重なり（エミュレータの版では通らない経路です）
   - ダークモードの見た目、実際の告知画像での文字の読み取りの出来
 - **Windows でのエミュレータの起動**（`npm run android` の後半）。GitHub の Windows の機械ではエミュレータを動かせないため、Windows はビルドまでの確認です。
+- **USB でつないだスマホに入れるところ**（`npm run android:phone`）。どの端末を選ぶか・許可待ちや応答なしのときに何と言うかは、`adb` の返事の例で試験していますが（`test/devices.test.mjs`）、実物のスマホにつないで入れるところは、まだ誰も通していません。
 - **iPhone のすべて**（ビルド、起動、実機）。保留中です。
 - Google Play・App Store への提出と審査。
 

@@ -11,7 +11,8 @@
    changed outside the Android SDK's own folders; nothing is downloaded but, when no virtual device
    exists at all, Android's own system image for one (through the SDK's own sdkmanager, which asks first).
 
-     npm run android                    as above
+     npm run android                    as above (a phone on USB comes before an emulator)
+     npm run android:phone              only a phone on USB will do: when none can be used, what to check
      npm run android -- --device ID     that device (adb devices), --avd NAME that virtual device
      npm run android -- --replace       put the app on even when another build of it is there (its data goes)
      npm run android:apk                only build: android/app/build/outputs/apk/debug/app-debug.apk
@@ -23,6 +24,7 @@ import { existsSync, readFileSync, readdirSync, openSync, mkdirSync } from 'node
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
+import { read, choose } from './devices.mjs';
 
 const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,7 +95,24 @@ if (!sdk) stop('Android SDK が見つかりません。Android Studio を入れ�
 const adb = path.join(sdk, 'platform-tools', exe('adb')), emulator = path.join(sdk, 'emulator', exe('emulator'));
 const java = javaHome();
 const env = { ANDROID_HOME: sdk, ...(java ? { JAVA_HOME: java } : {}), ...avdHome() };
-const devices = () => out(adb, ['devices']).split('\n').slice(1).map(l => l.trim().split(/\s+/)).filter(p => p[1] === 'device').map(p => p[0]);
+const plugged = () => read(out(adb, ['devices']));
+const devices = () => plugged().filter(d => d.state === 'device').map(d => d.id);
+const prop = (id, name) => out(adb, ['-s', id, 'shell', 'getprop', name]).trim();
+
+/* What to check when a phone on USB cannot be used: said in full, once, instead of a guess. */
+const CHECK = `  1. スマホの「設定 → デバイス情報（端末情報）」で「ビルド番号」を7回タップして「開発者向けオプション」を出し、その中の「USB デバッグ」をオンにする
+  2. データ転送のできる USB ケーブルでつなぐ（充電専用のケーブルでは、パソコンから見えません）
+  3. スマホの画面に出る「USB デバッグを許可しますか？」で「許可」を押す（画面のロックは外しておく）
+  4. Windows では、機種によってメーカーの USB ドライバーが要ります`;
+const WAIT = {
+  unauthorized: id => `スマホ（${id}）はつながっていますが、このパソコンからの操作がまだ許可されていません。
+  スマホの画面に出ている「USB デバッグを許可しますか？」で「許可」を押してから、もう一度実行してください。
+  出ていないときは、ケーブルを抜き差しするか、スマホの「開発者向けオプション →『USB デバッグの許可の取り消し』」を押してからつなぎ直します。`,
+  offline: id => `スマホ（${id}）が応答しません。画面のロックを外し、ケーブルを抜き差ししてから、もう一度実行してください。`,
+  nopermission: id => `スマホ（${id}）を使う権限が、このパソコンにありません（Linux の udev の設定）。
+  https://developer.android.com/studio/run/device の「Set up a device for development」を見てください。`,
+  none: () => `USB でつないだスマホが見つかりません。次を確かめてから、もう一度実行してください。\n${CHECK}`,
+};
 
 /* ---------- 2. a device ---------- */
 /* The virtual devices this computer has. When it has none and the SDK's command-line tools are there, one is made. */
@@ -120,9 +139,14 @@ function virtualDevice() {
   return 'eventbook';
 }
 async function device() {
-  const wanted = value('device');
-  if (wanted) return devices().includes(wanted) ? wanted : stop(`端末 ${wanted} がつながっていません。つながっているのは：${devices().join('、') || '（なし）'}`);
-  if (devices().length && !value('avd')) return devices()[0];
+  const pick = choose(plugged(), { device: value('device'), avd: value('avd'), phone: flag('phone') });
+  if (pick.missing) stop(`端末 ${pick.missing} がつながっていません。つながっているのは：${plugged().map(d => `${d.id}（${d.state}）`).join('、') || '（なし）'}`);
+  if (pick.wait) stop((WAIT[pick.wait] || (id => `スマホ（${id}）は「${pick.wait}」の状態で、まだ使えません。ケーブルを抜き差しして、もう一度実行してください。`))(pick.id));
+  if (pick.use) {
+    if (pick.others.length) console.log(`  ほかにもつながっています：${pick.others.join('、')}（選ぶには npm run android -- --device ID）`);
+    return pick.use;
+  }
+  if (!value('avd')) console.log('\n  USB でつないだスマホは見つからなかったので、エミュレータで動かします。\n  （スマホに入れたいときは npm run android:phone 。見つからない理由の確かめ方が出ます）');
   const name = virtualDevice();
   const log = path.join(os.tmpdir(), 'eventbook-emulator.log');
   say(`エミュレータ「${name}」を起動しています（はじめは数分かかることがあります）`);
@@ -143,7 +167,11 @@ const gradle = WIN ? run(path.join(root, 'android', 'gradlew.bat'), ['assembleDe
 if (gradle || !existsSync(APK)) stop('ビルドに失敗しました。上のメッセージを見てください。');
 if (!serial) { console.log(`\n✔ できました：${APK}\n`); process.exit(0); }
 
-say(`端末（${serial}）に入れています`);
+const phone = !serial.startsWith('emulator-');
+const name = phone ? `${prop(serial, 'ro.product.model') || serial}（Android ${prop(serial, 'ro.build.version.release')}）` : serial;
+/* The app is for Android 7 and later (android/variables.gradle: minSdkVersion). Said here, in words. */
+if (phone && Number(prop(serial, 'ro.build.version.sdk')) < 24) stop(`${name} には入れられません。このアプリは Android 7 以上が対象です。`);
+say(`${phone ? 'スマホ' : 'エミュレータ'}（${name}）に入れています`);
 let put = out(adb, ['-s', serial, 'install', '-r', APK]);
 if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(put)) {
   if (!flag('replace')) stop('この端末には、別の鍵で作られた同じアプリが入っているため、上から入れられません。\n  入れ替えるには npm run android -- --replace （端末の中のアプリのデータは消えます。先にアプリの「設定 → バックアップを書き出す」をどうぞ）');
@@ -152,4 +180,4 @@ if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(put)) {
 }
 if (!/Success/.test(put)) stop('端末に入れられませんでした：\n' + put.trim());
 out(adb, ['-s', serial, 'shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
-console.log(`\n✔ アプリを起動しました（${serial}）。エミュレータの画面に「イベント予定帳」が出ています。\n  中の画面を調べるには、パソコンの Chrome で chrome://inspect を開きます。\n`);
+console.log(`\n✔ アプリを起動しました。${phone ? 'スマホ' : 'エミュレータ'}（${name}）の画面に「イベント予定帳」が出ています。${phone ? '\n  ケーブルを抜いても、アプリはスマホに残ります。' : ''}\n  中の画面を調べるには、パソコンの Chrome で chrome://inspect を開きます。\n`);

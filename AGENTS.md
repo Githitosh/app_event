@@ -97,6 +97,9 @@ the version) is made in `ios/` too, and the README says plainly that the iPhone 
 - Android is built and run on emulators by GitHub Actions on every push
   (`.github/workflows/android.yml`: `tools/check-apk.mjs` looks into the APK, `test/android/smoke.mjs`
   drives the app on Android itself). The debug APK of a run is what the owner puts on a phone.
+- `npm run android` (`scripts/android.mjs`) is how the owner sees the app: on a phone on USB when one is
+  plugged in, else on an emulator. Its words are for somebody who is not a developer: when something is
+  missing it says what, and what to do, in Japanese. Keep it so.
 - The Android app asks for no permission but the ones named in `tools/check-apk.mjs`; one more is the
   owner's decision. There is no Google services plugin in the build and no SDK of anybody's in the app.
 - A release is signed with the owner's own key, which is never in the repository (`android/app/build.gradle`
