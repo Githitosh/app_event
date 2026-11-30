@@ -90,8 +90,23 @@ async function waitFor(sel, wanted = null, ms = 30e3) {
   }
 }
 const native = (plugin, method, options = {}) => page((p, m, o) => window.Capacitor.nativePromise(p, m, o), plugin, method, options);
-const start = async () => { adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await inspect(); };
-const stop = async () => { adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await sleep(1500); adb('shell', 'am', 'force-stop', PKG); await sleep(800); };
+/* What is in front on the phone, as Android tells it. */
+const front = () => sh('dumpsys window | grep mCurrentFocus');
+const eventually = async (ok, ms = 30e3) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) if (ok()) return true; return false; };
+/* Each waits for the phone to have done it: on a slow machine a key pressed now may be acted on later,
+   after the next thing was asked for. */
+const start = async () => {
+  adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
+  await eventually(() => front().includes(PKG));
+  await inspect();
+};
+const stop = async () => {
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');     // to the back first: the app writes what it keeps
+  await eventually(() => !front().includes(PKG));
+  await sleep(1000);
+  adb('shell', 'am', 'force-stop', PKG);
+  await sleep(800);
+};
 
 /* ---------- made-up accounts and events, some days from now (Japan time) ---------- */
 const day = n => new Date(Date.now() + 9 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
@@ -227,7 +242,7 @@ try {
     await click('#set-remind input[name="eve"]');
     await waitFor('#set-remind .note', /件の通知を予約/, 30e3);
     /* The app is still in front: Android's settings were not opened (they would be, for an exact alarm). */
-    assert.match(sh('dumpsys window | grep mCurrentFocus'), new RegExp(PKG.replace(/\./g, '\\.')));
+    assert.ok(front().includes(PKG), 'the app is not in front: ' + front());
     const waiting = (await native('LocalNotifications', 'getPending')).notifications;
     console.log('\n  ', waiting.map(n => `${n.title} | ${n.body} | ${n.schedule && n.schedule.at}`));
     assert.equal(waiting.length, 2);                              // the two events, the evening before each
@@ -261,8 +276,8 @@ try {
     await waitFor('#main > .box details.ev h3');
     await click('#main > .box details.ev summary');
     await click('details.ev[open] .ics');
-    let focus = '';
-    for (const until = Date.now() + 20e3; Date.now() < until && !/Chooser|Resolver/.test(focus); await sleep(500)) focus = sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"');
+    await eventually(() => /Chooser|Resolver/.test(front()), 20e3);
+    const focus = front();
     console.log('\n   in front:', focus.replace(/\s+/g, ' '));
     const made = sh(`run-as ${PKG} sh -c 'ls cache/share && cat cache/share/event-${D1}.ics'`);
     assert.match(made, new RegExp(`event-${D1}\\.ics`));
@@ -270,7 +285,8 @@ try {
     assert.match(focus, /Chooser|Resolver/);
     await shot('07-share-sheet');
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    await sleep(1500);
+    await eventually(() => front().includes(PKG), 20e3);
+    await sleep(500);
   });
 
   await step('Android\'s back button goes to the screen before', async () => {
@@ -285,9 +301,7 @@ try {
     await go('#/');
     await waitFor('.hero h1', /今日のイベント/);
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-    let front = '';
-    for (const until = Date.now() + 15e3; Date.now() < until && (!front || front.includes(PKG)); await sleep(500)) front = sh('dumpsys window | grep mCurrentFocus');
-    assert.ok(front && !front.includes(PKG), 'the app did not step aside: ' + front);
+    assert.ok(await eventually(() => front() && !front().includes(PKG), 20e3), 'the app did not step aside: ' + front());
     await start();
     await waitFor('.hero h1', /今日のイベント/);
   });
@@ -311,7 +325,7 @@ try {
 } catch (e) {
   try { await shot('99-failed'); } catch (x) { /* the phone is gone */ }
   console.error('\nFAILED\n', e);
-  console.error('\nin front: ' + sh('dumpsys window | grep mCurrentFocus'));
+  console.error('\nin front: ' + front());
   console.error('\nerrors in the app:\n' + trouble.join('\n') + '\nwritten to its console:\n' + [...new Set(said)].join('\n'));
   console.error('\nAndroid\'s log (errors):\n' + sh('logcat -d -t 400 *:E').split('\n').filter(l => /eventbook|Capacitor|chromium|AndroidRuntime|WebView/i.test(l)).slice(-60).join('\n'));
   process.exitCode = 1;
