@@ -3,8 +3,8 @@
    The groups and events are not real. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tidyOcr, eventsInPicture, mergeReadings, prepare, PREPARATIONS } from '../src/lib/ocr.mjs';
-import { picturePosts, addEvent, mergeAll, announcements } from '../src/lib/merge.mjs';
+import { tidyOcr, eventsInPicture, mergeReadings, prepare, PREPARATIONS, READ_MOST } from '../src/lib/ocr.mjs';
+import { picturePosts, addEvent, mergeAll, announcements, memoOf } from '../src/lib/merge.mjs';
 import { readAccount, picture, wake } from '../src/lib/readers.mjs';
 import { hinted, nameIn, pictureWorth, extractEvents } from '../src/lib/extract.mjs';
 
@@ -55,6 +55,11 @@ test('a real post: the words say only "test", the plan is in the picture', () =>
   const [e] = eventsInPicture(READ, p, 'hn_git', NOW + 7 * 3600e3);
   assert.deepEqual([e.found.date, e.found.start, e.found.venue, e.found.pref, e.found.title, e.found.auto, e.found.image], ['2026-12-01', '07:00', '東京ドーム', '東京都', '犬の散歩', false, true]);
   assert.equal(e.src.post, 'https://x.com/hn_git/status/2126968684153569321');
+  /* the words read off the picture go with the event, tidied: its memo shows them under the post's own */
+  assert.equal(e.src.read, 'イベント\n日時:2026年12月1日 am 7:00 - 7:30\n会場:東京ドーム\nイベント:犬の散歩');
+  const [merged] = mergeAll([[e]], '2026-11-29');
+  assert.equal(memoOf(merged), 'test\n\n【画像から読み取った文章】\nイベント\n日時:2026年12月1日 am 7:00 - 7:30\n会場:東京ドーム\nイベント:犬の散歩');
+  assert.equal([...eventsInPicture(READ + 'あ'.repeat(900), p, 'hn_git', NOW + 7 * 3600e3)[0].src.read].length, READ_MOST);
 });
 
 test('three readings of one picture: what two agree on, or else the surest', () => {

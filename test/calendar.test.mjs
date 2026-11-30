@@ -1,7 +1,7 @@
 /* Events as Google Calendar takes them. The events are made up. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { when, describe, googleLink, place } from '../src/lib/calendar.mjs';
+import { when, describe, googleLink, place, fitMemo, DETAILS_MOST } from '../src/lib/calendar.mjs';
 
 const act = (h, turn = '', keys = ['101:2026-12-05']) => ({ h, turn, post: `https://x.com/${h}/status/101`, at: '', text: '', pics: [], keys });
 const ev = (more = {}) => ({ id: 'x', date: '2026-12-05', until: '', open: '17:30', start: '18:00', title: 'サンプルフェス', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス', ticket: 'https://t.livepocket.jp/e/s', link: '', acts: [act('sample_idol', '19:20')], ...more });
@@ -26,4 +26,21 @@ test('the link that opens Google Calendar with the event filled in', () => {
   assert.deepEqual([day.searchParams.get('dates'), day.searchParams.get('stz'), day.searchParams.get('location')], ['20261205/20261206', null, null]);
   assert.equal(place(ev({ venue: '東京都 サンプルホール' })), '東京都 サンプルホール');
   assert.match(describe(ev({ image: true })), /投稿の画像から読み取った/);
+});
+
+test('the memo goes to Google Calendar with the event', () => {
+  const memo = '【出演情報】\n12/5(土)『サンプルフェス』\n📍新宿BLAZE\n友だちと行く';
+  const details = new URL(googleLink(ev(), h => 'さんぷる', memo)).searchParams.get('details');
+  assert.ok(details.startsWith(memo + '\n\n出演：さんぷる（出番 19:20〜）\n'), details);
+  assert.match(details, /投稿：https:\/\/x\.com\/sample_idol\/status\/101/);
+  /* no memo: the description is as before */
+  assert.ok(new URL(googleLink(ev(), h => 'さんぷる', '  ')).searchParams.get('details').startsWith('出演：さんぷる'));
+  /* a memo too long for an address is cut, and says so; the rest of the description stays */
+  const long = 'あ'.repeat(3000);
+  const cut = fitMemo(ev(), undefined, long);
+  assert.ok(cut.length < 3000 && cut.endsWith('…（続きは元の投稿にあります）'));
+  const sent = new URL(googleLink(ev(), undefined, long)).searchParams.get('details');
+  assert.ok(encodeURIComponent(sent).length <= DETAILS_MOST && encodeURIComponent(sent).length > DETAILS_MOST - 20, String(encodeURIComponent(sent).length));
+  assert.match(sent, /投稿：https:\/\/x\.com\/sample_idol\/status\/101\n（イベント予定帳が/);
+  assert.equal(fitMemo(ev(), undefined, 'みじかいメモ'), 'みじかいメモ');
 });

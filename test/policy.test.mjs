@@ -16,7 +16,8 @@ test('the page may ask its own files, the two readers and the picture host, and 
   const own = ["'self'", 'capacitor://localhost'];
   assert.deepEqual(part('default-src'), own);
   assert.deepEqual(part('connect-src').sort(), [...own, ...READERS.map(h => 'https://' + h), 'https://' + PICTURES].sort());
-  assert.deepEqual(part('img-src').sort(), [...own, 'data:', 'https://' + PICTURES].sort());
+  /* The picture host may be fetched from, to read a picture's letters; no picture of X's is shown. */
+  assert.deepEqual(part('img-src').sort(), [...own, 'data:'].sort());
   assert.deepEqual(part('script-src').sort(), [...own, "'unsafe-inline'", "'wasm-unsafe-eval'"].sort());
   assert.deepEqual(part('worker-src'), own);
   assert.deepEqual([part('base-uri'), part('form-action')], [["'none'"], ["'none'"]]);
@@ -40,6 +41,8 @@ test('the only addresses that are asked are in lib/readers.mjs; the picture host
      the contact page), or stand in the sample and in the standards' names. */
   const known = [...READERS, PICTURES, 'x.com', 'calendar.google.com', 'github.com', 'example.com', 'www.w3.org', 'eventbook.githitosh.github.io'];
   for (const h of hosts) assert.ok(known.includes(h), 'an address nobody decided on: ' + h);
+  /* No picture is put on a screen at all: accounts' marks are drawn from their names. */
+  for (const [name, code] of all) assert.equal(/h\('img'|<img\b|new Image\(/.test(code), false, name + ' shows a picture');
 });
 
 test('nothing is kept in the web view\'s own storage, and nothing of Google\'s is loaded', async () => {

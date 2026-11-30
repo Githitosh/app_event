@@ -1,8 +1,8 @@
 /* merge.mjs: from an account's posts to its events, and from several accounts' events to one list.
    No network, no files: the page and the tests use the same code. */
-import { extractEvents, jstDay, addDays, pictureWorth } from './extract.mjs';
+import { extractEvents, jstDay, addDays, pictureWorth, wholeText } from './extract.mjs';
 import { eventsInPicture } from './ocr.mjs';
-import { prefOf } from './places.mjs';
+import { prefOfPlace, PREFS } from './places.mjs';
 
 /* A name without the things people write differently: width, case, spaces, marks. */
 export const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・\-_.,'’!?()「」『』【】[\]~〜:/|&+]+/g, '');
@@ -29,17 +29,6 @@ export function linksOf(urls) {
   return { ticket, link };
 }
 
-/* The post's words for the page: links as X shows them (shortened), 240 letters at most. */
-export function excerpt(text, urls) {
-  let t = String(text || '');
-  for (const u of urls || []) {
-    if (!u.shown || /^pic\./i.test(u.shown)) continue;
-    for (const from of new Set([u.short, u.full])) if (from) t = t.split(from).join(u.shown);
-  }
-  t = t.replace(/https?:\/\/t\.co\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-  return [...t].length > 240 ? [...t].slice(0, 239).join('') + '…' : t;
-}
-
 /* An event read from a post (`found`, from extract.mjs) joins the list. `src` says whose post it is:
    { h, post (the post's link), at (when posted), text, ticket, link }.
    The same event of the same day at the same place, announced by several accounts, is one event with
@@ -55,7 +44,7 @@ export function addEvent(events, found, src) {
     e = {
       id: hash(found.date + '|' + (key || src.h.toLowerCase() + '|' + norm(found.title))),
       date: found.date, until: '', open: '', start: '', title: found.title, auto: !!found.auto,
-      venue: '', pref: '', price: '', kind: '', ticket: '', link: '', memo: '', acts: [],
+      venue: '', pref: '', price: '', kind: '', ticket: '', link: '', acts: [],
     };
     events.push(e);
   }
@@ -63,24 +52,22 @@ export function addEvent(events, found, src) {
   /* The fuller name of the place is kept. */
   if (e.venue && key && norm(e.venue) !== key && key.includes(norm(e.venue))) { e.venue = found.venue; e.pref = found.pref || e.pref; }
   for (const k of ['until', 'open', 'start', 'venue', 'price', 'kind']) if (!e[k] && found[k]) e[k] = found[k];
-  if (!e.pref) e.pref = found.pref || prefOf(e.venue);
+  if (!e.pref) e.pref = found.pref || prefOfPlace(e.venue);
   if (!e.ticket && src.ticket) e.ticket = src.ticket;
   if (!e.link && src.link) e.link = src.link;
   let act = e.acts.find(a => same(a.h, src.h));
-  if (!act) { act = { h: src.h, turn: '', post: '', at: '', text: '', pics: [], image: false, keys: [] }; e.acts.push(act); }
+  if (!act) { act = { h: src.h, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [] }; e.acts.push(act); }
   /* What the reader changed by hand (applyEdits) wins over what was read, and is marked. */
   if (found.edited) {
-    for (const k of ['title', 'until', 'open', 'start', 'venue', 'pref', 'price', 'memo']) if (k in found.edited) e[k] = found[k];
-    /* A note of the reader's own is theirs, not a correction of what was read: it does not mark the event. */
-    if (Object.keys(found.edited).some(k => k !== 'memo')) {
-      e.auto = false; e.edited = true;
-      /* What was read, before the reader changed it: the app shows it beside the change. */
-      e.was = { ...found.was, ...e.was };
-    }
+    for (const k of ['title', 'until', 'open', 'start', 'venue', 'pref', 'memo']) if (k in found.edited) e[k] = found[k];
+    /* The row corrected by hand is marked as corrected. A memo written by hand is the memo's own
+       matter (noted): it leaves the row as it was read. */
+    if (Object.keys(found.edited).some(k => k !== 'memo')) { e.auto = false; e.edited = true; }
+    if ('memo' in found.edited) e.noted = true;
   }
   if (found.key && !act.keys.includes(found.key)) act.keys.push(found.key);
   if (found.turn) act.turn = found.turn;
-  if (!act.at || String(src.at) >= act.at) { act.post = src.post; act.at = src.at; act.text = src.text; if ((src.pics || []).length || !act.pics.length) act.pics = src.pics || []; }
+  if (!act.at || String(src.at) >= act.at) { act.post = src.post; act.at = src.at; act.text = src.text; act.read = src.read || ''; if ((src.pics || []).length || !act.pics.length) act.pics = src.pics || []; }
   else if (!act.pics.length && (src.pics || []).length) act.pics = src.pics;
   /* Read from a picture's letters only: the page says so and shows the picture. */
   if (found.image && e.acts.length === 1 && !e.fromText) e.image = true;
@@ -101,7 +88,7 @@ export function announcements(posts, handle, now = Date.now(), keepPastDays = 1)
   for (const post of [...posts].sort((a, b) => String(a.at).localeCompare(String(b.at)))) {
     if (post.sensitive || !post.at) continue;
     const { ticket, link } = linksOf(post.urls);
-    const src = { h: handle, post: `https://x.com/${handle}/status/${post.id}`, at: post.at, text: excerpt(post.text, post.urls), ticket, link, pics: (post.pics || []).map(p => p.url) };
+    const src = { h: handle, post: `https://x.com/${handle}/status/${post.id}`, at: post.at, text: wholeText(post.text, post.urls), ticket, link, pics: (post.pics || []).map(p => p.url) };
     for (const found of extractEvents(post.text, post.at)) if ((found.until || found.date) >= from) out.push({ found, src });
   }
   return out;
@@ -152,14 +139,10 @@ export const showDay = (e, today) => (e.date < today ? today : e.date);
    be corrected or put away. A correction belongs to the announcement it corrects: the post and the day
    that was read from it. It is kept apart from what is read, so reading the post again does not undo it.
 
-     edits   { [key]: { title?, date?, until?, open?, start?, venue?, price?, memo?, hidden?, at } }
-     key     '<post id>:<the day as it was read>'
-
-   In the app (app_event) the price can be corrected too, and the reader can keep a note of their own
-   with an event (memo): both stay on the device with the other corrections. */
+     edits   { [key]: { title?, date?, until?, open?, start?, venue?, pref?, memo?, hidden?, at } }
+     key     '<post id>:<the day as it was read>' */
 export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + ':' + found.date;
-const FIELDS = ['title', 'date', 'until', 'open', 'start', 'venue', 'price', 'memo'];
-const MOST = { title: 80, venue: 60, price: 60, memo: 500 };
+const FIELDS = ['title', 'date', 'until', 'open', 'start', 'venue', 'memo'];
 const DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/;
 /* One announcement with its correction, or null when it was put away. */
 export function applyEdit(item, edits) {
@@ -171,19 +154,36 @@ export function applyEdit(item, edits) {
   for (const k of FIELDS) {
     if (!(k in edit)) continue;
     const v = String(edit[k] == null ? '' : edit[k]).trim();
+    /* The memo is the reader's own words: any, or none; two thousand letters at most. */
+    if (k === 'memo') { changed.memo = [...v].slice(0, 2000).join(''); continue; }
     if (k === 'title' && !v) continue;
     if (k === 'date' && !DAYISH.test(v)) continue;
     if (k === 'until' && v && (!DAYISH.test(v) || v <= (changed.date || found.date))) continue;
     if ((k === 'open' || k === 'start') && v && !CLOCKISH.test(v)) continue;
-    /* Only what differs from what was read is a change (a form sends every field back). */
+    /* Kept the same as it was read: not a correction. */
     if (v === String(found[k] == null ? '' : found[k])) continue;
-    changed[k] = MOST[k] ? [...v].slice(0, MOST[k]).join('') : v;
+    changed[k] = v;
   }
-  if (!Object.keys(changed).length) return { found, src: item.src };
-  const was = Object.fromEntries(Object.keys(changed).filter(k => k !== 'memo').map(k => [k, found[k] == null ? '' : found[k]]));
-  if ('venue' in changed) changed.pref = prefOf(changed.venue);
+  /* The prefecture: the one chosen by hand (one of the 47, or none), else the one the corrected place
+     is in. Chosen the same as the place as read gives it, it is not a correction. */
+  const chosen = 'pref' in edit && (edit.pref === '' || PREFS.includes(edit.pref)) ? edit.pref : null;
+  if (chosen != null) { if ('venue' in changed || chosen !== (found.pref || prefOfPlace(found.venue))) changed.pref = chosen; }
+  else if ('venue' in changed) changed.pref = prefOfPlace(changed.venue);
   if ('title' in changed) found.auto = false;
-  return { found: { ...found, ...changed, edited: changed, was }, src: item.src };
+  return { found: { ...found, ...changed, edited: changed }, src: item.src };
+}
+
+/* The memo of an event: what the reader wrote, else the words it was read from, whole: the post's own
+   words, and under them the words read off its picture when the event was read from a picture (the owner
+   asked for them there, 2026-11-30). When several accounts announced it, each one's words under its name,
+   with the link to its post. */
+export const PICTURE_WORDS = '【画像から読み取った文章】';
+const wordsOf = a => [a.text, a.read ? PICTURE_WORDS + '\n' + a.read : ''].filter(Boolean).join('\n\n');
+export function memoOf(e, nameOf = h => '@' + h) {
+  if (typeof e.memo === 'string') return e.memo;
+  const acts = (e.acts || []).filter(a => a.text || a.read);
+  if ((e.acts || []).length <= 1) return acts.length ? wordsOf(acts[0]) : '';
+  return acts.map(a => `${nameOf(a.h)}（@${a.h}）\n${wordsOf(a)}` + (a.post ? '\n' + a.post : '')).join('\n\n');
 }
 
 /* Several accounts' announcements as one list of events, from `today` on (runs that have begun included),

@@ -1,18 +1,21 @@
 /* views.mjs: the screens that show events: today, the weekend, the calendar, search, the favourites,
    one account, and naming an account. Each gives the nodes of its screen; app/main.mjs puts them up.
 
-   An event can be opened, corrected by hand (marked "edited", with what was read shown beside it),
-   put away, handed to Google Calendar, written to a calendar file, or shared: all but the first hand
-   over only what is on this device. */
+   An event on the screen is as on the web page of the same name (the owner's choices, 2026-11-30): a box
+   of its own, its day as the heading with the link to its post on X beside the day, and under it the row
+   that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
+   the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
+   the post's picture is not shown. */
 import { h, icon, PIN, CHEV, CROSS, STAR, CAL, LEFT, RIGHT, confirmBox, toast } from './dom.mjs';
 import {
-  S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefOf, titleOf, priceOf,
+  S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
   key, has, nameOf, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, namesIn, why, stateWord, run,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
-import { mergeAll, onDay, showDay } from '../lib/merge.mjs';
-import { picture } from '../lib/readers.mjs';
+import { mergeAll, memoOf, onDay, showDay } from '../lib/merge.mjs';
 import { googleLink, LABELS, signature } from '../lib/calendar.mjs';
+import { syncMemo } from '../lib/memo.mjs';
+import { PREFS, prefOfPlace } from '../lib/places.mjs';
 import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
@@ -32,21 +35,14 @@ const dayTags = d => [
   d === S.today ? h('span', { class: 'tag', text: t('tag.today') }) : d === addDays(S.today, 1) ? h('span', { class: 'tag', text: t('tag.tomorrow') }) : null,
   holidayName(d) ? h('span', { class: 'holiday', text: holidayName(d) }) : null,
 ];
-const paren = s => (en() ? ` (${s})` : `（${s}）`);
-const timesOf = e => [e.open && `${t('ev.doors')} ${W.clock(e.open)}`, e.start && `${t('ev.start')} ${W.clock(e.start)}`].filter(Boolean).join(t('fact.timeSep'));
 
-/* ---------- handing an event over ---------- */
+/* ---------- handing events over ---------- */
 /* Events as a calendar file, made here and handed to wherever the reader chooses. No connection needed. */
 export async function calendarFile(events, name) {
   if (!events.length) return toast(t('ics.none'));
   const text = icsOf(events, { nameOf, labels: LABELS[lang()], name: t('ics.name') });
   const r = await native.shareFile({ name, mime: 'text/calendar', text, title: t('ics.name') });
   if (r === 'saved' || r === 'shared') toast(t('ics.done')); else if (r === 'failed') toast(t('share.failed'));
-}
-function shareEvent(e) {
-  const post = e.acts.map(a => xPost(a.post)).find(Boolean);
-  const lines = [titleOf(e), e.until ? W.span(e.date, e.until) : W.long(e.date), timesOf(e), e.venue && e.venue + (e.pref ? paren(prefOf(e)) : ''), post].filter(Boolean);
-  native.shareText({ title: titleOf(e), text: lines.join('\n') }).then(r => { if (r === 'copied') toast(t('share.copied')); else if (r === 'failed') toast(t('share.failed')); });
 }
 /* The link to Google's own page for making an event was pressed. The page opens by itself (it is a
    plain link); here the app remembers that the event was handed over, and as what, so that it can say
@@ -70,13 +66,25 @@ export function handToGoogle(ev, e) {
 }
 export const sentOf = e => keysOf(e).map(k => S.gcal.sent[k]).find(Boolean) || null;
 export const waiting = e => keysOf(e).some(k => S.gcal.later[k]);
+/* The link that opens Google Calendar with the event, its memo with it, in the language in use. */
+export const googleFor = (e, cls = 'btn small ghost gcal') => h('a', { class: cls, href: googleLink(e, nameOf, memoFor(e), LABELS[lang()]), target: '_blank', rel: 'noopener', text: t(sentOf(e) ? 'ev.gcalAgain' : 'ev.gcal'), onclick: ev => handToGoogle(ev, e) });
 
 /* ---------- pieces ---------- */
+/* The memo as it is shown: its https links can be followed, the rest is words. */
+const linked = text => String(text).split(/(https:\/\/[\w\-.~:/?#@!$&()*+,;=%]+)/).flatMap((part, i) => {
+  if (!(i % 2)) return part ? [part] : [];
+  const tail = (/[.,;:!?)]+$/.exec(part) || [''])[0], url = httpsOnly(part.slice(0, part.length - tail.length));
+  return url ? [h('a', { href: url, target: '_blank', rel: 'noopener', text: url }), ...(tail ? [tail] : [])] : [part];
+});
+/* An event: a row that says what, when, where and who; opened, its memo (the post's words, or the
+   reader's own), the link to Google Calendar and the editing. What the row already says is not said
+   again below it (the owner's choice). The link to its post on X is beside its day (eventBox). */
 export function eventCard(e, opened) {
   /* With no doors or start written, a single act's own time is the time to show. */
   const turn = !e.start && !e.open && e.acts.length === 1 ? e.acts[0].turn : '';
   const time = e.start || e.open || turn;
   const names = e.acts.map(a => nameOf(a.h));
+  /* The app's own: was it handed to a calendar, has it changed since, is it waiting to be handed over. */
   const sent = sentOf(e), later = !sent && waiting(e);
   const tags = [
     e.kind && e.kind !== 'ライブ' && e.kind !== 'イベント' && !e.title.includes(e.kind) ? h('span', { text: kindOf(e) }) : null,
@@ -84,133 +92,98 @@ export function eventCard(e, opened) {
     e.price === '入場無料' ? h('span', { class: 'free', text: t('ev.free') }) : null,
     e.image ? h('span', { class: 'pic', text: t('ev.fromPicture') }) : null,
     e.edited ? h('span', { class: 'hand', text: t('ev.edited') }) : null,
-    sent ? h('span', { class: 'cal', text: t('ev.sent') }) : later ? h('span', { class: 'cal wait', text: t('ev.later') }) : null,
+    sent ? (sent.sig && sent.sig !== signature(e) ? h('span', { class: 'cal wait', text: t('ev.sentChanged') }) : h('span', { class: 'cal', text: t('ev.sent') })) : later ? h('span', { class: 'cal wait', text: t('ev.later') }) : null,
   ].filter(Boolean);
-  const holiday = e.until ? '' : holidayName(e.date);
-  const facts = [
-    [e.until ? t('fact.period') : t('fact.date'), e.until ? `${W.long(e.date)}${en() ? ' – ' : ' 〜 '}${W.mdw(e.until)}` : W.long(e.date)],
-    holiday ? [t('fact.holiday'), holiday] : null,
-    e.open || e.start ? [t('fact.time'), timesOf(e)] : null,
-    e.venue ? [t('fact.venue'), e.venue + (e.pref ? paren(prefOf(e)) : '')] : null,
-    e.price ? [t('fact.price'), priceOf(e)] : null,
-    e.memo ? [t('fact.memo'), e.memo] : null,
-  ].filter(Boolean);
-  const ticket = httpsOnly(e.ticket), link = httpsOnly(e.link);
-  /* The pictures of a post are fetched when its event is opened, not before. */
-  const shots = [];
-  const card = h('details', { class: 'ev', 'data-id': e.id, 'data-keys': keysOf(e).join(' '), open: opened || null, ontoggle: () => { if (card.open) for (const f of shots.splice(0)) f(); } },
+  const note = memoFor(e);
+  const google = googleFor(e);
+  return h('details', { class: 'ev', 'data-id': e.id, 'data-keys': keysOf(e).join(' '), open: opened || null },
     h('summary', null,
       h('div', { class: 'time num' + (time ? '' : ' none') }, h('b', { text: time ? W.clock(time) : t('ev.noTime') }), time ? h('span', { text: t(e.start ? 'ev.start' : e.open ? 'ev.doors' : 'ev.turn') }) : null),
       h('div', null,
         tags.length ? h('div', { class: 'tags' }, tags) : null,
         h('h3', { text: titleOf(e) }),
-        e.venue ? h('p', { class: 'place' }, icon(PIN), h('span', { text: e.venue + (e.pref ? '・' + prefOf(e) : '') })) : null,
+        e.venue ? h('p', { class: 'place' }, icon(PIN), h('span', { text: e.venue + (e.pref ? '・' + prefShown(e.pref) : '') })) : null,
         h('p', { class: 'who' }, e.acts.slice(0, 4).map(a => avatar(a.h, nameOf(a.h))), h('span', { text: names.slice(0, 2).join(t('ev.names')) + (names.length > 2 ? t('ev.others', names.length - 2) : '') }))),
       icon(CHEV, 'chev')),
     h('div', { class: 'body' },
-      h('dl', { class: 'facts' }, facts.map(([k, v]) => [h('dt', { text: k }), h('dd', { class: 'num', text: v })])),
-      asRead(e),
-      e.acts.map(a => {
-        const post = xPost(a.post);
-        return h('div', { class: 'act' },
-          h('div', { class: 'head' },
-            avatar(a.h, nameOf(a.h), 'big'),
-            h('div', null, has(a.h) ? h('a', { class: 'name', href: '#/account/' + encodeURIComponent(a.h), text: nameOf(a.h) }) : h('span', { class: 'name', text: nameOf(a.h) }), h('div', { class: 'handle', text: '@' + a.h })),
-            a.turn ? h('div', { class: 'turn num' }, t('ev.turn'), h('b', { text: t('ev.turnAt', W.clock(a.turn)) })) : null),
-          a.text ? h('div', { class: 'text', text: a.text }) : null,
-          gallery(a, post, shots),
-          post ? h('a', { class: 'src', href: post, target: '_blank', rel: 'noopener', text: t('ev.seePost') }) : null);
-      }),
-      h('div', { class: 'links' },
-        ticket ? h('a', { class: 'btn small', href: ticket, target: '_blank', rel: 'noopener', text: t('ev.ticket') }) : null,
-        link ? h('a', { class: 'btn small ghost', href: link, target: '_blank', rel: 'noopener', text: t('ev.more') }) : null,
-        /* Google's own page for making an event, with this one filled in: the reader saves it there. */
-        h('a', { class: 'btn small ghost gcal', href: googleLink(e, nameOf, LABELS[lang()]), target: '_blank', rel: 'noopener', text: t(sent ? 'ev.gcalAgain' : 'ev.gcal'), onclick: ev => handToGoogle(ev, e) }),
-        h('button', { class: 'btn small ghost ics', type: 'button', text: t('ev.ics'), onclick: () => calendarFile([e], `event-${e.date}.ics`) }),
-        h('button', { class: 'btn small ghost share', type: 'button', text: t('ev.share'), onclick: () => shareEvent(e) })),
-      sent && sent.sig && sent.sig !== signature(e) ? h('p', { class: 'note warn', text: t('ev.changed') }) : null,
-      editor(e),
-      h('p', { class: 'note', text: t(e.image ? 'ev.notePicture' : 'ev.noteText') })));
-  if (opened) setTimeout(() => { for (const f of shots.splice(0)) f(); });
-  return card;
+      note ? h('div', { class: 'memo' }, h('div', { class: 'label' }, t('edit.memo'), e.noted ? h('span', { class: 'hand', text: t('ev.edited') }) : null), h('div', { class: 'text' }, linked(note))) : null,
+      editor(e, google, note) || h('div', { class: 'links' }, google)));
 }
-/* What was read, beside what the reader made of it: a corrected event is never taken for the reading. */
-function asRead(e) {
-  if (!e.edited || !e.was) return null;
-  const say = { title: v => v, date: v => W.long(v), until: v => (v ? W.mdw(v) : ''), open: v => W.clock(v), start: v => W.clock(v), venue: v => v, price: v => v };
-  const label = { title: 'edit.title', date: 'edit.date', until: 'edit.until', open: 'edit.doors', start: 'edit.start', venue: 'edit.venue', price: 'edit.price' };
-  const rows = Object.keys(say).filter(k => k in e.was).map(k => [h('dt', { text: t(label[k]) }), h('dd', { class: 'num', text: say[k](e.was[k]) || t('fact.empty') })]);
-  return rows.length ? h('div', { class: 'was' }, h('p', { text: t('fact.was') }), h('dl', { class: 'facts' }, rows)) : null;
-}
-/* Correcting an event by hand: its name, day, times, place and price, and a note of one's own; putting
-   it away; taking the correction back. The correction is kept for every announcement the event was read
-   from, on this device, and stays when the posts are read again. */
-function editor(e) {
+/* Correcting an event by hand: its name, day, times, place and memo; putting it away; taking the correction
+   back. The correction is kept for every announcement the event was read from, on this device.
+   The memo follows the rest: a name, day, time or place corrected is corrected in the memo's words too
+   (lib/memo.mjs). Nothing follows the memo: the memo rewritten changes the memo only. */
+const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'venue', 'pref', 'memo'];
+function editor(e, google, note) {
   const keys = keysOf(e);
   if (DEMO || !keys.length) return null;
   const box = h('div', { class: 'edit' });
   const done = say => { rebuild(); save(); S.reopen = keys[0]; hooks.route(true); if (say) toast(say); };
   const put = (edit, say) => { for (const k of keys) S.edits[k] = { ...edit, at: Date.now() }; done(say); };
-  const changed = keys.some(k => S.edits[k]);
-  const closed = () => box.replaceChildren(h('div', { class: 'links' },
-    h('button', { class: 'btn small ghost', type: 'button', onclick: open, text: t('edit.open') }),
-    changed ? h('button', { class: 'btn small ghost', type: 'button', text: t('edit.revert'), onclick: () => { for (const k of keys) delete S.edits[k]; done(t('edit.reverted')); } }) : null));
+  const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
+  const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google,
+    h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
+    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: () => { for (const k of keys) delete S.edits[k]; done(t('edit.reverted')); } }) : null)); };
   const clock = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
-  /* A time the field cannot show (25:00) is kept as it is unless another is chosen. */
-  const timeOf = (field, was) => field.value || (was && !clock(was) ? was : '');
   const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
+  /* The memo as the post gives it: a memo left as that is not kept as a correction, and follows the post. */
+  const asRead = memoOf({ ...e, memo: undefined }, nameOf);
   const open = () => {
     const title = h('input', { type: 'text', name: 'title', value: e.title, maxlength: '80', enterkeyhint: 'done' });
     const date = h('input', { type: 'date', name: 'date', value: e.date }), until = h('input', { type: 'date', name: 'until', value: e.until || '' });
     const doors = h('input', { type: 'time', name: 'open', value: clock(e.open) }), start = h('input', { type: 'time', name: 'start', value: clock(e.start) });
     const venue = h('input', { type: 'text', name: 'venue', value: e.venue, maxlength: '60', enterkeyhint: 'done' });
-    const price = h('input', { type: 'text', name: 'price', value: e.price, maxlength: '60', enterkeyhint: 'done' });
-    const memo = h('textarea', { name: 'memo', rows: '2', maxlength: '500' });
-    memo.value = e.memo || '';
+    /* The prefecture: it follows the place as the place is typed (箱根 → 神奈川県), until it is chosen by
+       hand, for a place whose name does not say it, or says it wrong. */
+    let chose = false;
+    const pref = h('select', { name: 'pref', onchange: () => { chose = true; } }, h('option', { value: '', text: t('edit.prefNone') }), PREFS.map(p => h('option', { value: p, text: prefShown(p), selected: p === e.pref || null })));
+    venue.addEventListener('input', () => { if (!chose) pref.value = prefOfPlace(venue.value); });
+    const memoField = h('textarea', { name: 'memo', rows: '6', maxlength: '2000' });
+    memoField.value = note;
     box.replaceChildren(h('div', { class: 'form' },
       field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.doors'), doors), field(t('edit.start'), start),
-      field(t('edit.venue'), venue, true), field(t('edit.price'), price, true), field(t('edit.memo'), memo, true),
+      field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('edit.memo'), memoField, true),
       h('div', { class: 'links' },
         h('button', { class: 'btn small save', type: 'button', text: t('edit.save'), onclick: () => {
-          const now = { title: title.value.trim() || e.title, date: date.value || e.date, until: until.value, open: timeOf(doors, e.open), start: timeOf(start, e.start), venue: venue.value.trim(), price: price.value.trim(), memo: memo.value.trim() };
-          /* Saved with nothing changed: nothing is kept, and the event is not marked. */
-          if (Object.keys(now).every(k => now[k] === (e[k] || ''))) return closed();
-          put(now, t('edit.saved'));
+          /* Only what was changed here is kept as a correction, beside the corrections made before. So
+             the memo rewritten alone is a matter of the memo alone: the row stays as it was read (the
+             owner's choice), and is not marked as corrected. */
+          const before = { title: e.title, date: e.date, until: e.until || '', open: clock(e.open), start: clock(e.start), venue: e.venue || '', pref: e.pref || '' };
+          const typed = { title: title.value.trim() || e.title, date: date.value || e.date, until: until.value, open: doors.value, start: start.value, venue: venue.value.trim(), pref: pref.value };
+          const had = S.edits[keys[0]] || {}, next = {};
+          for (const k of CORRECTED) if (k in had) next[k] = had[k];
+          const changed = {};
+          for (const k of Object.keys(typed)) if (typed[k] !== before[k]) changed[k] = next[k] = typed[k];
+          /* What was corrected in the row is corrected in the memo too, where the memo says it
+             (lib/memo.mjs). The other way round nothing follows: the memo changes the memo only. */
+          const memoNow = syncMemo(memoField.value, e, { title: e.title, venue: e.venue, date: e.date, until: e.until, open: e.open, start: e.start, ...changed });
+          if (memoNow.trim() === asRead.trim()) delete next.memo; else next.memo = memoNow;
+          if (Object.keys(next).length) put(next, t('edit.saved')); else { for (const k of keys) delete S.edits[k]; done(); }
         } }),
         h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }),
-        h('button', { class: 'btn small ghost danger hide', type: 'button', text: t('edit.hide'), onclick: async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ hidden: true }); } }))));
+        /* Put away: what was corrected before stays under it, and is there when the event is shown again. */
+        h('button', { class: 'btn small ghost danger hide', type: 'button', text: t('edit.hide'), onclick: async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ ...(S.edits[keys[0]] || {}), hidden: true }); } }))));
+    shown(false);
     title.focus();
   };
   closed();
   return box;
 }
-/* The pictures of an act's post: small, or whole when the event was read from them. */
-function gallery(a, post, shots) {
-  const urls = (a.pics || []).map(u => picture(u, a.image ? 'medium' : 'small')).filter(Boolean).slice(0, 4);
-  if (!urls.length) return null;
-  const box = h('div', { class: 'pics' + (a.image ? ' big' : '') });
-  shots.push(() => box.replaceChildren(...urls.map(u => {
-    const img = h('img', { src: u, alt: t('ev.picture'), loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
-    return post ? h('a', { href: post, target: '_blank', rel: 'noopener' }, img) : img;
-  })));
-  return box;
+/* An event in its box: its day as the heading, and beside the day the link to its post on X (the owner's
+   choice: beside the day, a line above the event's row); under them the event's row. Each event has a box
+   of its own, so that every link is beside its own day, also when several events are on one day.
+   The post is the first account's when several announced the event: the memo names the others.
+   (The app's own: a public holiday is named beside the day, by the calendar in use.) */
+export function eventBox(e, d) {
+  const post = e.acts.map(a => xPost(a.post)).find(Boolean);
+  return h('div', { class: 'box' },
+    h('div', { class: 'dayhead ' + wdClass(d) },
+      h('h3', null, dayWords(d)), dayTags(d),
+      post ? h('a', { class: 'xlink', href: post, target: '_blank', rel: 'noopener', text: t('ev.seePost') }) : null),
+    eventCard(e));
 }
-export function byDay(list) {
-  const out = [];
-  let last = '', box = null;
-  for (const e of list) {
-    /* A run that has begun is listed under today. */
-    const d = showDay(e, S.today);
-    if (d !== last) {
-      last = d;
-      /* One box for a day: the day is its heading, the events its rows. */
-      box = h('div', { class: 'box' }, h('h3', { class: 'dayhead ' + wdClass(d) }, h('span', null, dayWords(d)), dayTags(d)));
-      out.push(box);
-    }
-    box.append(eventCard(e));
-  }
-  return out;
-}
+/* A list of events, each under its day. A run that has begun is listed under today. */
+export const byDay = list => list.map(e => eventBox(e, showDay(e, S.today)));
 export const empty = (title, text, ...more) => h('div', { class: 'empty' }, h('b', { text: title }), text, more);
 /* What to say when there is nothing to show at all. */
 export function nothingYet() {
@@ -249,8 +222,7 @@ export function home() {
   const show = () => {
     const on = all.filter(e => onDay(e, S.day));
     head.replaceChildren(h('h2', { class: 'dayline ' + wdClass(S.day) }, h('span', null, dayWords(S.day)), dayTags(S.day)), h('span', { class: 'n num', text: t('n.events', on.length) }));
-    list.className = on.length ? 'box' : '';
-    list.replaceChildren(...(on.length ? on.map(e => eventCard(e)) : [nothingYet() || empty(t('home.dayNone'), t('home.dayNone.text'))]));
+    list.replaceChildren(...(on.length ? on.map(e => eventBox(e, S.day)) : [nothingYet() || empty(t('home.dayNone'), t('home.dayNone.text'))]));
     for (const b of days.children) { const sel = b.dataset.day === S.day; b.classList.toggle('on', sel); b.setAttribute('aria-selected', String(sel)); }
   };
   for (let i = 0; i < 30; i++) {
@@ -278,7 +250,7 @@ export function home() {
     all.length ? h('a', { class: 'more', href: '#/weekend', text: t('home.weekend', weekend) }) : null,
     all.length ? h('a', { class: 'more', href: '#/search', text: t('home.all', all.length) }) : null,
     areas.size ? [h('div', { class: 'sec' }, h('h2', { text: t('home.areas') }), h('span', { class: 'n', text: t('home.areas.note') })),
-      h('div', { class: 'chips' }, [...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => h('a', { class: 'chip', href: '#/search?area=' + encodeURIComponent(p) }, prefWord(p, lang()), h('span', { class: 'n num', text: String(n) }))))] : null,
+      h('div', { class: 'chips' }, [...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => h('a', { class: 'chip', href: '#/search?area=' + encodeURIComponent(p) }, prefShown(p), h('span', { class: 'n num', text: String(n) }))))] : null,
   ];
 }
 
@@ -300,7 +272,7 @@ export function search(params) {
   const areas = new Map();
   for (const e of all) if (e.pref) areas.set(e.pref, (areas.get(e.pref) || 0) + 1);
   /* Found by the words as written and by the app's own words in either language. */
-  const index = all.map(e => [e, fold([e.title, e.venue, e.pref, prefWord(e.pref, 'en'), e.kind, kindWord(e.kind, 'en'), e.price, e.memo, ...e.acts.flatMap(a => [a.h, nameOf(a.h), a.text])].join(' '))]);
+  const index = all.map(e => [e, fold([e.title, e.venue, e.pref, prefWord(e.pref, 'en'), e.kind, kindWord(e.kind, 'en'), e.price, memoFor(e), ...e.acts.flatMap(a => [a.h, nameOf(a.h)])].join(' '))]);
   const out = h('div'), count = h('span', { class: 'n num' }), chips = h('div', { class: 'chips' });
   const show = () => {
     const wanted = state.q.split(/[\s　]+/).map(fold).filter(Boolean);
@@ -308,7 +280,7 @@ export function search(params) {
     count.textContent = t('n.events', list.length);
     out.replaceChildren(...(list.length ? byDay(list) : [nothingYet() || empty(t('search.none'), t('search.none.text'))]));
     chips.replaceChildren(h('button', { class: 'chip' + (state.area ? '' : ' on'), type: 'button', onclick: () => { state.area = ''; show(); } }, t('search.all')),
-      ...[...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => h('button', { class: 'chip' + (state.area === p ? ' on' : ''), type: 'button', onclick: () => { state.area = state.area === p ? '' : p; show(); } }, prefWord(p, lang()), h('span', { class: 'n num', text: String(n) }))));
+      ...[...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => h('button', { class: 'chip' + (state.area === p ? ' on' : ''), type: 'button', onclick: () => { state.area = state.area === p ? '' : p; show(); } }, prefShown(p), h('span', { class: 'n num', text: String(n) }))));
     history.replaceState(null, '', '#/search' + (state.q || state.area ? '?' + new URLSearchParams(Object.entries(state).filter(([, v]) => v)) : ''));
     nav.lastHash = location.hash;
   };
@@ -350,8 +322,7 @@ export function calendar(params) {
       }))));
     const on = sel >= S.today ? S.events.filter(e => onDay(e, sel)) : [];
     head.replaceChildren(h('h2', { class: 'dayline ' + wdClass(sel) }, h('span', null, dayWords(sel)), dayTags(sel)), h('span', { class: 'n num', text: t('n.events', on.length) }));
-    list.className = on.length ? 'box' : '';
-    list.replaceChildren(...(on.length ? on.map(e => eventCard(e)) : [sel < S.today ? empty(t('cal.none'), t('cal.past')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))]));
+    list.replaceChildren(...(on.length ? on.map(e => eventBox(e, sel)) : [sel < S.today ? empty(t('cal.none'), t('cal.past')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))]));
   };
   const move = n => { S.calMonth = addMonths(S.calMonth, n); draw(); };
   draw();

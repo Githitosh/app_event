@@ -10,8 +10,8 @@ const item = (h, id, date, more = {}) => ({
 const state = () => ({
   accounts: [{ h: 'sample_idol', name: 'さんぷる', added: '2026-11-29' }, { h: 'Sample_Actor', name: '', added: '2026-11-30' }],
   cache: { sample_idol: { v: 6, at: 1000, tried: 1000, name: 'さんぷる', list: [item('sample_idol', '101', '2026-12-05')], state: '', pending: [{ id: '9' }] }, gone: { at: 5, list: [] } },
-  edits: { '101:2026-12-05': { title: '直した題名', memo: 'メモ', at: 2000 }, '102:2026-12-06': { hidden: true, at: 2100 } },
-  settings: { lang: 'en', weekStart: 'sun', holidays: 'jp', pictures: false, eve: true, morning: false, bogus: 1 },
+  edits: { '101:2026-12-05': { title: '直した題名', pref: '神奈川県', memo: 'メモ', at: 2000 }, '102:2026-12-06': { venue: '渋谷WWW', hidden: true, at: 2100 } },
+  settings: { lang: 'en', weekStart: 'sun', holidays: 'jp', eve: true, morning: false, bogus: 1, pictures: false },
   gcal: { sent: { '101:2026-12-05': { at: 3000, sig: 'a|b' } }, later: { '102:2026-12-06': 3100 } },
 });
 
@@ -20,13 +20,14 @@ test('a backup holds the favourites, what was read of them, the corrections, the
   assert.deepEqual([file.format, file.version, file.exportedAt, file.app], [FORMAT, VERSION, '2026-11-30T01:02:03.000Z', '1.0.0']);
   assert.deepEqual(Object.keys(file.cache), ['sample_idol']);          // only what belongs to a favourite
   assert.equal('pending' in file.cache.sample_idol, false);            // pictures still to be read are read again
-  assert.equal('bogus' in file.settings, false);
+  assert.deepEqual(Object.keys(file.cache.sample_idol.list), ['srcs', 'items']);   // each post's words once
+  assert.deepEqual(['bogus' in file.settings, 'pictures' in file.settings], [false, false]);   // no switch for pictures: they are always read
   const back = unpack(JSON.stringify(file));
   assert.equal(back.ok, true);
   assert.deepEqual(back.data.accounts, state().accounts);
   assert.deepEqual(back.data.cache.sample_idol.list, state().cache.sample_idol.list);
   assert.deepEqual(back.data.edits, state().edits);
-  assert.deepEqual(back.data.settings, { lang: 'en', weekStart: 'sun', holidays: 'jp', pictures: false, eve: true, morning: false });
+  assert.deepEqual(back.data.settings, { lang: 'en', weekStart: 'sun', holidays: 'jp', eve: true, morning: false });
   assert.deepEqual(back.data.gcal, state().gcal);
 });
 
@@ -51,7 +52,7 @@ test('a file from outside may hold anything: only what has the right shape comes
       ], state: 'weird' },
       stranger: { list: [item('stranger', '1', '2026-12-05')] },
     },
-    edits: { '5:2026-12-05': { title: 'ok', open: 'late', date: 'x', extra: '<b>', at: 1 }, 'not a key': { title: 'x' }, '6:2026-12-06': 'junk' },
+    edits: { '5:2026-12-05': { title: 'ok', open: 'late', date: 'x', pref: '月面', price: '¥1', extra: '<b>', at: 1 }, 'not a key': { title: 'x' }, '6:2026-12-06': 'junk', '7:2026-12-07': { pref: '', memo: 'あ'.repeat(3000), hidden: 1, at: 2 } },
     settings: { lang: 'fr', weekStart: 'mon', holidays: 'moon' },
     calendar: { sent: { '5:2026-12-05': { at: 'x' }, '6:2026-12-06': { at: 9, sig: 7 } }, later: 'junk' },
   };
@@ -64,7 +65,10 @@ test('a file from outside may hold anything: only what has the right shape comes
   assert.equal(data.cache.ok_name.list.length, 2);
   assert.deepEqual([first.found.open, first.found.start, first.found.until, data.cache.ok_name.at, data.cache.ok_name.state], ['', '', '', 0, '']);
   assert.deepEqual([second.src.post, second.src.ticket, second.src.link, second.src.pics], ['', '', '', []]);
-  assert.deepEqual(data.edits, { '5:2026-12-05': { at: 1, title: 'ok', open: '' } });
+  assert.deepEqual(Object.keys(data.edits), ['5:2026-12-05', '7:2026-12-07']);
+  assert.deepEqual(data.edits['5:2026-12-05'], { at: 1, title: 'ok', open: '' });
+  /* a correction and "put away" go together: the one stays under the other */
+  assert.deepEqual([data.edits['7:2026-12-07'].pref, [...data.edits['7:2026-12-07'].memo].length, data.edits['7:2026-12-07'].hidden], ['', 2000, true]);
   assert.deepEqual(data.settings, { weekStart: 'mon' });
   assert.deepEqual(data.gcal, { sent: { '6:2026-12-06': { at: 9, sig: '' } }, later: {} });
 });
@@ -90,7 +94,7 @@ test('read back in: nothing here is lost, what is missing is added, the newer wi
 });
 
 test('the settings the device may hold', () => {
-  assert.deepEqual(settingsFrom({ lang: 'en', pictures: 'yes', eve: true }), { lang: 'en', eve: true });
+  assert.deepEqual(settingsFrom({ lang: 'en', pictures: true, morning: 'yes', eve: true }), { lang: 'en', eve: true });
   assert.deepEqual(settingsFrom(null), {});
   assert.deepEqual(settingsFrom([1]), {});
 });

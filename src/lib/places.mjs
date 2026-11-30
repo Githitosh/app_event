@@ -4,6 +4,8 @@
    are). No outside service is asked. A place that could be two prefectures (日本橋, 府中) is left out:
    an empty answer is better than a wrong one. */
 
+import { CITIES, TOKYO_WARDS, SPOTS } from './towns.mjs';
+
 export const REGIONS = [
   ['北海道・東北', ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県']],
   ['関東', ['東京都', '神奈川県', '埼玉県', '千葉県', '茨城県', '栃木県', '群馬県']],
@@ -103,6 +105,49 @@ export function prefOf(text) {
     if (m && m.index < at) { at = m.index; best = a.pref; }
   }
   return best;
+}
+
+/* ---------- a wider list, only to say where a place that was already found is ----------
+   The districts above also decide what is taken for a hall in a sentence (新宿BLAZE), so they are few and
+   sure. To say which prefecture a place already found is in, the cities of Japan and the places known by
+   a name of their own (lib/towns.mjs) are looked at as well: 箱根 is 神奈川県, 軽井沢 is 長野県. */
+const WIDE = new Map(), TWICE = new Set();
+const spellings = name => [...new Set([name, name.replace(/(?<=[一-龯])ヶ(?=[一-龯])/g, 'ケ'), name.replace(/(?<=[一-龯])ケ(?=[一-龯])/g, 'ヶ')])];
+const know = (name, pref) => { for (const n of spellings(name)) { if (WIDE.has(n) && WIDE.get(n) !== pref) TWICE.add(n); else WIDE.set(n, pref); } };
+/* A city of one letter (津, 関, 光, 旭 …) is known only as 津市, and not inside another word (観光市場). */
+const ONE = new Map();
+for (const a of AREAS) for (const w of a.words) know(w, a.pref);
+for (const [pref, names] of CITIES) for (const token of names.split(' ')) {
+  const name = token.replace(/\*$/, '');
+  if ([...name].length < 2) { if (ONE.has(name)) TWICE.add(name + '市'); else ONE.set(name, pref); continue; }
+  know(name + '市', pref);
+  if (!token.endsWith('*')) know(name, pref);
+}
+for (const token of TOKYO_WARDS.split(' ')) { const name = token.replace(/\*$/, ''); know(name + '区', '東京都'); if (!token.endsWith('*')) know(name, '東京都'); }
+for (const [pref, names] of SPOTS) for (const name of names.split(' ')) know(name, pref);
+/* A name that is a place in two prefectures is not known at all. */
+for (const n of TWICE) WIDE.delete(n);
+const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* (longer names first: of two that begin at the same letter, the longer is the place meant) */
+const WIDE_RE = new RegExp([...WIDE.keys()].sort((a, b) => b.length - a.length).map(escaped).join('|'));
+const ONE_RE = new RegExp(`(?<![一-龯々ぁ-んァ-ヶー])(${[...ONE.keys()].join('|')})市`);
+export const TOWNS_KNOWN = WIDE.size + ONE.size, TOWNS_TWICE = [...TWICE].sort();
+
+/* The prefecture of a place that was already found (a venue, a place typed by hand), or ''. As prefOf,
+   and beyond it the cities and the places known by name. The place written first counts; of two that
+   begin together, the longer (金沢八景 is not 金沢, 北広島 is not 広島, 浜松町 is not 浜松). */
+export function prefOfPlace(text) {
+  const t = String(text || '').normalize('NFKC');
+  if (!t) return '';
+  for (const p of PREFS) if (t.includes(p)) return p;
+  for (const [re, p] of HALL_PREF) if (re.test(t)) return p;
+  for (const [re, p] of KNOWN_RE) if (re.test(t)) return p;
+  let best = '', at = Infinity, len = 0;
+  const take = (m, pref) => { if (m && pref && (m.index < at || (m.index === at && m[0].length > len))) { at = m.index; len = m[0].length; best = pref; } };
+  for (const a of AREAS) take(a.ja.exec(t), a.pref);
+  const w = WIDE_RE.exec(t); take(w, w && WIDE.get(w[0]));
+  const o = ONE_RE.exec(t); take(o, o && ONE.get(o[1]));
+  return best || prefOf(t);
 }
 
 /* Large halls, theatres and arenas known by a name of their own, by prefecture: where concerts, plays,

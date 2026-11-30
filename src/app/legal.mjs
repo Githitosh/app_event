@@ -26,7 +26,7 @@ const terms = {
         '本アプリは、投稿を読むために次の外部サービスへ、端末から直接通信します。',
         [
           'FxTwitter（api.fxtwitter.com）と vxTwitter（api.vxtwitter.com）：指定されたアカウントの公開投稿を読むための、第三者が運営する無料のサービスです。開発者や X Corp. が運営するものではありません。',
-          'X の画像配信先（pbs.twimg.com）：投稿に付いている画像を表示し、画像の中の文字を端末の中で読み取るために使います。',
+          'X の画像配信先（pbs.twimg.com）：投稿に付いている画像の中の文字を、端末の中で読み取るために使います。画像そのものは表示しません。',
         ],
         'これらのサービスは、予告なく停止・変更されることがあります。その場合、新しい投稿は読み取れなくなりますが、端末に保存済みの予定は引き続き表示できます。',
         '「Googleカレンダーに追加」、元の投稿、チケットの販売ページなどのリンクは、ブラウザや各社のアプリで開きます。リンク先のサービスには、それぞれの利用規約とプライバシーポリシーが適用されます。',
@@ -37,7 +37,7 @@ const terms = {
         'お出かけやチケットの購入の前に、必ず元の投稿や主催者の案内でご確認ください。読み違いは、本アプリの中で手で直せます（直した予定には「編集済み」の印が付きます）。',
       ] },
       { h: '5. 投稿の内容と権利', p: [
-        '投稿の文章と画像の権利は、それぞれの投稿者や権利者にあります。本アプリは、利用者が自分で予定を確かめるために、投稿の一部と元の投稿へのリンクを表示します。表示された内容を、権利者の許可なく転載・再配布しないでください。',
+        '投稿の文章と画像の権利は、それぞれの投稿者や権利者にあります。本アプリは、利用者が自分で予定を確かめるために、投稿の文章（予定の「メモ」として）と元の投稿へのリンクを表示します。投稿の画像は表示しません。表示された内容を、権利者の許可なく転載・再配布しないでください。',
         '見たくない予定は「この予定を表示しない」で、見たくないアカウントは「お気に入りから外す」で、表示されなくなります。投稿そのものに問題がある場合は、元の投稿から X に報告してください。本アプリの表示について問題がある場合は、下の連絡先までお知らせください。',
       ] },
       { h: '6. 禁止事項', p: [
@@ -80,7 +80,7 @@ const terms = {
         'To read posts, the App connects directly from your device to the following outside services.',
         [
           'FxTwitter (api.fxtwitter.com) and vxTwitter (api.vxtwitter.com): free services run by third parties, used to read the public posts of the accounts you name. They are run neither by the developer nor by X Corp.',
-          "X's picture host (pbs.twimg.com): used to show the pictures attached to posts, and to read the words in those pictures on your device.",
+          "X's picture host (pbs.twimg.com): used to read, on your device, the words in the pictures attached to posts. The pictures themselves are not shown.",
         ],
         'These services may stop or change without notice. If they do, new posts can no longer be read, but the events already kept on your device can still be shown.',
         'Links such as "Add to Google Calendar", the original post and ticket pages open in your browser or in those companies\' apps. Each of those services has its own terms and privacy policy.',
@@ -91,7 +91,7 @@ const terms = {
         'Before going out or buying a ticket, always check the original post or the organizer\'s own notice. You can correct a misreading by hand in the App (a corrected event is marked "Edited").',
       ] },
       { h: '5. Posts and their rights', p: [
-        'The words and pictures of posts belong to their authors and rights holders. The App shows part of a post, with a link to the original, so that you can check an event for yourself. Do not copy or redistribute what is shown without the rights holder\'s permission.',
+        'The words and pictures of posts belong to their authors and rights holders. The App shows the words of a post (as the memo of an event), with a link to the original, so that you can check an event for yourself. It does not show the pictures of posts. Do not copy or redistribute what is shown without the rights holder\'s permission.',
         'You can stop seeing an event with "Hide this event", and an account by removing it from your favorites. If a post itself is a problem, please report it to X from the original post. If the way the App shows something is a problem, please write to the contact below.',
       ] },
       { h: '6. What you must not do', p: [
@@ -136,9 +136,9 @@ const privacy = {
         '次の情報は、利用者の端末の中（本アプリ専用の保存領域）だけに保存されます。開発者や第三者には送信されません。',
         [
           'お気に入りに登録した X のアカウント名と表示名',
-          '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章の一部、画像のアドレス、元の投稿へのリンク）',
+          '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
           '手で直した内容、メモ、表示しないようにした予定',
-          '設定（ことば、カレンダー、通知、画像の読み取り）、Googleカレンダーに追加した印',
+          '設定（ことば、カレンダー、通知）、Googleカレンダーに追加した印',
         ],
         '端末自体のバックアップ（iCloud や Google のバックアップ）を使っている場合、端末の設定に従って、これらがそのバックアップに含まれることがあります。これは利用者と Apple または Google との間の機能で、開発者は関与しません。',
       ] },
@@ -146,7 +146,7 @@ const privacy = {
         '本アプリが通信する相手は、次の3つだけです。通信は端末から直接行われ、開発者を経由しません。',
         [
           'api.fxtwitter.com、api.vxtwitter.com：利用者が指定したアカウントの公開投稿を読むとき（アカウントを入力したとき、更新したとき）',
-          'pbs.twimg.com：投稿に付いている画像を表示するとき、画像の中の文字を読み取るとき',
+          'pbs.twimg.com：投稿に付いている画像の中の文字を読み取るとき（画像は表示しません）',
         ],
         'これらの通信では、インターネットの通信で一般に伝わる情報（IPアドレス、端末やアプリの種類など）と、読みたいアカウントの名前が、相手のサービスに伝わります。本アプリは、利用者を識別するための番号などを付け加えません。各サービスでの情報の扱いは、それぞれのサービスの方針に従います。',
         '機内モードなど通信できないときは、端末に保存済みの予定を表示します。',
@@ -155,7 +155,7 @@ const privacy = {
         '画像の中の文字は、本アプリに同梱した読み取りエンジンが、端末の中で読み取ります。画像を外部の読み取りサービスに送ることはありません。',
       ] },
       { h: '5. Googleカレンダーとカレンダーファイル', p: [
-        '「Googleカレンダーに追加」を押すと、その予定の内容（題名、日時、場所、出演者、元の投稿へのリンク）を入れたリンクで、Google のページ（またはアプリ）が開きます。利用者がそこで保存すると、予定は利用者の Google アカウントに保存され、Google のプライバシーポリシーが適用されます。本アプリは Google にログインせず、利用者の Google カレンダーを読むこともありません。',
+        '「Googleカレンダーに追加」を押すと、その予定の内容（題名、日時、場所、出演者、メモ（投稿の文章、または利用者が書き直したもの）、元の投稿へのリンク）を入れたリンクで、Google のページ（またはアプリ）が開きます。利用者がそこで保存すると、予定は利用者の Google アカウントに保存され、Google のプライバシーポリシーが適用されます。本アプリは Google にログインせず、利用者の Google カレンダーを読むこともありません。',
         'カレンダーファイル（.ics）は端末の中で作られ、利用者が選んだアプリや保存先に渡されます。',
       ] },
       { h: '6. 通知', p: [
@@ -191,9 +191,9 @@ const privacy = {
         "The following is kept on your device only (in the App's own storage). It is not sent to the developer or to anyone else.",
         [
           'The names of the X accounts you keep as favorites',
-          'The events read from posts (day, times, place, price, part of the post\'s words, the addresses of its pictures, the link to the original post)',
+          'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
           'Your corrections, your notes and the events you hid',
-          'Your settings (language, calendar, reminders, reading of pictures) and the marks of what you added to Google Calendar',
+          'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',
         ],
         "If you use your device's own backup (iCloud or Google backup), this data may be included in that backup according to your device's settings. That is a matter between you and Apple or Google; the developer has no part in it.",
       ] },
@@ -201,7 +201,7 @@ const privacy = {
         'The App connects to these three hosts only. The connections are made directly from your device and do not pass through the developer.',
         [
           'api.fxtwitter.com and api.vxtwitter.com: when the public posts of an account you named are read (when you enter an account, or refresh)',
-          'pbs.twimg.com: when the pictures attached to posts are shown, and when the words in them are read',
+          'pbs.twimg.com: when the words in the pictures attached to posts are read (the pictures are not shown)',
         ],
         'With these connections, what any internet connection carries (your IP address, the kind of device and app) and the name of the account to be read reach those services. The App adds no number or other identifier of its own. How each service treats that information is governed by its own policy.',
         'Without a connection (in flight mode, for one), the App shows the events already kept on your device.',
@@ -210,7 +210,7 @@ const privacy = {
         'The words in a picture are read on your device by an engine that is part of the App. A picture is never sent to an outside service to be read.',
       ] },
       { h: '5. Google Calendar and calendar files', p: [
-        'When you press "Add to Google Calendar", Google\'s page (or app) opens through a link that carries the event (its title, day and time, place, performers and the link to the original post). If you save it there, the event is kept in your Google account under Google\'s privacy policy. The App does not sign in to Google and never reads your Google Calendar.',
+        'When you press "Add to Google Calendar", Google\'s page (or app) opens through a link that carries the event (its title, day and time, place, performers, its memo (the post\'s words, or what you wrote in their place) and the link to the original post). If you save it there, the event is kept in your Google account under Google\'s privacy policy. The App does not sign in to Google and never reads your Google Calendar.',
         'A calendar file (.ics) is made on your device and handed to the app or place you choose.',
       ] },
       { h: '6. Reminders', p: [
@@ -240,14 +240,14 @@ const how = {
     sections: [
       { h: '通信しなくてもできること', p: [[
         '保存済みの予定を見る（今日・カレンダー・さがす）',
-        '予定を手で直す、メモを付ける、表示しないようにする',
+        '予定を手で直す、メモを書き直す、表示しないようにする（どれも元に戻せます）',
         'カレンダーファイル（.ics）やバックアップを書き出す・読み込む',
         'リマインダーの通知を受け取る',
         'ことば・カレンダーの切り替え（日本の祝日・アメリカの祝日は、端末の中で計算しています）',
       ]] },
       { h: '通信が必要なこと', p: [[
         'アカウントの最新の投稿を読む（api.fxtwitter.com、答えないときは api.vxtwitter.com）',
-        '投稿の画像を表示する・画像の文字を読む（pbs.twimg.com。文字の読み取りは端末の中）',
+        '投稿の画像の文字を読む（pbs.twimg.com。画像は表示しません。文字の読み取りは端末の中）',
         'Googleカレンダーのページや、元の投稿、チケットのページを開く（ブラウザで開きます）',
       ]] },
       { h: 'データが残るしくみ', p: [
@@ -271,14 +271,14 @@ const how = {
     sections: [
       { h: 'What works without a connection', p: [[
         'Seeing the events that are kept (Today, Calendar, Search)',
-        'Correcting an event by hand, adding a note, hiding it',
+        'Correcting an event by hand, rewriting its memo, hiding it (each can be undone)',
         'Writing and reading calendar files (.ics) and backups',
         'Getting reminders',
         'Changing the language and the calendar (the holidays of Japan and of the United States are worked out on the device)',
       ]] },
       { h: 'What needs a connection', p: [[
         "Reading an account's latest posts (api.fxtwitter.com, or api.vxtwitter.com when that does not answer)",
-        "Showing a post's pictures and reading the words in them (pbs.twimg.com; the reading itself is done on the device)",
+        "Reading the words in a post's pictures (pbs.twimg.com; the pictures are not shown, and the reading itself is done on the device)",
         'Opening Google Calendar, the original post or a ticket page (they open in your browser)',
       ]] },
       { h: 'How your data stays', p: [

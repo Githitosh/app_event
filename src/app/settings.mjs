@@ -5,12 +5,11 @@
    Nothing on these screens needs a connection. */
 import { h, confirmBox, toast } from './dom.mjs';
 import {
-  S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, remind, keysOf, pictureCount, picturesWaiting, titleOf, todayIso,
+  S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, remind, keysOf, titleOf, todayIso,
 } from './core.mjs';
-import { calendarFile, handToGoogle, waiting } from './views.mjs';
+import { calendarFile, googleFor, waiting } from './views.mjs';
 import { editKey } from '../lib/merge.mjs';
 import { weekStartOf, regionOf } from '../lib/dates.mjs';
-import { googleLink, LABELS } from '../lib/calendar.mjs';
 import { pack, unpack, join } from '../lib/backup.mjs';
 import { PAGES, DATED, UPDATED, CONTACT } from './legal.mjs';
 import * as native from './native.mjs';
@@ -60,12 +59,6 @@ function remindCard() {
   return h('div', { class: 'card', id: 'set-remind' }, h('h2', { text: t('set.remind') }), h('p', { text: t('set.remind.lead') }),
     toggle('eve', t('set.remind.eve')), toggle('morning', t('set.remind.morning')), note);
 }
-function readingCard() {
-  return h('div', { class: 'card', id: 'set-read' }, h('h2', { text: t('set.read') }),
-    h('label', { class: 'switch' }, h('input', { type: 'checkbox', name: 'pictures', checked: S.settings.pictures || null, onchange: ev => { S.settings.pictures = ev.currentTarget.checked; save(); if (S.settings.pictures) picturesWaiting(); hooks.status(); } }),
-      h('span', null, t('set.pictures'), h('span', { class: 'note', style: 'display:block;margin:0', text: t('set.pictures.note') + ' ' + pictureCount() }))));
-}
-
 /* The reader's own copy of everything: written here, put wherever the reader chooses; and read back. */
 async function writeBackup() {
   const text = JSON.stringify(pack(S, Date.now(), VERSION));
@@ -119,34 +112,57 @@ function aboutCard() {
 export function settings() {
   return [
     h('section', { class: 'hero' }, h('h1', { text: t('set.title') })),
-    languageCard(), calendarCard(), DEMO ? null : remindCard(), DEMO ? null : readingCard(), dataCard(), aboutCard(),
+    languageCard(), calendarCard(), DEMO ? null : remindCard(), dataCard(), aboutCard(),
   ];
 }
 
-/* What the reader changed by hand, with a way back for each. Announcements that tell of the same event
+/* What was corrected and what was put away by hand, each with its own way back (the owner asked for the
+   two apart). A correction made before an event was put away is kept under it, so the two do not undo each
+   other: shown again, the event still has its correction. Announcements that tell of the same event
    (several accounts) are one row. */
+const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'venue', 'pref', 'memo'];
+const corrected = x => CORRECTED.some(k => k in x);
 export function edits() {
   const read = new Map();
   for (const a of S.accounts) for (const it of listOf(a.h)) read.set(editKey(it.found, it.src), it);
-  const groups = new Map();
-  for (const [k, ed] of Object.entries(S.edits).sort((a, b) => (b[1].at || 0) - (a[1].at || 0))) {
-    const it = read.get(k);
-    const title = (!ed.hidden && ed.title) || (it && it.found.title) || '', day = (!ed.hidden && ed.date) || (it && it.found.date) || k.split(':')[1] || '';
-    const id = JSON.stringify([title, day, !!ed.hidden]);
-    if (!groups.has(id)) groups.set(id, { title, day, hidden: !!ed.hidden, gone: !it, keys: [] });
-    groups.get(id).keys.push(k);
-  }
-  const undo = keys => { for (const k of keys) delete S.edits[k]; rebuild(); save(); hooks.route(true); };
-  const rows = [...groups.values()].map(g => h('div', { class: 'idol' },
-    h('div', { class: 'main' }, h('div', { class: 't' },
-      h('div', { class: 'name', text: g.title || t('edits.gone') }),
-      h('div', { class: 'handle num', text: [/^\d{4}-\d{2}-\d{2}$/.test(g.day) ? W.mdw(g.day) : '', t(g.hidden ? 'edits.hidden' : 'edits.fixed'), g.gone && g.title ? t('edits.gone') : ''].filter(Boolean).join('・') }))),
-    h('button', { class: 'btn small ghost', type: 'button', text: t('edits.revert'), onclick: () => undo(g.keys) })));
+  /* What is left of a correction when one of the two is taken back; nothing left: it is gone. */
+  const without = { fixed: x => Object.fromEntries(Object.entries(x).filter(([f]) => !CORRECTED.includes(f))), hidden: x => Object.fromEntries(Object.entries(x).filter(([f]) => f !== 'hidden')) };
+  const back = (kind, keys) => {
+    for (const k of keys) { const left = without[kind](S.edits[k] || {}); if (Object.keys(left).some(f => f !== 'at')) S.edits[k] = left; else delete S.edits[k]; }
+    rebuild(); save(); hooks.route(true);
+  };
+  const all = Object.entries(S.edits).filter(([, x]) => x).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const rows = kind => {
+    const groups = new Map();
+    for (const [k, ed] of all.filter(([, x]) => (kind === 'hidden' ? x.hidden : corrected(x) && !x.hidden))) {
+      const it = read.get(k);
+      const title = ed.title || (it && it.found.title) || '', day = ed.date || (it && it.found.date) || k.split(':')[1] || '';
+      const id = JSON.stringify([title, day]);
+      if (!groups.has(id)) groups.set(id, { title, day, gone: !it, also: kind === 'hidden' && corrected(ed), keys: [] });
+      groups.get(id).keys.push(k);
+    }
+    return [...groups.values()].map(g => h('div', { class: 'idol ' + kind },
+      h('div', { class: 'main' }, h('div', { class: 't' },
+        h('div', { class: 'name', text: g.title || t('edits.gone') }),
+        h('div', { class: 'handle num', text: [/^\d{4}-\d{2}-\d{2}$/.test(g.day) ? W.mdw(g.day) : '', g.also ? t('edits.fixed') : '', g.gone && g.title ? t('edits.gone') : ''].filter(Boolean).join('・') }))),
+      h('button', { class: 'btn small ghost', type: 'button', text: t(kind === 'hidden' ? 'edits.show' : 'edits.revert'), onclick: () => back(kind, g.keys) })));
+  };
+  const part = (kind, heading, allLabel, question) => {
+    const list = rows(kind);
+    if (!list.length) return null;
+    return [
+      h('div', { class: 'sec' }, h('h2', { text: heading }), h('span', { class: 'n num', text: String(list.length) })),
+      h('div', { class: 'box' }, list),
+      h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost back-' + kind, type: 'button', text: allLabel, onclick: async () => { if (await confirmBox(question, t('dlg.revert'), t('dlg.cancel'))) back(kind, Object.keys(S.edits)); } })),
+    ];
+  };
+  const fixed = part('fixed', t('edits.fixedTitle'), t('edits.backFixed'), t('edits.backFixed.ask'));
+  const hidden = part('hidden', t('edits.hiddenTitle'), t('edits.backHidden'), t('edits.backHidden.ask'));
   return [
     h('a', { class: 'back', href: '#/settings', text: t('set.back') }),
     h('section', { class: 'hero' }, h('h1', { text: t('edits.title') }), h('p', { class: 'lead', text: t('edits.lead') })),
-    rows.length ? h('div', { class: 'box', style: 'margin-top:16px' }, rows) : h('div', { style: 'margin-top:16px' }, h('div', { class: 'empty', text: t('edits.none') })),
-    rows.length ? h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost', type: 'button', text: t('edits.all'), onclick: async () => { if (await confirmBox(t('edits.all.ask'), t('dlg.revert'), t('dlg.cancel'))) undo(Object.keys(S.edits)); } })) : null,
+    fixed, hidden,
+    fixed || hidden ? null : h('div', { style: 'margin-top:16px' }, h('div', { class: 'empty', text: t('edits.none') })),
   ];
 }
 
@@ -163,7 +179,7 @@ export function later() {
   const rows = list.map(e => h('div', { class: 'idol later' },
     h('div', { class: 'main' }, h('div', { class: 't' }, h('div', { class: 'name', text: titleOf(e) }), h('div', { class: 'handle num', text: [W.mdw(e.date), e.venue].filter(Boolean).join('・') }))),
     h('div', { class: 'links' },
-      h('a', { class: 'btn small gcal', href: googleLink(e, nameOf, LABELS[lang()]), target: '_blank', rel: 'noopener', text: t('ev.gcal'), onclick: ev => handToGoogle(ev, e) }),
+      googleFor(e, 'btn small gcal'),
       h('button', { class: 'btn small ghost', type: 'button', text: t('later.drop'), onclick: () => drop(e) }))));
   return [
     h('a', { class: 'back', href: '#/settings', text: t('set.back') }),

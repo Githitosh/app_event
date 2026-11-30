@@ -11,7 +11,7 @@
        until  the last day, when the post names a period (a run of a play, an exhibition); else ''
        open / start / turn   'HH:MM' or ''   (doors, start, this act's own time)
        auto   true when the title was not written in the post and is only the kind of event */
-import { prefOf, venueIn } from './places.mjs';
+import { prefOf, prefOfPlace, venueIn } from './places.mjs';
 
 const DAY = 86400e3;
 const JST = 9 * 3600e3;
@@ -383,7 +383,7 @@ function build(date, lines, at, rest, listed, whole, hint = {}) {
   return {
     date: date.iso, until: date.until || '', open: times.open, start: times.start, turn: times.turn,
     title: wave(title || kind || 'イベント'), auto: !title,
-    venue: wave(venue), pref: prefOf(venue) || prefOf(hint.city || '') || (placeWord(city) ? prefOf(city) : ''), price: priceIn(text), kind,
+    venue: wave(venue), pref: prefOfPlace(venue) || prefOfPlace(hint.city || '') || (placeWord(city) ? prefOf(city) : ''), price: priceIn(text), kind,
   };
 }
 
@@ -530,4 +530,20 @@ export function nameIn(raw) {
 }
 
 /* Words to look a post up by: its hashtags, without the sign. */
+/* The post's words, whole, as the memo of its events keeps them: its links written out in full (so that
+   they can be followed), the link to its own pictures left out. X lets some accounts write thousands of
+   letters: such a post is cut at a thousand, so that a hundred accounts still fit in the browser's store. */
+export const MEMO_MOST = 1000;
+export function wholeText(text, urls) {
+  let t = String(text || '');
+  for (const u of urls || []) {
+    if (!u) continue;
+    const own = /^pic\./i.test(u.shown || '') || /^https?:\/\/(?:pbs|video)\.twimg\.com\//i.test(u.full || '');
+    const full = /^https:\/\/[^\s"'<>]+$/i.test(String(u.full || '')) ? String(u.full) : '';
+    if (u.short) t = t.split(u.short).join(own ? '' : full || u.shown || '');
+    if (own && u.full) t = t.split(u.full).join('');
+  }
+  t = t.replace(/https?:\/\/t\.co\/\S+/g, '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return [...t].length > MEMO_MOST ? [...t].slice(0, MEMO_MOST - 1).join('') + '…' : t;
+}
 export const tagsOf = raw => [...new Set((tidy(raw).match(/#[^\s#@、。!?()「」]{2,30}/g) || []).map(t => t.slice(1)))].slice(0, 6);

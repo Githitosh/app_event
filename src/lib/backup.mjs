@@ -10,6 +10,9 @@
      unpack(text)          → { ok: true, data } | { ok: false, why: 'notjson' | 'format' | 'newer' }
      join(mine, theirs)    → the two as one: nothing of what is here is lost, the newer wins */
 
+import { packList, unpackList } from './packed.mjs';
+import { PREFS } from './places.mjs';
+
 export const FORMAT = 'eventbook-backup';
 export const VERSION = 1;
 export const MAX_ACCOUNTS = 100;
@@ -25,7 +28,7 @@ const picture = v => (/^https:\/\/pbs\.twimg\.com\/media\/[A-Za-z0-9_-]{6,40}[?.
 
 export const SETTINGS = {
   lang: ['ja', 'en'], weekStart: ['auto', 'sun', 'mon'], holidays: ['auto', 'jp', 'us', 'none'],
-  pictures: [true, false], eve: [false, true], morning: [false, true],
+  eve: [false, true], morning: [false, true],
 };
 /* The settings a file or the device may hold: what is not one of the choices is left out. */
 export function settingsFrom(v) {
@@ -45,24 +48,31 @@ function item(v) {
   };
   if (f.image) found.image = true;
   const post = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{1,25}$/.test(s.post || '') ? s.post : '';
-  return { found, src: { h: s.h, post, at: str(s.at, 30), text: str(s.text, 400), ticket: https(s.ticket), link: https(s.link), pics: (Array.isArray(s.pics) ? s.pics : []).map(picture).filter(Boolean).slice(0, 4) } };
+  /* text: the post's words, whole (extract.mjs MEMO_MOST); read: the words read off its picture, only
+     where a picture was read (ocr.mjs READ_MOST). Both are what the memo of the event starts as. */
+  const src = { h: s.h, post, at: str(s.at, 30), text: str(s.text, 1100), ticket: https(s.ticket), link: https(s.link), pics: (Array.isArray(s.pics) ? s.pics : []).map(picture).filter(Boolean).slice(0, 4) };
+  if (typeof s.read === 'string') src.read = str(s.read, 700);
+  return { found, src };
 }
 function cacheEntry(v) {
   if (!isObj(v)) return null;
   return {
     v: num(v.v), at: num(v.at), tried: num(v.tried), name: str(v.name, 100),
-    list: (Array.isArray(v.list) ? v.list : []).map(item).filter(Boolean).slice(0, 400),
+    list: unpackList(v.list).map(item).filter(Boolean).slice(0, 400),
     state: ['unread', 'locked', 'notfound'].includes(v.state) ? v.state : '', pending: [],
   };
 }
+/* A correction (lib/merge.mjs applyEdit): the name, day, times, place, prefecture and memo, and whether
+   the event was put away. The two go together: a correction made before an event was put away stays. */
 function edit(v) {
   if (!isObj(v)) return null;
   const out = { at: num(v.at) || Date.now() };
-  if (v.hidden) return { hidden: true, at: out.at };
-  for (const [k, most] of [['title', 80], ['venue', 60], ['price', 60], ['memo', 500]]) if (typeof v[k] === 'string') out[k] = str(v[k], most);
+  for (const [k, most] of [['title', 80], ['venue', 60], ['memo', 2000]]) if (typeof v[k] === 'string') out[k] = str(v[k], most);
+  if (v.pref === '' || PREFS.includes(v.pref)) out.pref = v.pref;
   if (day(v.date)) out.date = v.date;
   if (typeof v.until === 'string') out.until = day(v.until);
   for (const k of ['open', 'start']) if (typeof v[k] === 'string') out[k] = time(v[k]);
+  if (v.hidden) out.hidden = true;
   return Object.keys(out).length > 1 ? out : null;
 }
 const KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
@@ -76,7 +86,7 @@ export function pack(state, now = Date.now(), appVersion = '') {
   const cache = {};
   for (const a of state.accounts || []) {
     const c = (state.cache || {})[String(a.h).toLowerCase()];
-    if (c) cache[String(a.h).toLowerCase()] = { v: c.v, at: c.at, tried: c.tried, name: c.name, list: c.list, state: c.state };
+    if (c) cache[String(a.h).toLowerCase()] = { v: c.v, at: c.at, tried: c.tried, name: c.name, list: packList(c.list), state: c.state };
   }
   return {
     format: FORMAT, version: VERSION, exportedAt: new Date(now).toISOString(), app: appVersion,

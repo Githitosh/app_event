@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- The app may ask only its own files (inside the app), the two readers of X, and X's picture host for the
-     pictures of the posts it shows. The letters in a picture are read on this device (vendor/tesseract,
-     WebAssembly). When a host is added, it is added here too, on purpose (AGENTS.md).
+     pictures of the posts, whose letters are read on this device (vendor/tesseract, WebAssembly). No
+     picture of X's is shown: the picture host may be fetched from (connect-src), not shown (img-src). When a host is added, it is added here too, on purpose (AGENTS.md).
      capacitor://localhost is the app's own files on an iPhone, as 'self' says; it is named as well because
      not every web view takes 'self' for an address of that kind. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor://localhost; script-src 'self' capacitor://localhost 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' capacitor://localhost; style-src 'unsafe-inline'; img-src 'self' capacitor://localhost data: https://pbs.twimg.com; connect-src 'self' capacitor://localhost https://api.fxtwitter.com https://api.vxtwitter.com https://pbs.twimg.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor://localhost; script-src 'self' capacitor://localhost 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' capacitor://localhost; style-src 'unsafe-inline'; img-src 'self' capacitor://localhost data:; connect-src 'self' capacitor://localhost https://api.fxtwitter.com https://api.vxtwitter.com https://pbs.twimg.com; base-uri 'none'; form-action 'none'">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>イベント予定帳</title>
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
@@ -121,9 +121,12 @@ h1, h2, h3, p { margin: 0; }
 .more { display: block; text-align: right; font-weight: 600; font-size: 14px; text-decoration: none; margin: 14px 0 0; }
 
 /* A box of rows: one line around, a line between the rows, a grey bar for its heading */
-.box { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); margin: 0 0 14px; }
+.box { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); margin: 0 0 12px; }
 .hero + .box { margin-top: 18px; }
-.dayhead { font-size: 14px; font-weight: 600; margin: 0; padding: 9px 14px; background: var(--subtle); display: flex; align-items: center; gap: 8px; }
+.dayhead { font-size: 14px; font-weight: 600; margin: 0; padding: 9px 14px; background: var(--subtle); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dayhead h3 { font: inherit; }
+/* The post an event was read from, beside its day: one touch, without opening the event */
+.dayhead .xlink { margin: -6px 0 -6px auto; padding: 6px 0; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .dayhead .tag { font-size: 12px; background: var(--accent); color: var(--accent-ink); border-radius: 2em; padding: 0 8px; }
 .dayhead.sat .w, .dayline.sat .w { color: var(--c-sat); } .dayhead.sun .w, .dayline.sun .w { color: var(--c-sun); }
 .dayhead.hol .w, .dayline.hol .w { color: var(--sun); }
@@ -145,16 +148,13 @@ h1, h2, h3, p { margin: 0; }
 .ev .tags span { font-size: 12px; font-weight: 500; line-height: 18px; color: var(--accent-text); background: var(--soft); border: 1px solid color-mix(in srgb, var(--accent-text) 30%, transparent); border-radius: 2em; padding: 0 8px; }
 .ev .tags .free, .ev .tags .hand { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); border-color: color-mix(in srgb, var(--ok) 32%, transparent); }
 .ev .tags .pic { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 32%, transparent); }
-.pics { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.pics a { display: block; line-height: 0; }
-.pics img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--subtle); }
-.pics.big img { width: 100%; height: auto; max-height: 80vh; object-fit: contain; }
-.pics.big a { flex: 1 1 100%; }
 .edit { margin-top: 12px; }
 .edit .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .edit .f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink); min-width: 0; }
 .edit .f.wide { grid-column: 1 / -1; }
 .edit input { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 12px; font-size: 16px; font-weight: 400; color: var(--ink); outline: none; -webkit-appearance: none; appearance: none; }
+.edit select { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font-size: 16px; font-weight: 400; color: var(--ink); }
+.edit select:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 25%, transparent); }
 .edit .links { grid-column: 1 / -1; margin-top: 2px; }
 .btn.danger { color: var(--sun); }
 .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
@@ -165,16 +165,11 @@ h1, h2, h3, p { margin: 0; }
 .ev .chev { width: 20px; height: 20px; color: var(--sub); margin-top: 2px; transition: transform .15s; }
 .ev[open] .chev { transform: rotate(180deg); }
 .ev .body { border-top: 1px solid var(--line); padding: 14px; }
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0 0 12px; }
-.facts dt { color: var(--sub); white-space: nowrap; } .facts dd { margin: 0; overflow-wrap: anywhere; }
-.act { border: 1px solid var(--line); border-radius: var(--r-s); padding: 12px; margin-top: 10px; }
-.act .head { display: flex; align-items: center; gap: 10px; }
-.act .name { font-weight: 600; font-size: 15px; line-height: 1.3; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.act .handle { color: var(--sub); font-size: 12px; }
-.act .turn { margin-left: auto; text-align: right; font-size: 12px; color: var(--sub); white-space: nowrap; }
-.act .turn b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
-.act .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: var(--ink); margin-top: 10px; padding: 10px 12px; background: var(--subtle); border-radius: var(--r-s); max-height: 15em; overflow: auto; }
-.act .src { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 600; }
+.ev .body > :first-child { margin-top: 0; }
+/* The memo: the post's words, or the reader's own */
+.memo .label { font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.memo .label .hand { font-weight: 500; line-height: 18px; color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent); border-radius: 2em; padding: 0 8px; }
+.memo .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; padding: 10px 12px; background: var(--subtle); border-radius: var(--r-s); max-height: 18em; overflow: auto; }
 .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .note { color: var(--sub); font-size: 12px; margin-top: 12px; }
 
@@ -274,12 +269,8 @@ textarea { display: block; width: 100%; min-height: 84px; margin-top: 12px; bord
 /* English tells the time with AM and PM: the column is wider */
 html:lang(en) .ev summary { grid-template-columns: 68px 1fr 20px; }
 html:lang(en) .ev .time b { font-size: 14px; line-height: 1.5; }
-/* What was read, beside what the reader made of it */
-.was { margin: -4px 0 12px; padding: 10px 12px; border-radius: var(--r-s); background: var(--subtle); }
-.was p { font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 4px; }
-.was .facts { margin: 0; font-size: 13px; color: var(--sub); }
 .note.warn { color: var(--warn); }
-.edit textarea { min-height: 64px; margin: 0; font-size: 16px; font-weight: 400; color: var(--ink); }
+.edit textarea { margin: 0; min-height: 132px; padding: 10px 12px; font-size: 16px; font-weight: 400; color: var(--ink); }
 .back + .hero { padding-top: 10px; }
 .banner { display: block; margin-top: 14px; padding: 10px 14px; border-radius: var(--r-s); background: var(--soft); border: 1px solid var(--line); font-size: 14px; font-weight: 600; text-decoration: none; }
 .more + .more { margin-top: 8px; }

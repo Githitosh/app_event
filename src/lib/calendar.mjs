@@ -10,7 +10,8 @@
    days. An event with a time lasts two hours (nobody writes when a show ends).
 
    In the app (app_event) the same shapes also make a calendar file (ics.mjs), which needs no network at
-   all, and the description is written in the language the reader chose (LABELS). */
+   all, and the description is written in the language the reader chose (LABELS; Japanese when none is
+   given, as on the web page). The app also keeps what of an event went into a calendar (signature). */
 
 const DAY = 86400e3, JST = 9 * 3600e3;
 const dayMs = iso => Date.parse(iso + 'T00:00:00Z');
@@ -33,21 +34,25 @@ export function when(e) {
 export const LABELS = {
   ja: {
     acts: '出演：', turn: t => `（出番 ${t}〜）`, and: '、', doors: '開場 ', start: '開演 ', between: ' ／ ',
-    price: '料金：', ticket: 'チケット：', more: '詳細：', post: '投稿：', memo: 'メモ：',
+    price: '料金：', ticket: 'チケット：', more: '詳細：', post: '投稿：',
     read: '（イベント予定帳が投稿から読み取った情報です。日時・会場は元の投稿でご確認ください）',
     readPicture: '（イベント予定帳が投稿の画像から読み取った情報です。日時・会場は元の投稿でご確認ください）',
+    cut: '…（続きは元の投稿にあります）',
   },
   en: {
     acts: 'With: ', turn: t => ` (on at ${t})`, and: ', ', doors: 'Doors ', start: 'Start ', between: ' / ',
-    price: 'Price: ', ticket: 'Tickets: ', more: 'Details: ', post: 'Post: ', memo: 'Note: ',
+    price: 'Price: ', ticket: 'Tickets: ', more: 'Details: ', post: 'Post: ',
     read: '(Read from the post by Event Book. Please check the day and place in the original post.)',
     readPicture: "(Read from the post's picture by Event Book. Please check the day and place in the original post.)",
+    cut: '… (the rest is in the original post)',
   },
 };
 
-/* What the event's description says: who, the times and price as read, where it was read from. */
-export function describe(e, nameOf = h => '@' + h, L = LABELS.ja) {
+/* What the event's description says: the memo first (the post's words, or what the reader wrote), then
+   who, the times and price as read, where it was read from. */
+export function describe(e, nameOf = h => '@' + h, memo = '', L = LABELS.ja) {
   const lines = [];
+  if (String(memo || '').trim()) lines.push(String(memo).trim(), '');
   if ((e.acts || []).length) lines.push(L.acts + e.acts.map(a => nameOf(a.h) + (a.turn ? L.turn(a.turn) : '')).join(L.and));
   const times = [e.open && L.doors + e.open, e.start && L.start + e.start].filter(Boolean).join(L.between);
   if (times) lines.push(times);
@@ -55,18 +60,31 @@ export function describe(e, nameOf = h => '@' + h, L = LABELS.ja) {
   if (e.ticket) lines.push(L.ticket + e.ticket);
   if (e.link) lines.push(L.more + e.link);
   for (const a of e.acts || []) if (a.post) lines.push(L.post + a.post);
-  if (e.memo) lines.push(L.memo + e.memo);
   lines.push(e.image ? L.readPicture : L.read);
   return lines.join('\n');
 }
 export const place = e => [e.venue, e.pref && !String(e.venue || '').includes(e.pref) ? e.pref : ''].filter(Boolean).join('　');
 
-/* The link that opens Google Calendar with the event filled in. */
-export function googleLink(e, nameOf, L) {
+/* The event travels to Google inside the link's address, and an address cannot be endless. The description
+   is kept to this many bytes as written in an address (a Japanese letter is nine of them): a longer memo
+   is cut, and says so. An ordinary post fits whole. */
+export const DETAILS_MOST = 5000;
+export function fitMemo(e, nameOf, memo, L = LABELS.ja) {
+  const text = String(memo || '').trim();
+  const size = m => encodeURIComponent(describe(e, nameOf, m, L)).length;
+  if (!text || size(text) <= DETAILS_MOST) return text;
+  const letters = [...text];
+  let lo = 0, hi = letters.length;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (size(letters.slice(0, mid).join('') + L.cut) <= DETAILS_MOST) lo = mid; else hi = mid - 1; }
+  return lo ? letters.slice(0, lo).join('') + L.cut : '';
+}
+
+/* The link that opens Google Calendar with the event filled in; the memo goes into its description. */
+export function googleLink(e, nameOf, memo = '', L = LABELS.ja) {
   const w = when(e);
   const stamp = t => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
   const dates = w.allDay ? `${compact(w.start)}/${compact(w.end)}` : `${stamp(w.start)}/${stamp(w.end)}`;
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates, details: describe(e, nameOf, L) });
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates, details: describe(e, nameOf, fitMemo(e, nameOf, memo, L), L) });
   if (!w.allDay) { q.set('stz', 'Asia/Tokyo'); q.set('etz', 'Asia/Tokyo'); }
   if (place(e)) q.set('location', place(e));
   return 'https://calendar.google.com/calendar/r/eventedit?' + q.toString();

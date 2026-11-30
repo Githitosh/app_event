@@ -6,19 +6,20 @@
    The app is its own files: the screens, the code and the engine that reads pictures are all inside it,
    so it starts and shows what it keeps with no connection at all. It connects to three hosts only, and
    only to read: the two readers of X (lib/readers.mjs) for the posts of the accounts somebody named,
-   and X's own picture host for the pictures of those posts. The Content-Security-Policy of index.html
-   holds it to that. The events are read from the posts' words here (lib/extract.mjs); the letters in a
+   and X's own picture host for the pictures of those posts, which are fetched only to have their letters
+   read (no picture of X's is shown). The Content-Security-Policy of index.html holds it to that. The events are read from the posts' words here (lib/extract.mjs); the letters in a
    picture are read on this device (vendor/tesseract), one picture at a time, each picture once.
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
 import { readAccount, ReadFailed, picture } from '../lib/readers.mjs';
-import { announcements, mergeAll, carryOver, showDay, picturePosts, eventsInPicture, RULES } from '../lib/merge.mjs';
+import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, RULES } from '../lib/merge.mjs';
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
 import { holidayOn } from '../lib/holidays.mjs';
 import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
+import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
 import * as native from './native.mjs';
 
@@ -52,14 +53,14 @@ const sleep = t => new Promise(r => setTimeout(r, t));
               list = [{ found, src }] (lib/merge.mjs), state = '' | 'unread' | 'locked' | 'notfound'
    edits      what the reader corrected or put away by hand, by announcement (lib/merge.mjs applyEdit)
    seen       what was read in the pictures of a post, by the post's id: { v, at, items } (a picture is read once)
-   settings   lang 'ja' | 'en', weekStart, holidays, pictures, eve, morning (lib/backup.mjs SETTINGS)
+   settings   lang 'ja' | 'en', weekStart, holidays, eve, morning (lib/backup.mjs SETTINGS)
    agreed     the day the reader agreed to the terms ('' before): nothing is read from outside until then
    gcal       sent:  { [announcement key]: { at, sig } }  handed to Google Calendar, and as what
               later: { [announcement key]: at }           asked for while offline, to hand over later */
 export const S = {
   accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
-  settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', pictures: true, eve: false, morning: false },
+  settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', eve: false, morning: false },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
 };
@@ -90,9 +91,12 @@ export function holidayName(iso, short) {
 export const wdClass = iso => (dow(iso) === 6 ? 'sat' : dow(iso) === 0 ? 'sun' : '') + (holidayName(iso) ? ' hol' : '');
 /* The fixed words the app gives an event, in the language in use. */
 export const kindOf = e => kindWord(e.kind, S.settings.lang);
-export const prefOf = e => prefWord(e.pref, S.settings.lang);
+/* A prefecture as it is shown: 東京, 神奈川, 大阪, without 都, 府 or 県 (the owner's choice; 北海道 as it
+   is), Tokyo in English. Kept whole everywhere else (what is stored, the place sent to a calendar). */
+export const prefShown = p => (S.settings.lang === 'en' ? prefWord(p, 'en') : p === '北海道' ? p : String(p || '').replace(/[都府県]$/, ''));
+/* The memo of an event: the reader's own words, else the words it was read from (lib/merge.mjs). */
+export const memoFor = e => memoOf(e, nameOf);
 export const titleOf = e => (e.auto ? kindWord(e.title, S.settings.lang) : e.title);
-export const priceOf = e => (e.price === '入場無料' ? t('ev.free') : e.price);
 
 /* ---------- kept on the device ---------- */
 const store = createStore(native.backend, () => { if (!S.unsaved) { S.unsaved = true; hooks.status(); } });
@@ -106,9 +110,11 @@ export async function restore() {
   const [accounts, edits, gcal, seen] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {})]);
   S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
   S.edits = obj(edits); S.seen = obj(seen);
+  /* (each post's words are written down once: lib/packed.mjs) */
+  for (const [k, v] of Object.entries(S.seen)) { if (v && typeof v === 'object') v.items = unpackList(v.items); else delete S.seen[k]; }
   S.gcal = { sent: obj(obj(gcal).sent), later: obj(obj(gcal).later) };
   S.cache = {};
-  await Promise.all(S.accounts.map(async a => { const c = await store.get('cache/' + key(a.h), null); if (c && typeof c === 'object' && !Array.isArray(c)) S.cache[key(a.h)] = c; }));
+  await Promise.all(S.accounts.map(async a => { const c = await store.get('cache/' + key(a.h), null); if (c && typeof c === 'object' && !Array.isArray(c)) S.cache[key(a.h)] = { ...c, list: unpackList(c.list) }; }));
 }
 export function save() {
   /* The sample keeps nothing but the settings (the language chosen while looking at it). */
@@ -116,9 +122,9 @@ export function save() {
   if (DEMO) return;
   store.set('agreed', S.agreed);
   store.set('accounts', S.accounts);
-  for (const a of S.accounts) if (S.cache[key(a.h)]) store.set('cache/' + key(a.h), S.cache[key(a.h)]);
+  for (const a of S.accounts) if (S.cache[key(a.h)]) store.set('cache/' + key(a.h), { ...S.cache[key(a.h)], list: packList(S.cache[key(a.h)].list) });
   const newest = Object.entries(S.seen).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
-  store.set('seen', Object.fromEntries(newest));
+  store.set('seen', Object.fromEntries(newest.map(([id, k]) => [id, { ...k, items: packList(k.items) }])));
   /* A correction is kept for two hundred days: its event is long over by then. So are the calendar marks. */
   const old = v => !v || Date.now() - ((typeof v === 'number' ? v : v.at) || 0) > 200 * DAY;
   for (const [k, v] of Object.entries(S.edits)) if (old(v)) delete S.edits[k];
@@ -157,7 +163,10 @@ export async function read(hdl) {
   /* Posts that talk about an event but name no day in words: what their pictures say. A picture read
      before is not read again; the others wait their turn (pictures()). */
   const { ready, ask } = got ? picturePosts(r.posts, r.h, now) : { ready: [], ask: [] };
-  const known = p => { const k = S.seen[p.id]; return k && k.v === RULES && (!k.failed || now - k.at < DAY) ? k : null; };
+  /* (A picture read before the words read off it were kept with its events is read once more: the
+     memo of its events needs them.) */
+  const whole = k => !(k.items || []).some(it => it && it.src && it.src.read == null);
+  const known = p => { const k = S.seen[p.id]; return k && k.v === RULES && whole(k) && (!k.failed || now - k.at < DAY) ? k : null; };
   const fresh = got ? [...announcements(r.posts, r.h, now), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
   return {
     h: r.h, name: r.name || (had && had.name) || '',
@@ -227,15 +236,9 @@ async function letters(url) {
   }
   return mergeReadings(readings);
 }
-/* How the reading of pictures has gone, in a few words (for the settings screen). */
-export function pictureCount() {
-  const all = Object.values(S.seen).filter(k => k && k.v === RULES);
-  const bad = all.filter(k => k.failed).length, hit = all.filter(k => (k.items || []).length).length;
-  if (pic.off) return t('pic.off');
-  return all.length ? t('pic.count', all.length, hit) + (bad ? t('pic.bad', bad) : '') : '';
-}
 export function pictures(hdl, posts, sink) {
-  if (DEMO || !S.settings.pictures || pic.off || !S.online) return;
+  /* Always, with no switch (the owner's choice): many announcements have their day only in the picture. */
+  if (DEMO || pic.off || !S.online) return;
   for (const post of posts || []) {
     /* A post whose pictures are waiting or being read is not asked for twice. */
     if (pic.asked >= PICTURES || pic.ids.has(post.id)) continue;
@@ -244,7 +247,7 @@ export function pictures(hdl, posts, sink) {
   if (pic.busy || !pic.jobs.length) return;
   pic.busy = true; clearTimeout(pic.rest); hooks.status();
   (async () => {
-    while (pic.jobs.length && !pic.off && S.settings.pictures && S.online) {
+    while (pic.jobs.length && !pic.off && S.online) {
       const job = pic.jobs.shift();
       let items = [], failed = false;
       try {

@@ -8,6 +8,7 @@
    of several days, is told as whole days. The UID of an event stays the same each time, so a calendar
    that is given the file again brings its entry up to date instead of making a second one. */
 import { when, describe, place } from './calendar.mjs';
+import { memoOf } from './merge.mjs';
 
 const esc = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[;,]/g, c => '\\' + c);
 const stamp = t => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -41,7 +42,8 @@ export function icsOf(events, opt = {}) {
     else lines.push('DTSTART:' + stamp(w.start), 'DTEND:' + stamp(w.end));
     lines.push('SUMMARY:' + esc(e.title));
     if (place(e)) lines.push('LOCATION:' + esc(place(e)));
-    lines.push('DESCRIPTION:' + esc(describe(e, opt.nameOf, opt.labels)));
+    /* The memo whole: a file, unlike a link's address, has room for it. */
+    lines.push('DESCRIPTION:' + esc(describe(e, opt.nameOf, memoOf(e, opt.nameOf), opt.labels)));
     if (url) lines.push('URL:' + url);
     lines.push('END:VEVENT');
   }

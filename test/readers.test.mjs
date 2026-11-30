@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAccount, ReadFailed, wake, resting } from '../src/lib/readers.mjs';
-import { announcements, mergeAll, linksOf, excerpt, addEvent, carryOver, onDay, showDay, editKey, applyEdit } from '../src/lib/merge.mjs';
+import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf } from '../src/lib/merge.mjs';
+import { wholeText, MEMO_MOST } from '../src/lib/extract.mjs';
 
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
 const author = { screen_name: 'Sample_Idol', name: 'さんぷる', protected: false };
@@ -170,6 +171,29 @@ test('an event corrected by hand, or put away', () => {
   assert.equal(mergeAll([a], '2026-11-29', { '4:2026-12-20': { open: '' } })[1].open, '');
   const odd = applyEdit(a[1], { '4:2026-12-20': { title: '  ', date: 'あした', start: '25時', until: '2026-12-19' } });
   assert.deepEqual([odd.found.title, odd.found.date, odd.found.start, odd.found.until], ['ワンマン', '2026-12-20', '', '']);
+  /* the memo: the words of the post, whole; of each account when several announced it; the reader's own when written */
+  assert.equal(memoOf(plain[1]), '12/20(日) ワンマン\n会場: 渋谷Milkyway\nOPEN 18:00');
+  assert.equal(memoOf(plain[0], h => h.toUpperCase()), 'SAMPLE_IDOL（@Sample_Idol）\n【出演情報】\n12/5(土)\n『サンプルフェス』\n📍新宿BLAZE\nOPEN 10:30 / START 11:00\n出番 14:25〜\nhttps://x.com/Sample_Idol/status/3\n\nHOSHI_GROUP（@hoshi_group）\n12/5(土) サンプルフェス\n新宿 BLAZE\n出番 12:10〜\nOPEN 10:30\nhttps://x.com/hoshi_group/status/7');
+  const noted = mergeAll([a], '2026-11-29', { '4:2026-12-20': { memo: '  友だちと行く\n整理番号 A12  ' } })[1];
+  /* a memo written by hand is the memo's matter alone: the row is as it was read, and not marked as corrected */
+  assert.deepEqual([memoOf(noted), !!noted.edited, noted.noted, noted.title, noted.open], ['友だちと行く\n整理番号 A12', false, true, 'ワンマン', '18:00']);
+  /* what is kept the same as it was read is not a correction; one thing changed among them is */
+  const same = { title: 'ワンマン', date: '2026-12-20', until: '', open: '18:00', start: '', venue: '渋谷Milkyway' };
+  assert.deepEqual([!!mergeAll([a], '2026-11-29', { '4:2026-12-20': same })[1].edited, applyEdit(a[1], { '4:2026-12-20': same }).found.edited], [false, {}]);
+  const one = mergeAll([a], '2026-11-29', { '4:2026-12-20': { ...same, start: '18:30', memo: 'めも' } })[1];
+  assert.deepEqual([one.edited, one.noted, one.start, one.title, memoOf(one)], [true, true, '18:30', 'ワンマン', 'めも']);
+  assert.equal(memoOf(mergeAll([a], '2026-11-29', { '4:2026-12-20': { memo: '' } })[1]), '');       // a memo emptied stays empty
+  assert.equal([...memoOf(mergeAll([a], '2026-11-29', { '4:2026-12-20': { memo: 'あ'.repeat(5000) } })[1])].length, 2000);
+  /* the prefecture: the one the corrected place is in; or the one chosen by hand, also none */
+  const where = edit => { const x = mergeAll([a], '2026-11-29', { '4:2026-12-20': edit })[1]; return [x.venue, x.pref, !!x.edited]; };
+  assert.deepEqual(where({}), ['渋谷Milkyway', '東京都', false]);
+  assert.deepEqual(where({ venue: '箱根' }), ['箱根', '神奈川県', true]);
+  assert.deepEqual(where({ venue: 'ともだちの家' }), ['ともだちの家', '', true]);
+  assert.deepEqual(where({ venue: 'ともだちの家', pref: '長野県' }), ['ともだちの家', '長野県', true]);
+  assert.deepEqual(where({ pref: '神奈川県' }), ['渋谷Milkyway', '神奈川県', true]);
+  assert.deepEqual(where({ pref: '' }), ['渋谷Milkyway', '', true]);
+  assert.deepEqual(where({ pref: '東京都' }), ['渋谷Milkyway', '東京都', false]);            // as the place itself says: not a correction
+  assert.deepEqual(where({ pref: 'どこか県' }), ['渋谷Milkyway', '東京都', false]);          // not a prefecture: not taken
   /* corrected to a day that is over: no longer listed */
   assert.deepEqual(mergeAll([a], '2026-11-29', { '4:2026-12-20': { date: '2026-11-01' } }).map(e => e.title), ['サンプルフェス']);
 });
@@ -177,8 +201,14 @@ test('an event corrected by hand, or put away', () => {
 test('links and the words shown', () => {
   assert.deepEqual(linksOf([{ short: 'https://t.co/a', full: 'https://example.com/info', shown: 'example.com/info' }, { short: 'https://t.co/b', full: 'https://tiget.net/events/1', shown: 'tiget.net/events/1' }, { short: 'https://t.co/c', full: 'https://x.com/a/status/1', shown: 'x.com/a/status/1' }, { short: 'http://bad', full: 'javascript:alert(1)', shown: '' }]),
     { ticket: 'https://tiget.net/events/1', link: 'https://example.com/info' });
-  assert.equal(excerpt('チケット→ https://t.livepocket.jp/e/sample-long-address です', [{ short: 'https://t.co/a', full: 'https://t.livepocket.jp/e/sample-long-address', shown: 't.livepocket.jp/e/sam…' }]), 'チケット→ t.livepocket.jp/e/sam… です');
-  assert.equal([...excerpt('あ'.repeat(400), [])].length, 240);
+  /* the post's words, whole: a link is written out in full, the link to the post's own pictures left out */
+  const urls = [{ short: 'https://t.co/a', full: 'https://t.livepocket.jp/e/sample-long-address', shown: 't.livepocket.jp/e/sam…' }, { short: 'https://t.co/p', full: 'https://x.com/a/status/1/photo/1', shown: 'pic.x.com/abc' }];
+  assert.equal(wholeText('チケット→ https://t.co/a です\n\n\n\n詳しくは画像で  https://t.co/p', urls), 'チケット→ https://t.livepocket.jp/e/sample-long-address です\n\n詳しくは画像で');
+  assert.equal(wholeText('チケット→ https://t.livepocket.jp/e/sample-long-address です', urls), 'チケット→ https://t.livepocket.jp/e/sample-long-address です');
+  assert.equal(wholeText('あやしい https://t.co/x', [{ short: 'https://t.co/x', full: 'javascript:alert(1)', shown: 'example.com/x' }]), 'あやしい example.com/x');
+  const long = 'あ'.repeat(300);
+  assert.equal(wholeText(long, []), long);                                   // an ordinary post is kept whole
+  assert.equal([...wholeText('あ'.repeat(MEMO_MOST + 500), [])].length, MEMO_MOST);
 });
 
 test('one account, one day: a later post fills in what the first left open', () => {

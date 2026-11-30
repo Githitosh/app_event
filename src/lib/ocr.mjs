@@ -17,7 +17,7 @@
    coloured marks taken out, 10 of 10; in black and white, 10 of 10. But coloured marks taken out loses
    letters written in colour, and black and white loses letters on a middling ground. So each line is
    read three times and the reading two agree on, or else the surest one, is kept. */
-import { extractEvents, jstDay, addDays, nameIn, markedName, labelledName, kindIn } from './extract.mjs';
+import { extractEvents, jstDay, addDays, nameIn, markedName, labelledName, kindIn, wholeText } from './extract.mjs';
 import { knownHall, prefOf } from './places.mjs';
 
 /* The ways a picture is made ready: in greys (everything stays); black and white (what is darker than
@@ -108,6 +108,8 @@ export function tidyOcr(raw, postedAt) {
   /* Letters the engine sets apart: 会 場 : 新宿 BLAZE → 会場:新宿 BLAZE, 12/1( 火 ) → 12/1(火) */
   for (let i = 0; i < 3; i++) t = t.replace(new RegExp(`([${KANA_KANJI}]) (?=[${KANA_KANJI}])`, 'gu'), '$1');
   t = t.replace(/\( /g, '(').replace(/ \)/g, ')').replace(/ ?([:/~]) ?(?=\d)/g, '$1').replace(new RegExp(`([${KANA_KANJI}]) ?: ?`, 'gu'), '$1:');
+  /* am before a time comes out as qm (seen on a real picture): mended, as nothing else is written so */
+  t = t.replace(/(?<![A-Za-z])qm(?= ?\d{1,2}[:;.]\d{2})/gi, 'am');
   t = t.replace(/\\(?=\d)/g, '¥').replace(/(\d)[oO](\d)/g, '$10$2').replace(/(\d{1,2})[;.](\d{2})(?!\d)(?=\s*(?:~|-|open|start|開場|開演|$))/gim, '$1:$2');
   t = t.replace(/(?<![\d/.])(\d{3,5})\(([月火水木金土日])/g, (m, digits, wd) => { const day = mendDay(digits, wd, base); return day ? `${day}(${wd}` : m; });
   /* Lines with no letter or digit worth reading. */
@@ -119,15 +121,20 @@ export function tidyOcr(raw, postedAt) {
    picture. The name, in this order: the one the post gives in quotes or brackets; the one the picture
    gives by a label (イベント: …, タイトル: …); the post's first line; the kind of event the picture's
    words say (対バン, 生誕祭 …); else only "画像の告知". Other letters read off a picture are not taken
-   for a name: they are the least sure thing in it (ワンマンライブ comes out as ワシキジライプ), and the page
-   shows the picture itself. */
+   for a name: they are the least sure thing in it (ワンマンライブ comes out as ワシキジライプ).
+   The words read off the picture go with its events (src.read: the memo of an event read from a picture
+   shows them, since the page does not show the picture), six hundred letters at most. */
+export const READ_MOST = 600;
 export function eventsInPicture(raw, post, handle, now = Date.now(), keepPastDays = 1, unsure = []) {
   const from = addDays(jstDay(now), -keepPastDays);
   const words = tidyOcr(raw, post.at);
   /* A name by a label in the picture counts only when its line was read surely. */
   const sure = tidyOcr(String(raw || '').split('\n').filter(l => !unsure.includes(l.replace(/\s+/g, ' ').trim())).join('\n'), post.at);
   const named = markedName(post.text) || labelledName(sure) || nameIn(post.text);
-  const src = { h: handle, post: `https://x.com/${handle}/status/${post.id}`, at: post.at, text: String(post.text || '').slice(0, 240), ticket: '', link: '', pics: (post.pics || []).map(p => p.url) };
+  /* (for reading: 2026 年 12 月 1 日 → 2026年12月1日) */
+  const neat = words.replace(/(\d) (?=[年月日時分])/g, '$1').replace(/([年月時]) (?=\d)/g, '$1');
+  const read = [...neat].length > READ_MOST ? [...neat].slice(0, READ_MOST - 1).join('') + '…' : neat;
+  const src = { h: handle, post: `https://x.com/${handle}/status/${post.id}`, at: post.at, text: wholeText(post.text, post.urls), read, ticket: '', link: '', pics: (post.pics || []).map(p => p.url) };
   const all = extractEvents(words, post.at).filter(e => (e.until || e.date) >= from);
   /* Three or more days with a time or a place: the picture is a schedule, and a row of it whose hall
      could not be told (a letter misread: Spotiy O-WEST) is still a row of it. */

@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractEvents, tagsOf, tidy, jstDay } from '../src/lib/extract.mjs';
-import { prefOf, venueIn } from '../src/lib/places.mjs';
+import { prefOf, prefOfPlace, venueIn, PREFS, TOWNS_TWICE } from '../src/lib/places.mjs';
+import { CITIES, SPOTS } from '../src/lib/towns.mjs';
 
 const POSTED = '2026-11-29T03:00:00Z'; // Sunday, noon in Japan
 const one = (text, at = POSTED) => { const e = extractEvents(text, at); assert.equal(e.length, 1, JSON.stringify(e)); return e[0]; };
@@ -341,6 +342,31 @@ test('places', () => {
   assert.equal(prefOf('日本ガイシホール'), '愛知県');
   assert.equal(prefOf('愛知'), '愛知県');
   assert.equal(prefOf('大阪 福島区のライブハウス'), '大阪府');
+});
+
+test('the prefecture of a place already found: the cities of Japan and places known by name', () => {
+  /* the owner's own post (2026-11-30): 会場 : 箱根, and no prefecture came out */
+  const [e] = extractEvents('テスト2\n日時 : 2026年12月2日 am5:00-5:30\nイベント: ジョギング\n会場 : 箱根', '2026-11-30T09:00:00Z');
+  assert.deepEqual([e.date, e.start, e.title, e.venue, e.pref], ['2026-12-02', '05:00', 'ジョギング', '箱根', '神奈川県']);
+  const at = (place, pref) => assert.equal(prefOfPlace(place), pref, place);
+  at('箱根', '神奈川県'); at('箱根湯本', '神奈川県'); at('軽井沢プリンスホテル', '長野県'); at('北軽井沢', '群馬県');
+  at('湯布院', '大分県'); at('石垣島', '沖縄県'); at('ハウステンボス', '長崎県'); at('USJ', '大阪府'); at('富士急ハイランド', '山梨県');
+  at('ひたちなか', '茨城県'); at('龍ヶ崎', '茨城県'); at('龍ケ崎市', '茨城県'); at('塩釜', '宮城県'); at('四条畷', '大阪府'); at('世田谷', '東京都'); at('大田区', '東京都'); at('大田市', '島根県');
+  /* what the short list of districts already knew stays */
+  at('新横浜NEW SIDE BEACH!!', '神奈川県'); at('心斎橋VARON', '大阪府'); at('Zepp Fukuoka', '福岡県'); at('日本武道館', '東京都'); at('愛知', '愛知県'); at('渋谷 CLUB QUATTRO', '東京都');
+  /* the place written first counts; of two that begin together, the longer */
+  at('北広島', '北海道'); at('東広島市', '広島県'); at('金沢八景', '神奈川県'); at('金沢21世紀美術館', '石川県'); at('浜松町', '東京都'); at('浜松窓枠', '静岡県');
+  at('長岡京', '京都府'); at('長岡', '新潟県'); at('大和郡山', '奈良県'); at('東京ディズニーランド', '千葉県'); at('草津温泉', '群馬県'); at('草津市', '滋賀県'); at('飛騨高山', '岐阜県');
+  /* an empty answer is better than a wrong one: a family name or a common word is a city only with 市; a
+     name that is a city in two prefectures is not known; a city of one letter is not found inside a word */
+  at('小林', ''); at('小林市', '宮崎県'); at('国立劇場', ''); at('国立市', '東京都'); at('高山', ''); at('日向', ''); at('中間', ''); at('東海', '');
+  at('府中', ''); at('府中市', ''); at('伊達', ''); assert.deepEqual(TOWNS_TWICE, ['伊達', '伊達市', '府中', '府中市']);
+  at('光市', '山口県'); at('観光市場', ''); at('津市', '三重県'); at('日光', '栃木県'); at('自宅', ''); at('どこかのライブハウス', '');
+  /* the list itself: every prefecture, the 792 cities (two written in a second spelling as well) */
+  assert.deepEqual(CITIES.map(c => c[0]).sort(), [...PREFS].sort()); assert.deepEqual(SPOTS.map(c => c[0]).sort(), [...PREFS].sort());
+  assert.equal(CITIES.reduce((n, c) => n + c[1].split(' ').length, 0), 792 + 2);
+  /* what decides whether words are a place at all is not widened: only the districts do that */
+  assert.equal(prefOf('箱根'), '');
 });
 
 test('small things', () => {

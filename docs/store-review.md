@@ -18,8 +18,8 @@ Google Play のポリシー（「WebView とアフィリエイト スパム」�
 |---|---|
 | 表示しているのは遠くのWebサイトか | いいえ。画面・プログラム・画像の文字を読むエンジンは、すべてアプリの中にあります（`www/`）。アプリが開く URL はありません |
 | 通信がないと使えないか | いいえ。機内モードで起動し、保存済みの予定の一覧・カレンダー・検索・編集・メモ・`.ics` の書き出し・バックアップ・ことばの切り替えが動きます |
-| 端末の機能を使っているか | 端末の保存領域（Android：SharedPreferences とアプリ専用フォルダ／iPhone：UserDefaults とアプリ専用フォルダ）、ローカル通知（リマインダー）、共有シート（予定の共有、`.ics`、バックアップ）、ファイルの読み込み（バックアップ）、通信状態の検知 |
-| 利用者が作るデータがあるか | 予定の手直し（題名・日時・会場・料金）、自分用のメモ、非表示、お気に入りの一覧。どれも端末に残り、バックアップで持ち出せます |
+| 端末の機能を使っているか | 端末の保存領域（Android：SharedPreferences とアプリ専用フォルダ／iPhone：UserDefaults とアプリ専用フォルダ）、ローカル通知（リマインダー）、共有シート（お気に入りの共有、`.ics`、バックアップ）、ファイルの読み込み（バックアップ）、通信状態の検知 |
+| 利用者が作るデータがあるか | 予定の手直し（題名・日時・会場・都道府県）、メモの書き直し、非表示、お気に入りの一覧。どれも端末に残り、バックアップで持ち出せます |
 | 同じことがWebでもできるだけではないか | Web版は、ブラウザの保存領域が一定期間で消える・通知がない・ファイルを共有シートに渡せない、という違いがあります |
 
 ## 2. 審査向けメモの例
@@ -46,14 +46,14 @@ Google Play では「アプリのコンテンツ → アプリのアクセス権
 3. 実際の読み取り：上の入力欄に @（公開アカウント名）を入れて「イベントを見る」→
    「お気に入りに登録」。
    例：（提出時に、最近イベントを告知している公開アカウントを2〜3件書く）
-4. 予定を開いて「編集」→ 題名やメモを変えて「保存」→「編集済み」の印が付きます。
+4. 予定を開いて「編集」→ 題名や時刻を変えて「保存」→「編集済み」の印が付き、メモの中の同じ言葉も直ります。
 5. 機内モードにしてアプリを再起動しても、同じ内容が表示されます。
 6. 「設定」で English に切り替えると、表示とカレンダー（週の始まり・祝日）が変わります。
 
 ■ データとプライバシー
 会員登録・ログイン・広告・アクセス解析・トラッキングはありません。開発者のサーバーは
 なく、データはすべて端末の中に保存されます。通信先は、投稿を読むための
-api.fxtwitter.com / api.vxtwitter.com と、投稿の画像のための pbs.twimg.com の3つだけ
+api.fxtwitter.com / api.vxtwitter.com と、投稿の画像の文字を読むための pbs.twimg.com の3つだけ
 です（アプリ内の「設定 → しくみと、通信する相手」「プライバシーポリシー」に記載）。
 
 ■ 通知
@@ -87,8 +87,8 @@ HOW TO TRY IT (no sign-in)
 3. Real reading: type @ and a public account name in the field at the top, press
    "Show events", then "Add to favorites".
    Examples: (fill in 2–3 public accounts that are announcing events at submission time)
-4. Open an event, press "Edit", change the title or add a note, press "Save": the event
-   is marked "Edited".
+4. Open an event, press "Edit", change the title or a time, press "Save": the event
+   is marked "Edited", and the same words in its memo are corrected with it.
 5. Turn on airplane mode and relaunch: the same content is shown.
 6. Settings > English / 日本語 switches the UI and the calendar (first day of the week,
    public holidays of the United States / Japan).
@@ -96,7 +96,7 @@ HOW TO TRY IT (no sign-in)
 DATA AND PRIVACY
 No account, no sign-in, no ads, no analytics, no tracking. The developer has no server;
 all data stays on the device. The app connects only to api.fxtwitter.com and
-api.vxtwitter.com (to read posts) and pbs.twimg.com (the posts' pictures). See
+api.vxtwitter.com (to read posts) and pbs.twimg.com (to read the words in the posts' pictures). See
 Settings > "How it works, and what it connects to" and "Privacy Policy" in the app.
 
 NOTIFICATIONS
@@ -134,8 +134,9 @@ Xアカウントを入れるだけで、その投稿からライブ・舞台・�
 地下鉄の中でも、電波のないライブハウスでも。
 
 ● 読み違いは手で直せる
-題名・日時・会場・料金を直せます。自分用のメモ（整理番号、待ち合わせ など）も
-付けられます。直した予定には「編集済み」の印が付きます。
+題名・日時・会場を直せます。メモ（投稿の文章）には、整理番号や待ち合わせなど
+自分の覚え書きも書き足せます。直した予定には「編集済み」の印が付き、いつでも
+元に戻せます。
 
 ● 画像の告知も読み取る
 日付や会場が画像（フライヤー、月間スケジュール）にだけ書かれた告知は、画像の
@@ -181,8 +182,9 @@ calendar, search. The same event announced by several accounts is shown once.
 What was read is kept on your device and can be seen in airplane mode.
 
 • Correct it by hand
-Fix a title, a day, a time, a venue or a price, and add a note of your own. A
-corrected event is marked "Edited".
+Fix a title, a day, a time or a venue, and write your own notes into an event's
+memo (which starts as the post's words). A corrected event is marked "Edited", and
+any correction can be undone.
 
 • Reads pictures too
 Announcements whose day and place are only in a picture are read on your device.
@@ -233,7 +235,7 @@ with X Corp. or Google.
    - このまま出して、尋ねられたら方式を正直に説明する（通らないことがありえます）。
    - X の公式 API（有料の枠があります）に替える。読み取りの出入口は `src/lib/readers.mjs` の1か所です。
    - ストアには出さず、自分の端末に入れて使う（Android は APK をそのまま入れられます：README「Android で動かす」。iPhone は Xcode から実機へ）。
-2. **第三者の内容（Google Play「ユーザー作成コンテンツ」／App Store Guideline 1.2）**：表示するのは利用者が指定したアカウントだけで、非表示・アカウントの削除ができ、連絡先もアプリ内にあります。それでも、通報のしくみを求められることがあります。そのときは、予定の詳細に「この投稿を X で報告する」案内を足すのが近道です。
+2. **第三者の内容（Google Play「ユーザー作成コンテンツ」／App Store Guideline 1.2）**：予定を開くと、メモとして**投稿の文章がそのまま**出ます（2026年11月30日の持ち主の選択。Web版と同じ。投稿の画像は表示しません）。元の投稿へのリンクを日付の行に付け、権利が投稿者にあることは利用規約に書いてあります。表示するのは利用者が指定したアカウントだけで、非表示・アカウントの削除ができ、連絡先もアプリ内にあります。それでも、通報のしくみを求められることがあります。そのときは、予定の詳細に「この投稿を X で報告する」案内を足すのが近道です。
 3. **審査中に読み取り先が止まっていたら**：審査の人の画面に何も出ないと、未完成と見なされます。審査メモに「サンプル表示」の場所を書いてあるのは、そのためです。提出の直前に、例に挙げるアカウントで予定が出ることを確かめてください。
 4. **名前と商標**：アプリ名・説明・画面写真に、X や Twitter のロゴを使わないでください（文中で名前に触れるのは説明として必要な範囲に）。アプリ名「イベント予定帳」が App Store で使えるかは、App Store Connect で確かめてください。
 5. **画面写真**：`SHOTS=shots npm run test:e2e` で、架空のデータの画面を画像にできます（下書き用。ストアの決まった大きさには、Xcode のシミュレータで撮り直してください）。実在のアカウントの投稿を画面写真に使うと、権利の問題になります。

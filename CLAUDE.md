@@ -13,9 +13,9 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
 
 - Only these two hosts read posts: `api.fxtwitter.com` and `api.vxtwitter.com`. Adding another reader,
   or another outside service of any kind, is the owner's decision, not a coding agent's: ask first.
-- The pictures attached to the posts are loaded from X's own picture host `pbs.twimg.com`: many
-  announcements have their day and place only in the picture. Only pictures of posts
-  (`https://pbs.twimg.com/media/…`), never profile pictures.
+- The pictures attached to the posts are fetched from X's own picture host `pbs.twimg.com`, only to have
+  their letters read on the device: many announcements have their day and place only in the picture.
+  They are never shown. Only pictures of posts (`https://pbs.twimg.com/media/…`), never profile pictures.
 - Only accounts somebody named are read. Nothing is searched; there are no search suggestions.
 - Gently: two reads at a time, half a second apart; a reader that says "too many" rests ten minutes; an
   account read within half an hour is not read again by itself. Do not make it faster.
@@ -29,14 +29,18 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
 - Everything the app runs is inside it: `src/index.html`, the one script the build makes from `src/`
   (`www/app.js`), and `src/vendor/tesseract`. No script, font, style or data comes from another site, at
   build time or when the app runs. The Content-Security-Policy in `src/index.html` allows the app's own
-  files, the two readers and the picture host only: when a host is added, it is added there too, on
-  purpose. `test/policy.test.mjs` holds this.
+  files, the two readers and the picture host only (the picture host for fetching, not for showing: no
+  picture from another site is shown): when a host is added, it is added there too, on purpose.
+  `test/policy.test.mjs` holds this.
 - With no connection the app starts, shows what it keeps, and lets the reader correct it: do not make a
   screen that needs the network to open. While the phone says it has no connection, nothing is asked.
 - Nothing is read from outside before the reader has agreed to the terms on the first screen.
 - The letters in a picture are read on the device (`src/vendor/tesseract`). A picture is never sent to an
-  outside service to be read. Pictures are read sparingly (`src/lib/merge.mjs` picturePosts: ten posts for
-  an account, the owner's number; each once).
+  outside service to be read. Pictures are read sparingly (`src/lib/merge.mjs` picturePosts: only posts
+  that name no day in words and either talk about an event or say next to nothing; ten posts for an
+  account, the owner's number; each once; always, with no switch: the owner's choice, 2026-11-30), and
+  what is read off a picture is kept only with a time or a place beside the day, marked as read from a
+  picture.
 - The public holidays (Japan, the United States) are worked out on the device (`src/lib/holidays.mjs`),
   not fetched: no holiday service, no calendar service.
 - Accounts' pictures are drawn from their names, not fetched from X.
@@ -63,6 +67,29 @@ without asking. What the app adds works on the device alone: it remembers that a
 (and says when the event has changed since), keeps a list of events to hand over later when the link was
 pressed with no connection, and writes calendar files (`src/lib/ics.mjs`).
 
+## An event on the screen: the owner's choices (2026-11-30)
+
+As on the web page, and to be kept in step with it. Each event has a box of its own: its day as the
+heading, with the link to the post on X beside the day (the owner asked for it there, a line above the
+row), and under it the row, which says what, when, where and who. Opened, an event shows its memo, the
+link to Google Calendar and the editing, and nothing else: what the row says is not said again, and the
+post's picture is not shown. The memo starts as the whole words of the post (`wholeText` in
+`src/lib/extract.mjs`, `memoOf` in `src/lib/merge.mjs`) and, for an event read from a picture, the words
+read off the picture under them. It can be rewritten by hand like the name or the day, and travels to
+Google Calendar and into a calendar file at the top of the event's description (`src/lib/calendar.mjs`
+cuts a memo too long for a link's address, and says so). When the name, day, times or place are
+corrected by hand, the same words in the memo are corrected with them (`src/lib/memo.mjs`): the row and
+the memo must not say different things. It goes one way only: the memo rewritten changes the memo alone,
+leaves the row as it was read and does not mark the row as corrected. Only what was really changed is
+kept as a correction. What was corrected and what was put away are taken back apart (in the opened
+event, and in the settings' list of changed events): a correction made before an event was put away
+stays under it.
+
+What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
+are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
+the marks that an event was handed to a calendar (and has changed since, or waits to be handed over),
+reminders, the backup and the calendar file of every event (in the settings).
+
 ## Events are read here
 
 `src/lib/extract.mjs` reads the events from the posts' words, with no outside service. Any kind of account
@@ -70,10 +97,20 @@ and event is read (idols, singers, actors, comedians, writers; concerts, plays, 
 exhibitions): do not narrow it to one genre. Whatever comes from a post or an account's name is shown as
 text (`textContent`), and only `https:` links are followed.
 
-`src/lib/readers.mjs`, `extract.mjs`, `places.mjs` and `ocr.mjs` are the same files as in Githitosh/event:
-a change to how posts or events are read is made there too (or there first). `merge.mjs` and
-`calendar.mjs` have the app's additions (a price and a note among the corrections, what was read kept
-beside a correction, the description in two languages), marked in their comments.
+The prefecture of a place is told from lists kept here (`src/lib/places.mjs`, `src/lib/towns.mjs`: the
+cities of Japan, the wards of Tokyo, places known by a name of their own), written by hand; no outside
+service is asked where a place is. An empty answer is better than a wrong one. The reader can choose the
+prefecture by hand in the editing. On the screen a prefecture is shown without 都, 府 or 県 (東京, 神奈川;
+北海道 as it is; in English by its English name): the owner's choice (2026-11-30). It is kept whole in
+what is stored and in the place sent to a calendar.
+
+`src/lib/readers.mjs`, `extract.mjs`, `places.mjs`, `towns.mjs`, `ocr.mjs`, `memo.mjs` and `merge.mjs` are
+the same files as in Githitosh/event (`lib/`), letter for letter, and their tests are the web's too (but
+for where the files are): a change to how
+posts or events are read, merged or corrected is made there too (or there first), and a change made
+there is brought here. `calendar.mjs` is the web's with the app's additions (the description in two
+languages, and what of an event went into a calendar), marked in its comments. What is read is stored
+as the web page stores it (`src/lib/packed.mjs`: each post's words once).
 
 ## Two languages, two calendars
 

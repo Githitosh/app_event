@@ -8,7 +8,7 @@
      - what it keeps is written to the phone's storage (SharedPreferences and the app's folder) and is
        there after the app was stopped and started again
      - it starts and works in flight mode, and says that it is offline
-     - a backup is read in, an event corrected, the language changed
+     - a backup is read in, an event corrected (its memo follows), the language changed
      - reminders are handed to Android; the engine that reads pictures runs (WebAssembly, a worker, the
        data from inside the app); a calendar file reaches Android's share sheet; the back button
 
@@ -110,9 +110,9 @@ const stop = async () => {
 
 /* ---------- made-up accounts and events, some days from now (Japan time) ---------- */
 const day = n => new Date(Date.now() + 9 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
-const item = (h, id, found) => ({
+const item = (h, id, found, words) => ({
   found: { until: '', open: '', start: '', turn: '', auto: false, venue: '', pref: '', price: '', kind: 'ライブ', ...found },
-  src: { h, post: `https://x.com/${h}/status/${id}`, at: new Date().toISOString(), text: '（試験用の、架空の投稿です）', ticket: '', link: '', pics: [] },
+  src: { h, post: `https://x.com/${h}/status/${id}`, at: new Date().toISOString(), text: '（試験用の、架空の投稿です）\n' + words, ticket: '', link: '', pics: [] },
 });
 const D1 = day(2), D2 = day(5);
 const backup = {
@@ -120,8 +120,8 @@ const backup = {
   accounts: [{ h: 'sample_idol', name: 'ほしぞらパレット', added: day(0) }, { h: 'sample_actor', name: '森野さんぷる', added: day(0) }],
   edits: {}, settings: {}, calendar: { sent: {}, later: {} },
   cache: {
-    sample_idol: { v: 6, at: Date.now(), tried: Date.now(), name: 'ほしぞらパレット', state: '', list: [item('sample_idol', '1001', { date: D1, open: '17:30', start: '18:00', title: 'サンプルフェス 冬の陣', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス' })] },
-    sample_actor: { v: 6, at: Date.now(), tried: Date.now(), name: '森野さんぷる', state: '', list: [item('sample_actor', '2001', { date: D2, until: day(9), title: 'さんぷるの森', venue: 'サンプル劇場', pref: '東京都', kind: '舞台' })] },
+    sample_idol: { v: 6, at: Date.now(), tried: Date.now(), name: 'ほしぞらパレット', state: '', list: [item('sample_idol', '1001', { date: D1, open: '17:30', start: '18:00', title: 'サンプルフェス 冬の陣', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス' }, '『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00')] },
+    sample_actor: { v: 6, at: Date.now(), tried: Date.now(), name: '森野さんぷる', state: '', list: [item('sample_actor', '2001', { date: D2, until: day(9), title: 'さんぷるの森', venue: 'サンプル劇場', pref: '東京都', kind: '舞台' }, '舞台「さんぷるの森」\n会場：サンプル劇場（東京都）')] },
   },
 };
 
@@ -184,18 +184,28 @@ try {
     await waitFor('.idol .name', /ほしぞらパレット/);
     assert.equal(await count('.idol'), 2);
     await go('#/calendar?d=' + D1);
-    assert.equal(await waitFor('#main > .box details.ev h3'), 'サンプルフェス 冬の陣');
+    assert.equal(await waitFor('#main details.ev h3'), 'サンプルフェス 冬の陣');
+    /* The event in its box: the link to its post on X beside its day; no picture of a post anywhere. */
+    assert.equal(await page(() => document.querySelector('#main .box .dayhead .xlink').getAttribute('href')), 'https://x.com/sample_idol/status/1001');
+    assert.equal(await text('#main details.ev .place'), '新宿BLAZE・東京');
+    assert.equal(await count('img'), 0);
     await shot('03-calendar');
   });
 
-  await step('an event is corrected by hand, with a note', async () => {
-    await click('#main > .box details.ev summary');
-    await click('#main > .box details.ev .edit .links button');
+  await step('an event is corrected by hand, with a note: its memo follows the correction', async () => {
+    await click('#main details.ev summary');
+    /* Opened: the memo (the post's words), Google Calendar and the editing, and nothing else. */
+    assert.match(await text('details.ev[open] .memo .text'), /『サンプルフェス 冬の陣』[\s\S]*START 18:00/);
+    assert.deepEqual(await page(() => [...document.querySelectorAll('details.ev[open] .body > *')].map(x => x.className)), ['memo', 'edit']);
+    await click('#main details.ev .edit .open');
     await fill('.edit input[name="title"]', '直した題名');
-    await fill('.edit textarea[name="memo"]', 'B列 12番');
+    await fill('.edit input[name="start"]', '18:30');
+    await fill('.edit textarea[name="memo"]', 'B列 12番\n' + await page(() => document.querySelector('.edit textarea[name="memo"]').value));
+    await shot('04-edit-form');
     await click('.edit .save');
     assert.equal(await waitFor('details.ev[open] .tags .hand'), '編集済み');
     assert.equal(await text('details.ev[open] h3'), '直した題名');
+    assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*『直した題名』[\s\S]*START 18:30/);
     await shot('04-edited');
   });
 
@@ -210,12 +220,24 @@ try {
     await waitFor('.hero h1', /今日のイベント/);                  // not the first screen: the agreement was kept
     await waitFor('#status', /オフライン/, 40e3);
     await go('#/calendar?d=' + D1);
-    assert.equal(await waitFor('#main > .box details.ev h3'), '直した題名');
-    assert.equal(await count('#main > .box details.ev .tags .hand'), 1);
-    await click('#main > .box details.ev summary');
-    assert.match(await text('details.ev[open] > .body > .facts'), /B列 12番/);
-    assert.match(await text('details.ev[open] .was'), /サンプルフェス 冬の陣/);
+    assert.equal(await waitFor('#main details.ev h3'), '直した題名');
+    assert.equal(await count('#main details.ev .tags .hand'), 1);
+    await click('#main details.ev summary');
+    assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*『直した題名』[\s\S]*START 18:30/);
+    assert.equal(await text('details.ev[open] .memo .label .hand'), '編集済み');
     await shot('05-after-restart-offline');
+    /* Put away, and shown again from the settings: what was corrected is still there. */
+    await click('details.ev[open] .edit .open');
+    await click('.edit .hide');
+    await waitFor('dialog.ask-box');
+    await click('dialog.ask-box button[value="yes"]');
+    await waitFor('#main .empty');
+    await go('#/edits');
+    assert.equal(await waitFor('.idol.hidden .name'), '直した題名');
+    await shot('05-hidden');
+    await click('.idol.hidden button');
+    assert.equal(await waitFor('.idol.fixed .name'), '直した題名');
+    assert.equal(await count('.idol.hidden'), 0);
   });
 
   await step('English: the words, and the calendar of the United States', async () => {
@@ -224,8 +246,10 @@ try {
     await click('#set-lang button[data-value="en"]');
     assert.equal(await waitFor('.hero h1', /Settings/), 'Settings');
     assert.equal(await text('.tabs a[data-tab="calendar"] span'), 'Calendar');
-    await go('#/calendar');
+    await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('.cal-head .cal-wd'), 'Sun');
+    assert.equal(await waitFor('#main .dayhead .xlink'), 'See the post on X ↗');
+    assert.equal(await text('#main details.ev .place'), '新宿BLAZE・Tokyo');
     await shot('06-calendar-english');
     await go('#/settings');
     await waitFor('#set-lang');
@@ -272,16 +296,17 @@ try {
   });
 
   await step('a calendar file is made on the phone and reaches Android\'s share sheet', async () => {
-    await go('#/calendar?d=' + D1);
-    await waitFor('#main > .box details.ev h3');
-    await click('#main > .box details.ev summary');
-    await click('details.ev[open] .ics');
+    await go('#/settings');
+    await waitFor('#ics-all');
+    await click('#ics-all');
     await eventually(() => /Chooser|Resolver/.test(front()), 20e3);
     const focus = front();
     console.log('\n   in front:', focus.replace(/\s+/g, ' '));
-    const made = sh(`run-as ${PKG} sh -c 'ls cache/share && cat cache/share/event-${D1}.ics'`);
-    assert.match(made, new RegExp(`event-${D1}\\.ics`));
-    assert.match(made, /BEGIN:VCALENDAR[\s\S]*SUMMARY:直した題名[\s\S]*END:VCALENDAR/);
+    const name = (/events-\d{4}-\d{2}-\d{2}\.ics/.exec(sh(`run-as ${PKG} ls cache/share`)) || [''])[0];
+    assert.ok(name, 'no calendar file was written for the share sheet');
+    const made = sh(`run-as ${PKG} cat cache/share/${name}`).replace(/\r?\n /g, '');
+    /* Both events, the corrected one with its memo first in the description. */
+    assert.match(made, /BEGIN:VCALENDAR[\s\S]*SUMMARY:直した題名[\s\S]*DESCRIPTION:B列 12番\\n[\s\S]*SUMMARY:さんぷるの森[\s\S]*END:VCALENDAR/);
     assert.match(focus, /Chooser|Resolver/);
     await shot('07-share-sheet');
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');

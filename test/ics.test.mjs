@@ -5,7 +5,7 @@ import { icsOf, fold } from '../src/lib/ics.mjs';
 import { describe, googleLink, signature, LABELS } from '../src/lib/calendar.mjs';
 
 const act = (h, turn = '') => ({ h, turn, post: `https://x.com/${h}/status/101`, at: '', text: '', pics: [], keys: ['101:2026-12-05'] });
-const ev = (more = {}) => ({ id: 'ab12cd34', date: '2026-12-05', until: '', open: '17:30', start: '18:00', title: 'サンプルフェス; 冬, 2026', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス', ticket: 'https://t.livepocket.jp/e/s', link: '', memo: '', acts: [act('sample_idol', '19:20')], ...more });
+const ev = (more = {}) => ({ id: 'ab12cd34', date: '2026-12-05', until: '', open: '17:30', start: '18:00', title: 'サンプルフェス; 冬, 2026', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス', ticket: 'https://t.livepocket.jp/e/s', link: '', acts: [act('sample_idol', '19:20')], ...more });
 const unfold = text => text.replace(/\r\n /g, '');
 
 test('one event with a time: a moment, two hours long, with its place and where it was read from', () => {
@@ -41,13 +41,20 @@ test('a line is 75 bytes at most, and a letter is never cut in two', () => {
   for (const l of icsOf([ev({ title: '長い題名'.repeat(30) })]).split('\r\n')) assert.ok(Buffer.byteLength(l, 'utf8') <= 75);
 });
 
-test('the description in English, with a note of one\'s own; the Japanese one is as before', () => {
-  const e = ev({ memo: 'B列 12番', image: true });
-  assert.equal(describe(e, () => 'Sample', LABELS.en).split('\n').slice(0, 3).join('|'), 'With: Sample (on at 19:20)|Doors 17:30 / Start 18:00|Price: 前売 ¥3,000');
-  assert.match(describe(e, () => 'Sample', LABELS.en), /Note: B列 12番\n\(Read from the post's picture by Event Book\./);
-  assert.match(describe(e), /メモ：B列 12番\n（イベント予定帳が投稿の画像から読み取った/);
-  assert.match(new URL(googleLink(e, () => 'Sample', LABELS.en)).searchParams.get('details'), /^With: Sample/);
+test('the description in English; the memo comes first, in a file whole', () => {
+  const e = ev({ image: true });
+  assert.equal(describe(e, () => 'Sample', '', LABELS.en).split('\n').slice(0, 3).join('|'), 'With: Sample (on at 19:20)|Doors 17:30 / Start 18:00|Price: 前売 ¥3,000');
+  assert.match(describe(e, () => 'Sample', '', LABELS.en), /\(Read from the post's picture by Event Book\./);
+  assert.match(describe(e, () => 'Sample', 'B列 12番'), /^B列 12番\n\n出演：Sample[\s\S]*（イベント予定帳が投稿の画像から読み取った/);
+  assert.match(new URL(googleLink(e, () => 'Sample', 'the post said so', LABELS.en)).searchParams.get('details'), /^the post said so\n\nWith: Sample/);
   assert.deepEqual(Object.keys(LABELS.ja).sort(), Object.keys(LABELS.en).sort());
+  /* a memo too long for a link is cut in the language in use; a calendar file takes it whole */
+  const long = 'あ'.repeat(3000);
+  assert.ok(new URL(googleLink(e, undefined, long, LABELS.en)).searchParams.get('details').includes('… (the rest is in the original post)'));
+  const posted = ev({ acts: [{ ...act('sample_idol'), text: long }] });
+  assert.ok(unfold(icsOf([posted])).includes('DESCRIPTION:' + long + '\\n\\n出演：'));
+  /* the reader's own memo, when there is one, is the memo */
+  assert.ok(unfold(icsOf([{ ...posted, memo: '自分で書いたメモ' }])).includes('DESCRIPTION:自分で書いたメモ\\n\\n出演：'));
 });
 
 test('what of an event goes into a calendar, as one line: it tells when the event has changed since', () => {
