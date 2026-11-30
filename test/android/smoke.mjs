@@ -221,8 +221,11 @@ try {
   await step('reminders are handed to Android (local notifications)', async () => {
     await go('#/settings');
     await waitFor('#set-remind input[name="eve"]');
+    console.log('\n   permission:', await native('LocalNotifications', 'checkPermissions'));
     await click('#set-remind input[name="eve"]');
     await waitFor('#set-remind .note', /件の通知を予約/, 30e3);
+    /* The app is still in front: Android's settings were not opened (they would be, for an exact alarm). */
+    assert.match(sh('dumpsys window | grep mCurrentFocus'), new RegExp(PKG.replace(/\./g, '\\.')));
     const waiting = (await native('LocalNotifications', 'getPending')).notifications;
     console.log('\n  ', waiting.map(n => `${n.title} | ${n.body} | ${n.schedule && n.schedule.at}`));
     assert.equal(waiting.length, 2);                              // the two events, the evening before each
@@ -297,6 +300,7 @@ try {
 } catch (e) {
   try { shot('99-failed'); } catch (x) { /* the phone is gone */ }
   console.error('\nFAILED\n', e);
+  console.error('\nin front: ' + sh('dumpsys window | grep mCurrentFocus'));
   console.error('\nerrors in the app:\n' + trouble.join('\n') + '\nwritten to its console:\n' + [...new Set(said)].join('\n'));
   console.error('\nAndroid\'s log (errors):\n' + sh('logcat -d -t 400 *:E').split('\n').filter(l => /eventbook|Capacitor|chromium|AndroidRuntime|WebView/i.test(l)).slice(-60).join('\n'));
   process.exitCode = 1;

@@ -144,6 +144,9 @@ export const reminders = {
     await LocalNotifications.schedule({
       notifications: list.map(n => ({
         id: n.id, title: n.title, body: n.body, schedule: { at: new Date(n.at), allowWhileIdle: true },
+        /* Around its time, not to the second. Said outright: the plugin otherwise wants Android's
+           permission for exact alarms, and without it opens Android's settings and waits there. */
+        isExactNotification: false,
         extra: { route: n.route }, ...(platform === 'android' ? { channelId: CHANNEL } : {}),
       })),
     });

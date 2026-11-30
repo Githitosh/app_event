@@ -50,6 +50,11 @@ test('nothing is kept in the web view\'s own storage, and nothing of Google\'s i
   }
 });
 
+test('reminders are asked for around their time: no exact alarm, so Android\'s settings are never opened for one', async () => {
+  assert.match(await readFile(at('src/app/native.mjs'), 'utf8'), /isExactNotification: false,/);
+  assert.match(await readFile(at('android/app/src/main/AndroidManifest.xml'), 'utf8'), /android\.permission\.SCHEDULE_EXACT_ALARM" tools:node="remove"/);
+});
+
 test('what is built for the phone has no .mjs file in it, and no .gz (Android would unpack and rename it)', async () => {
   const build = await readFile(at('scripts/build.mjs'), 'utf8');
   assert.match(build, /outfile: at\('www', 'app\.js'\)/);

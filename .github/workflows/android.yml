@@ -100,6 +100,16 @@ jobs:
             shots
             emulator.log
           if-no-files-found: ignore
+      - name: The screens, small, into the log
+        if: always() && (inputs.screens || contains(github.event.head_commit.message, '[screens]'))
+        run: |
+          sudo apt-get install -y -qq imagemagick > /dev/null
+          for f in shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "SHOT-BEGIN $(basename "$f" .png)"
+            convert "$f" -resize 400x -quality 62 jpg:- | base64 -w 120
+            echo "SHOT-END"
+          done
   owner:
     # What the README tells the owner to do, done here: git clone, npm ci, npm run android. The script
     # finds the virtual device, starts the emulator itself, builds, installs and shows the app. Then the
@@ -157,6 +167,7 @@ jobs:
       - name: The screens, small, into the log
         if: always() && (inputs.screens || contains(github.event.head_commit.message, '[screens]'))
         run: |
+          sudo apt-get install -y -qq imagemagick > /dev/null
           for f in shots/*.png; do
             [ -f "$f" ] || continue
             echo "SHOT-BEGIN $(basename "$f" .png)"
