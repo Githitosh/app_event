@@ -1,0 +1,90 @@
+name: Android
+# The Android app is built, looked into, and run on an Android emulator. The debug APK it makes can be
+# taken from the run's page ("Artifacts") and put on a phone: README, "Android の実機に入れる".
+on:
+  push:
+    paths: ['src/**', 'android/**', 'scripts/**', 'tools/check-apk.mjs', 'test/android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    name: Build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: node --test test/*.test.mjs
+      - run: node scripts/build.mjs
+      - run: npx cap sync android
+      - name: Build (debug)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: What is in the APK
+        run: node tools/check-apk.mjs android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eventbook-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  device:
+    name: Run on Android ${{ matrix.api }}
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: eventbook-debug-apk
+          path: apk
+      - name: Let the emulator use the machine's own processor (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start an emulator
+        run: |
+          SDK="$ANDROID_HOME"
+          export ADB="$SDK/platform-tools/adb"
+          IMAGE="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          set +o pipefail   # "yes" is cut off when the installer has heard enough
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          set -o pipefail
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n eventbook -k "$IMAGE" -d pixel_6
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          nohup "$SDK/emulator/emulator" -avd eventbook -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 3072 > emulator.log 2>&1 &
+          "$ADB" wait-for-device
+          timeout 900 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 3; done'
+          "$ADB" shell input keyevent 82
+          sleep 10
+      - name: The app on the emulator
+        run: node test/android/smoke.mjs apk/app-debug.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-android-${{ matrix.api }}
+          path: |
+            shots
+            emulator.log
+          if-no-files-found: ignore

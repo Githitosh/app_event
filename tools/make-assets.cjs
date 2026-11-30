@@ -14,7 +14,9 @@
 //                                                                       light or dark
 //   android/app/src/main/res/mipmap-*/ic_launcher*.png                  the launcher icons (square, round, and
 //                                                                       the front layer of the adaptive icon)
-//   android/app/src/main/res/drawable*/splash.png                       the mark on white
+//
+// Android's opening screen is not a picture: it is drawn by the phone from the same shapes
+// (android/app/src/main/res/drawable/splash.xml and splash_mark.xml), on the page's colour, light or dark.
 const { chromium } = require('playwright');
 const zlib = require('node:zlib');
 const fs = require('node:fs');
@@ -85,12 +87,6 @@ function opaquePng(rgba, w, h) {
     // leaf is kept inside the 66dp that every shape shows.
     const full = px * 108 / 48;
     await write(`${res}mipmap-${dpi}/ic_launcher_foreground.png`, { w: full, h: full, size: Math.round(full * 0.7), bare: true });
-  }
-  for (const dir of fs.readdirSync(path.join(root, res)).filter(d => /^drawable/.test(d))) {
-    const file = path.join(root, res, dir, 'splash.png');
-    if (!fs.existsSync(file)) continue;
-    const head = fs.readFileSync(file).subarray(16, 24), w = head.readUInt32BE(0), h = head.readUInt32BE(4);
-    await write(`${res}${dir}/splash.png`, { w, h, ground: '#FFFFFF', size: Math.round(Math.min(w, h) * 0.3), rx: 15 }, true);
   }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

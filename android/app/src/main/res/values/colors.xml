@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The ground of the page (the colour named bg in src/index.html), so that the window is the page's
+         colour before the page is drawn, and wherever the page does not reach. -->
+    <color name="app_background">#FFFFFF</color>
+    <!-- The blue of the mark: Android's own pieces (a file chooser, the handles of a selection). -->
+    <color name="colorPrimary">#1F82D0</color>
+    <color name="colorPrimaryDark">#1F82D0</color>
+    <color name="colorAccent">#1F82D0</color>
+</resources>

@@ -1,0 +1,302 @@
+/* smoke.mjs: the app on Android itself (an emulator, in GitHub Actions: .github/workflows/android.yml),
+   driven through adb and the web view's own inspector. No package is needed: Node 22 and adb.
+
+     node test/android/smoke.mjs path/to/app-debug.apk [folder for pictures of the screen]
+
+   What a browser cannot show (test/e2e), seen here on a phone's own parts:
+     - the app starts, in Android's web view, from its own files
+     - what it keeps is written to the phone's storage (SharedPreferences and the app's folder) and is
+       there after the app was stopped and started again
+     - it starts and works in flight mode, and says that it is offline
+     - a backup is read in, an event corrected, the language changed
+     - reminders are handed to Android; the engine that reads pictures runs (WebAssembly, a worker, the
+       data from inside the app); a calendar file reaches Android's share sheet; the back button
+
+   Nobody outside is asked: the phone is in flight mode from before the first account is known to the
+   app, and the accounts and events are made up. */
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+
+const PKG = 'io.github.githitosh.eventbook';
+const [apk, shots = ''] = process.argv.slice(2);
+assert.ok(apk, 'give the path of the APK');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6 }).trim();
+const sh = cmd => { try { return adb('shell', cmd); } catch (e) { return String(e.stdout || '').trim(); } };
+const shot = name => { if (!shots) return; mkdirSync(shots, { recursive: true }); writeFileSync(path.join(shots, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })); };
+const step = async (name, run) => { const t = Date.now(); process.stdout.write(`· ${name} … `); await run(); console.log(`ok (${((Date.now() - t) / 1000).toFixed(1)}s)`); };
+const within = (ms, what, promise) => Promise.race([promise, new Promise((x, no) => setTimeout(() => no(new Error(`${what}: no answer in ${ms / 1000}s`)), ms))]);
+
+/* ---------- the web view's inspector ---------- */
+const trouble = [];
+let cdp = null;
+function connect(url) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url), waiting = new Map();
+    let id = 0;
+    const send = (method, params = {}) => new Promise((res, rej) => { waiting.set(++id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+    ws.addEventListener('open', () => resolve({ send, close: () => ws.close() }));
+    ws.addEventListener('error', e => reject(new Error('inspector: ' + (e.message || 'could not connect'))));
+    ws.addEventListener('message', ev => {
+      const m = JSON.parse(ev.data);
+      if (m.id && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w.rej(new Error(m.error.message)); else w.res(m.result); }
+      else if (m.method === 'Runtime.exceptionThrown') trouble.push('error in the app: ' + ((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text));
+      else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') trouble.push('console: ' + m.params.args.map(a => a.value || a.description || '').join(' '));
+    });
+  });
+}
+/* The app's page, once the app is up: the inspector of its process, reached through adb. */
+async function inspect() {
+  if (cdp) { try { cdp.close(); } catch (e) { /* it went with the app */ } cdp = null; }
+  for (const until = Date.now() + 90e3; ;) {
+    const pid = sh(`pidof ${PKG}`).split(/\s+/)[0];
+    if (pid && sh('cat /proc/net/unix').includes('webview_devtools_remote_' + pid)) {
+      try { adb('forward', '--remove', 'tcp:9222'); } catch (e) { /* none yet */ }
+      adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
+      try {
+        const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
+        const page = pages.find(p => p.type === 'page' && /^https:\/\/localhost\//.test(p.url));
+        if (page) { cdp = await connect(page.webSocketDebuggerUrl); await cdp.send('Runtime.enable'); return; }
+      } catch (e) { /* not listening yet */ }
+    }
+    if (Date.now() > until) throw new Error('the app did not show a page to inspect');
+    await sleep(1000);
+  }
+}
+/* A function run in the app's page; what it gives back (awaited) comes back here. */
+async function page(fn, ...args) {
+  const expression = `Promise.resolve((${fn})(...${JSON.stringify(args)})).then(v => JSON.stringify(v === undefined ? null : v))`;
+  const r = await within(240e3, 'the app', cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }));
+  if (r.exceptionDetails) throw new Error('in the app: ' + ((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
+  return JSON.parse(r.result.value);
+}
+const text = sel => page(s => { const el = document.querySelector(s); return el ? el.textContent : null; }, sel);
+const count = sel => page(s => document.querySelectorAll(s).length, sel);
+const click = sel => page(s => { const el = document.querySelector(s); if (!el) throw new Error('nothing to press: ' + s); el.click(); }, sel);
+const go = hash => page(h => { location.hash = h; }, hash);
+const fill = (sel, value) => page((s, v) => { const el = document.querySelector(s); if (!el) throw new Error('no field: ' + s); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, sel, value);
+async function waitFor(sel, wanted = null, ms = 30e3) {
+  for (const until = Date.now() + ms; ;) {
+    const got = await text(sel);
+    if (got != null && (wanted == null || wanted.test(got))) return got;
+    if (Date.now() > until) throw new Error(`waited for ${sel}${wanted ? ' to say ' + wanted : ''}; it says: ${got}`);
+    await sleep(400);
+  }
+}
+const native = (plugin, method, options = {}) => page((p, m, o) => window.Capacitor.nativePromise(p, m, o), plugin, method, options);
+const start = async () => { adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await inspect(); };
+const stop = async () => { adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await sleep(1500); adb('shell', 'am', 'force-stop', PKG); await sleep(800); };
+
+/* ---------- made-up accounts and events, some days from now (Japan time) ---------- */
+const day = n => new Date(Date.now() + 9 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+const item = (h, id, found) => ({
+  found: { until: '', open: '', start: '', turn: '', auto: false, venue: '', pref: '', price: '', kind: 'ライブ', ...found },
+  src: { h, post: `https://x.com/${h}/status/${id}`, at: new Date().toISOString(), text: '（試験用の、架空の投稿です）', ticket: '', link: '', pics: [] },
+});
+const D1 = day(2), D2 = day(5);
+const backup = {
+  format: 'eventbook-backup', version: 1, exportedAt: new Date().toISOString(), app: 'smoke',
+  accounts: [{ h: 'sample_idol', name: 'ほしぞらパレット', added: day(0) }, { h: 'sample_actor', name: '森野さんぷる', added: day(0) }],
+  edits: {}, settings: {}, calendar: { sent: {}, later: {} },
+  cache: {
+    sample_idol: { v: 6, at: Date.now(), tried: Date.now(), name: 'ほしぞらパレット', state: '', list: [item('sample_idol', '1001', { date: D1, open: '17:30', start: '18:00', title: 'サンプルフェス 冬の陣', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス' })] },
+    sample_actor: { v: 6, at: Date.now(), tried: Date.now(), name: '森野さんぷる', state: '', list: [item('sample_actor', '2001', { date: D2, until: day(9), title: 'さんぷるの森', venue: 'サンプル劇場', pref: '東京都', kind: '舞台' })] },
+  },
+};
+
+/* ---------- the test ---------- */
+console.log('device:', sh('getprop ro.product.model'), '· Android', sh('getprop ro.build.version.release'), '· API', sh('getprop ro.build.version.sdk'));
+for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${k} 0`);
+sh('cmd connectivity airplane-mode disable');
+try { adb('uninstall', PKG); } catch (e) { /* it was not there */ }
+console.log(adb('install', '-g', apk));
+sh('logcat -c');
+
+try {
+  await step('a first start: the app is up in Android\'s web view, from its own files', async () => {
+    await start();
+    const about = await page(() => ({ platform: window.Capacitor.getPlatform(), native: window.Capacitor.isNativePlatform(), at: location.href, agent: navigator.userAgent, online: navigator.onLine }));
+    console.log('\n  ', about);
+    assert.deepEqual([about.platform, about.native, about.at.replace(/#.*$/, '')], ['android', true, 'https://localhost/']);
+    assert.equal(await waitFor('.welcome h1'), 'イベント予定帳へようこそ');
+    assert.equal(await page(() => getComputedStyle(document.querySelector('.tabs')).display), 'none');
+    shot('01-welcome');
+  });
+
+  await step('the room the phone keeps for its bars is known to the page: nothing of the app is under them', async () => {
+    await click('#agree');
+    await waitFor('.hero h1');
+    const room = await page(() => {
+      const css = getComputedStyle(document.documentElement), r = sel => document.querySelector(sel).getBoundingClientRect();
+      return { top: css.getPropertyValue('--safe-area-inset-top'), bottom: css.getPropertyValue('--safe-area-inset-bottom'), bar: r('.top .wrap').top, tabs: Math.round(window.innerHeight - r('.tabs .wrap').bottom), width: innerWidth, height: innerHeight, dpr: devicePixelRatio };
+    });
+    console.log('\n  ', room);
+    assert.match(room.top, /^\d+px$/);                         // Capacitor has told the page
+    assert.ok(room.bar >= parseInt(room.top, 10) && room.tabs >= parseInt(room.bottom, 10), 'the app is under a bar');
+    shot('02-home-empty');
+  });
+
+  await step('the agreement is in the phone\'s own storage (SharedPreferences)', async () => {
+    assert.match((await native('Preferences', 'get', { key: 'eventbook.agreed' })).value, /^"\d{4}-\d{2}-\d{2}"$/);
+    assert.match(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\.agreed/);
+  });
+
+  await step('flight mode: the app says it is offline', async () => {
+    sh('cmd connectivity airplane-mode enable');
+    await waitFor('#status', /オフライン/, 40e3);
+    assert.equal((await native('Network', 'getStatus')).connected, false);
+  });
+
+  await step('a backup is read in (offline): the favourites and their events are there', async () => {
+    await go('#/settings');
+    await waitFor('#backup-file');
+    await page(json => {
+      const input = document.getElementById('backup-file'), files = new DataTransfer();
+      files.items.add(new File([json], 'eventbook-backup.json', { type: 'application/json' }));
+      input.files = files.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, JSON.stringify(backup));
+    await waitFor('dialog.ask-box');
+    await click('dialog.ask-box button[value="yes"]');
+    await go('#/favs');
+    await waitFor('.idol .name', /ほしぞらパレット/);
+    assert.equal(await count('.idol'), 2);
+    await go('#/calendar?d=' + D1);
+    assert.equal(await waitFor('#main > .box details.ev h3'), 'サンプルフェス 冬の陣');
+    shot('03-calendar');
+  });
+
+  await step('an event is corrected by hand, with a note', async () => {
+    await click('#main > .box details.ev summary');
+    await click('#main > .box details.ev .edit .links button');
+    await fill('.edit input[name="title"]', '直した題名');
+    await fill('.edit textarea[name="memo"]', 'B列 12番');
+    await click('.edit .save');
+    assert.equal(await waitFor('details.ev[open] .tags .hand'), '編集済み');
+    assert.equal(await text('details.ev[open] h3'), '直した題名');
+    shot('04-edited');
+  });
+
+  await step('the app is stopped and started again, still in flight mode: everything is there', async () => {
+    await stop();
+    const kept = sh(`run-as ${PKG} sh -c 'ls files/eventbook files/eventbook/cache'`);
+    console.log('\n   files/eventbook:', kept.replace(/\s+/g, ' '));
+    assert.match(kept, /sample_idol\.json/);
+    assert.match(kept, /sample_actor\.json/);
+    assert.match(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\.accounts[\s\S]*sample_idol/);
+    await start();
+    await waitFor('.hero h1', /今日のイベント/);                  // not the first screen: the agreement was kept
+    await waitFor('#status', /オフライン/, 40e3);
+    await go('#/calendar?d=' + D1);
+    assert.equal(await waitFor('#main > .box details.ev h3'), '直した題名');
+    assert.equal(await count('#main > .box details.ev .tags .hand'), 1);
+    await click('#main > .box details.ev summary');
+    assert.match(await text('details.ev[open] > .body > .facts'), /B列 12番/);
+    assert.match(await text('details.ev[open] .was'), /サンプルフェス 冬の陣/);
+    shot('05-after-restart-offline');
+  });
+
+  await step('English: the words, and the calendar of the United States', async () => {
+    await go('#/settings');
+    await waitFor('#set-lang');
+    await click('#set-lang button[data-value="en"]');
+    assert.equal(await waitFor('.hero h1', /Settings/), 'Settings');
+    assert.equal(await text('.tabs a[data-tab="calendar"] span'), 'Calendar');
+    await go('#/calendar');
+    assert.equal(await waitFor('.cal-head .cal-wd'), 'Sun');
+    shot('06-calendar-english');
+    await go('#/settings');
+    await waitFor('#set-lang');
+    await click('#set-lang button[data-value="ja"]');
+    await waitFor('.hero h1', /設定/);
+    await go('#/calendar');
+    assert.equal(await waitFor('.cal-head .cal-wd'), '月');
+  });
+
+  await step('reminders are handed to Android (local notifications)', async () => {
+    await go('#/settings');
+    await waitFor('#set-remind input[name="eve"]');
+    await click('#set-remind input[name="eve"]');
+    await waitFor('#set-remind .note', /件の通知を予約/, 30e3);
+    const waiting = (await native('LocalNotifications', 'getPending')).notifications;
+    console.log('\n  ', waiting.map(n => `${n.title} | ${n.body} | ${n.schedule && n.schedule.at}`));
+    assert.equal(waiting.length, 2);                              // the two events, the evening before each
+    assert.ok(waiting.some(n => /直した題名/.test(n.title)));
+    await click('#set-remind input[name="eve"]');                 // turned off again: Android is told
+    for (const until = Date.now() + 20e3; (await native('LocalNotifications', 'getPending')).notifications.length;) { if (Date.now() > until) throw new Error('the reminders were not taken back'); await sleep(500); }
+  });
+
+  await step('the engine that reads pictures runs in the web view (WebAssembly, a worker, the data inside the app)', async () => {
+    const read = await page(async () => {
+      const at = p => new URL(p, document.baseURI).href;
+      const T = (await import(at('vendor/tesseract/tesseract.esm.min.js'))).default;
+      const worker = await T.createWorker('jpn', 1, { workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: true, workerBlobURL: false, cacheMethod: 'none' });
+      const c = Object.assign(document.createElement('canvas'), { width: 900, height: 280 }), x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = '#000'; x.font = 'bold 56px sans-serif';
+      x.fillText('12/5(土) 新宿BLAZE', 30, 100);
+      x.fillText('OPEN 17:30 START 18:00', 30, 210);
+      const { data } = await worker.recognize(c);
+      await worker.terminate();
+      return data.text;
+    });
+    console.log('\n   read:', JSON.stringify(read));
+    assert.match(read.replace(/\s+/g, ''), /17:30/);
+    assert.match(read.replace(/\s+/g, ''), /18:00/);
+  });
+
+  await step('a calendar file is made on the phone and reaches Android\'s share sheet', async () => {
+    await go('#/calendar?d=' + D1);
+    await waitFor('#main > .box details.ev h3');
+    await click('#main > .box details.ev summary');
+    await click('details.ev[open] .ics');
+    let focus = '';
+    for (const until = Date.now() + 20e3; Date.now() < until && !/Chooser|Resolver/.test(focus); await sleep(500)) focus = sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"');
+    console.log('\n   in front:', focus.replace(/\s+/g, ' '));
+    const made = sh(`run-as ${PKG} sh -c 'ls cache/share && cat cache/share/event-${D1}.ics'`);
+    assert.match(made, new RegExp(`event-${D1}\\.ics`));
+    assert.match(made, /BEGIN:VCALENDAR[\s\S]*SUMMARY:直した題名[\s\S]*END:VCALENDAR/);
+    assert.match(focus, /Chooser|Resolver/);
+    shot('07-share-sheet');
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await sleep(1500);
+  });
+
+  await step('Android\'s back button goes to the screen before', async () => {
+    await go('#/favs');
+    await waitFor('.idol');
+    await go('#/settings');
+    await waitFor('#set-lang');
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await waitFor('.idol .name', null, 15e3);
+    assert.match(await page(() => location.hash), /^#\/favs/);
+  });
+
+  await step('everything is erased from the phone on request', async () => {
+    await go('#/settings');
+    await waitFor('#wipe');
+    await click('#wipe');
+    await waitFor('dialog.ask-box');
+    await click('dialog.ask-box button[value="yes"]');
+    await sleep(3000);
+    await inspect();
+    await waitFor('.welcome h1');
+    assert.doesNotMatch(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\./);
+    assert.doesNotMatch(sh(`run-as ${PKG} sh -c 'ls files/eventbook 2>&1'`), /\.json/);
+  });
+
+  const real = trouble.filter(t => !/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/.test(t));
+  assert.deepEqual(real, []);
+  console.log('all ok');
+} catch (e) {
+  try { shot('99-failed'); } catch (x) { /* the phone is gone */ }
+  console.error('\nFAILED\n', e);
+  console.error('\nwhat the app said:\n' + trouble.join('\n'));
+  console.error('\nAndroid\'s log (errors):\n' + sh('logcat -d -t 400 *:E').split('\n').filter(l => /eventbook|Capacitor|chromium|AndroidRuntime|WebView/i.test(l)).slice(-60).join('\n'));
+  process.exitCode = 1;
+} finally {
+  sh('cmd connectivity airplane-mode disable');
+  if (cdp) cdp.close();
+}

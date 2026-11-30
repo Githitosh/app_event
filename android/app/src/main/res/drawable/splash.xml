@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What shows while the app starts: the mark in the middle of the page's colour. One drawing for every
+     size of screen, both ways up, light and dark. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/app_background" />
+    <item
+        android:width="96dp"
+        android:height="96dp"
+        android:drawable="@drawable/splash_mark"
+        android:gravity="center" />
+</layer-list>

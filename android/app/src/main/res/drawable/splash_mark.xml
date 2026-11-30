@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark (a calendar leaf with a star on the app's light blue), as it stands at the top of the
+     app: the same shapes as tools/make-assets.cjs draws. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path android:fillColor="#8FCDF7" android:pathData="M15,0h34a15,15 0,0 1,15 15v34a15,15 0,0 1,-15 15h-34a15,15 0,0 1,-15 -15v-34a15,15 0,0 1,15 -15z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M20,17h24a7,7 0,0 1,7 7v20a7,7 0,0 1,-7 7h-24a7,7 0,0 1,-7 -7v-20a7,7 0,0 1,7 -7z" />
+    <path android:fillColor="#FFD166" android:pathData="M13,24a7,7 0,0 1,7 -7h24a7,7 0,0 1,7 7v4H13z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#1F82D0" android:strokeWidth="2" android:pathData="M24.5,11a2.5,2.5 0,0 1,2.5 2.5v7a2.5,2.5 0,0 1,-5 0v-7a2.5,2.5 0,0 1,2.5 -2.5z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#1F82D0" android:strokeWidth="2" android:pathData="M39.5,11a2.5,2.5 0,0 1,2.5 2.5v7a2.5,2.5 0,0 1,-5 0v-7a2.5,2.5 0,0 1,2.5 -2.5z" />
+    <path android:fillColor="#1F82D0" android:pathData="M32,31.5l2.6,5.3 5.8,0.8 -4.2,4.1 1,5.8 -5.2,-2.7 -5.2,2.7 1,-5.8 -4.2,-4.1 5.8,-0.8z" />
+</vector>

@@ -9,6 +9,7 @@ import {
 } from './core.mjs';
 import { calendarFile, handToGoogle, waiting } from './views.mjs';
 import { editKey } from '../lib/merge.mjs';
+import { weekStartOf, regionOf } from '../lib/dates.mjs';
 import { googleLink, LABELS } from '../lib/calendar.mjs';
 import { pack, unpack, join } from '../lib/backup.mjs';
 import { PAGES, DATED, UPDATED, CONTACT } from './legal.mjs';
@@ -29,8 +30,9 @@ function languageCard() {
 function calendarCard() {
   const set = k => v => { S.settings[k] = v; again(); };
   return h('div', { class: 'card', id: 'set-cal' }, h('h2', { text: t('set.cal') }), h('p', { text: t('set.cal.lead') }),
-    row(t('set.week'), choice(t('set.week'), [['auto', t('set.week.auto')], ['sun', t('set.week.sun')], ['mon', t('set.week.mon')]], S.settings.weekStart, set('weekStart'))),
-    row(t('set.hol'), choice(t('set.hol'), [['auto', t('set.hol.auto')], ['jp', t('set.hol.jp')], ['us', t('set.hol.us')], ['none', t('set.hol.none')]], S.settings.holidays, set('holidays'))));
+    /* "Auto" says what it comes to with the language in use: Monday and Japan with Japanese. */
+    row(t('set.week'), choice(t('set.week'), [['auto', t('set.auto', t(weekStartOf(lang()) ? 'set.week.mon' : 'set.week.sun'))], ['mon', t('set.week.mon')], ['sun', t('set.week.sun')]], S.settings.weekStart, set('weekStart'))),
+    row(t('set.hol'), choice(t('set.hol'), [['auto', t('set.auto', t('set.hol.' + regionOf(lang())))], ['jp', t('set.hol.jp')], ['us', t('set.hol.us')], ['none', t('set.hol.none')]], S.settings.holidays, set('holidays'))));
 }
 /* Reminders: the phone's own notices. Permission is asked for only when one is turned on. */
 function remindCard() {
