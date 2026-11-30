@@ -89,6 +89,13 @@ async function waitFor(sel, wanted = null, ms = 30e3) {
     await sleep(400);
   }
 }
+/* Before a picture of an opened event: a passing message is taken away, and the event's box is brought
+   up under the app's top bar, so that the picture shows the event and not what is above it. */
+const bringUp = () => page(() => {
+  for (const x of document.querySelectorAll('.toast.on')) x.classList.remove('on');
+  const ev = document.querySelector('details.ev[open]'), top = document.querySelector('.top');
+  if (ev) window.scrollBy(0, (ev.closest('.box') || ev).getBoundingClientRect().top - (top ? top.getBoundingClientRect().bottom : 0) - 44);
+});
 const native = (plugin, method, options = {}) => page((p, m, o) => window.Capacitor.nativePromise(p, m, o), plugin, method, options);
 /* What is in front on the phone, as Android tells it. */
 const front = () => sh('dumpsys window | grep mCurrentFocus');
@@ -201,11 +208,13 @@ try {
     await fill('.edit input[name="title"]', '直した題名');
     await fill('.edit input[name="start"]', '18:30');
     await fill('.edit textarea[name="memo"]', 'B列 12番\n' + await page(() => document.querySelector('.edit textarea[name="memo"]').value));
+    await bringUp();
     await shot('04-edit-form');
     await click('.edit .save');
     assert.equal(await waitFor('details.ev[open] .tags .hand'), '編集済み');
     assert.equal(await text('details.ev[open] h3'), '直した題名');
     assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*『直した題名』[\s\S]*START 18:30/);
+    await bringUp();
     await shot('04-edited');
   });
 
@@ -225,6 +234,7 @@ try {
     await click('#main details.ev summary');
     assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*『直した題名』[\s\S]*START 18:30/);
     assert.equal(await text('details.ev[open] .memo .label .hand'), '編集済み');
+    await bringUp();
     await shot('05-after-restart-offline');
     /* Put away, and shown again from the settings: what was corrected is still there. */
     await click('details.ev[open] .edit .open');
