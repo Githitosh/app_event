@@ -126,6 +126,9 @@ try {
     assert.equal(await waitFor('.welcome h1'), 'イベント予定帳へようこそ');
     assert.equal(await page(() => getComputedStyle(document.querySelector('.tabs')).display), 'none');
     shot('01-welcome');
+    /* Android's own views of the app's window: the web view and what holds it, nothing drawn over it. */
+    const views = sh('dumpsys activity top').split('\n').filter(l => /^\s+(?:\S+\.)?[A-Z]\w*(?:\$\w+)?\{[0-9a-f]+ [VIG]/.test(l)).map(l => l.replace(/\{[0-9a-f]+ /, '{').trimEnd());
+    console.log('\n   views:\n' + views.slice(0, 24).join('\n'));
   });
 
   await step('the room the phone keeps for its bars is known to the page: nothing of the app is under them', async () => {
@@ -279,6 +282,15 @@ try {
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     await waitFor('.idol .name', null, 15e3);
     assert.match(await page(() => location.hash), /^#\/favs/);
+    /* On the first screen the app steps aside; it is as it was when it comes back. */
+    await go('#/');
+    await waitFor('.hero h1', /今日のイベント/);
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    let front = '';
+    for (const until = Date.now() + 15e3; Date.now() < until && (!front || front.includes(PKG)); await sleep(500)) front = sh('dumpsys window | grep mCurrentFocus');
+    assert.ok(front && !front.includes(PKG), 'the app did not step aside: ' + front);
+    await start();
+    await waitFor('.hero h1', /今日のイベント/);
   });
 
   await step('everything is erased from the phone on request', async () => {

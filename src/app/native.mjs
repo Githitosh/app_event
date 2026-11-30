@@ -75,15 +75,20 @@ export function onResume(tell) {
   if (isNative) App.addListener('resume', tell);
   else document.addEventListener('visibilitychange', () => { if (!document.hidden) tell(); });
 }
-/* Android's back button: a question that is open is closed, else the screen before, else the app steps
-   aside (it is not closed: what it was showing is there when it comes back). */
+/* Android's back button. A question that is open is closed. On the first screen the app steps aside (it
+   is not closed: what it was showing is there when it comes back). From any other screen, the screen
+   before; and when there is none before it (the app was opened on that screen, by a reminder), the first.
+   The web view is not asked whether it "can go back": it says no to screens that were not reached by a
+   touch, and the app would step aside from the middle of itself. */
 export function onBack() {
   if (platform !== 'android') return;
-  App.addListener('backButton', ({ canGoBack }) => {
+  App.addListener('backButton', () => {
     const asked = document.querySelector('dialog[open]');
-    if (asked) asked.close('no');
-    else if (canGoBack) window.history.back();
-    else App.minimizeApp();
+    if (asked) return asked.close('no');
+    if (/^#?\/?$/.test(location.hash)) return App.minimizeApp();
+    const here = location.href;
+    history.back();
+    setTimeout(() => { if (location.href === here) location.hash = '#/'; }, 400);
   });
 }
 export function onPause(tell) {

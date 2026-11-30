@@ -110,6 +110,12 @@ jobs:
             convert "$f" -resize 400x -quality 62 jpg:- | base64 -w 120
             echo "SHOT-END"
           done
+          # The top of one screen at its own size: the bars and the app's top bar, dot for dot.
+          if [ -f shots/03-calendar.png ]; then
+            echo "SHOT-BEGIN top-of-03-calendar"
+            convert shots/03-calendar.png -crop 1080x420+0+0 -quality 80 jpg:- | base64 -w 120
+            echo "SHOT-END"
+          fi
   owner:
     # What the README tells the owner to do, done here: git clone, npm ci, npm run android. The script
     # finds the virtual device, starts the emulator itself, builds, installs and shows the app. Then the
@@ -174,6 +180,12 @@ jobs:
             convert "$f" -resize 400x -quality 62 jpg:- | base64 -w 120
             echo "SHOT-END"
           done
+          # The top of one screen at its own size: the bars and the app's top bar, dot for dot.
+          if [ -f shots/03-calendar.png ]; then
+            echo "SHOT-BEGIN top-of-03-calendar"
+            convert shots/03-calendar.png -crop 1080x420+0+0 -quality 80 jpg:- | base64 -w 120
+            echo "SHOT-END"
+          fi
   windows:
     # The same script on Windows, as far as a machine without an emulator can go: the app is built.
     name: npm run android:apk on Windows

@@ -19,9 +19,11 @@
         <item name="android:background">@null</item>
     </style>
 
-    <!-- While the app starts: the mark on the page's colour (drawable/splash.xml), light or dark. -->
+    <!-- While the app starts: the mark on the page's colour (drawable/splash.xml), light or dark.
+         It is the window's ground (windowBackground), not "background": in a theme that word gives the
+         drawing to every view that has none of its own, and the mark would be drawn all over the app. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/app_background</item>
-        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowBackground">@drawable/splash</item>
     </style>
 </resources>
