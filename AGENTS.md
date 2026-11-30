@@ -83,19 +83,35 @@ English the United States' (`src/lib/dates.mjs`), unless the reader chose otherw
 privacy policy (`src/app/legal.mjs`) are in both languages too; `docs/terms.html` and `docs/privacy.html`
 are written from them by `node scripts/legal-pages.mjs`: run it when the text changes.
 
-## The phone projects
+## The phone projects: Android first, the iPhone in step
 
 `ios/` and `android/` are Capacitor's projects, kept in the repository. Capacitor and its plugins are the
 official packages only (`@capacitor/*`), at exact versions (`package.json`). A plugin from anybody else is
 the owner's decision: ask first.
 
+The owner decided (2026-11-30) that Android comes first: the owner has no Mac, so the iPhone app waits.
+The two are not to drift apart: what the app does is in `src/` and goes to both (`npx cap sync`); a change
+to the Android project that has a counterpart on the iPhone (a permission, a colour, the opening screen,
+the version) is made in `ios/` too, and the README says plainly that the iPhone side has not been built.
+
+- Android is built and run on emulators by GitHub Actions on every push
+  (`.github/workflows/android.yml`: `tools/check-apk.mjs` looks into the APK, `test/android/smoke.mjs`
+  drives the app on Android itself). The debug APK of a run is what the owner puts on a phone.
+- The Android app asks for no permission but the ones named in `tools/check-apk.mjs`; one more is the
+  owner's decision. There is no Google services plugin in the build and no SDK of anybody's in the app.
+- A release is signed with the owner's own key, which is never in the repository (`android/app/build.gradle`
+  reads where it is from the environment).
+
 The built app has no `.mjs` file in it: an iPhone's web view runs a module only when it is served as
 JavaScript, and Capacitor on iOS does not know that ending. The sources keep `.mjs`; `scripts/build.mjs`
-makes one `app.js`.
+makes one `app.js`. Nor has it a `.gz` file: Android's packer unpacks those and takes the ending off
+their names, so the build unpacks the picture engine's data itself. `tools/check-apk.mjs` holds both.
 
 ## Before a change is pushed
 
 `npm test` (`node --test test/*.test.mjs`), and `npm run test:e2e` when a screen changed (it needs
-Playwright; the readers are stood in for, so it asks nobody). A change to what is read from a post's words
+Playwright; the readers are stood in for, so it asks nobody). After the push, the Android run in GitHub
+Actions is looked at: a change is not done while it is red. Its test on the emulator asks nobody either
+(the phone is in flight mode before the app knows an account): keep it so. A change to what is read from a post's words
 comes with a post written for the test in `test/extract.test.mjs`. What could only be seen on a phone is
 said so in the README ("確かめたこと・まだのこと"), not passed off as seen.

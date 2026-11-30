@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+/* The key that signs a release is the owner's own and is never in this repository. Where it is, and its
+   passwords, come from the environment (or from ~/.gradle/gradle.properties): README, "Google Play に
+   出す版を作る". Without them a release is built unsigned; a debug build needs none of this. */
+def signing = ['EVENTBOOK_KEYSTORE', 'EVENTBOOK_KEYSTORE_PASSWORD', 'EVENTBOOK_KEY_ALIAS', 'EVENTBOOK_KEY_PASSWORD']
+    .collectEntries { [it, System.getenv(it) ?: project.findProperty(it)] }
+
 android {
     namespace = "io.github.githitosh.eventbook"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,10 +22,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (signing.EVENTBOOK_KEYSTORE) {
+                storeFile file(signing.EVENTBOOK_KEYSTORE)
+                storePassword signing.EVENTBOOK_KEYSTORE_PASSWORD
+                keyAlias signing.EVENTBOOK_KEY_ALIAS
+                keyPassword signing.EVENTBOOK_KEY_PASSWORD
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig signing.EVENTBOOK_KEYSTORE ? signingConfigs.release : null
         }
     }
 }

@@ -50,9 +50,12 @@ test('nothing is kept in the web view\'s own storage, and nothing of Google\'s i
   }
 });
 
-test('what is built for the phone has no .mjs file in it', async () => {
+test('what is built for the phone has no .mjs file in it, and no .gz (Android would unpack and rename it)', async () => {
   const build = await readFile(at('scripts/build.mjs'), 'utf8');
   assert.match(build, /outfile: at\('www', 'app\.js'\)/);
+  assert.match(build, /filter: from => !from\.endsWith\('\.gz'\)/);
+  assert.match(build, /'jpn\.traineddata'\), gunzipSync\(/);
+  assert.match(await readFile(at('src/app/core.mjs'), 'utf8'), /langPath: at\('vendor\/tesseract\/lang'\), gzip: false,/);
   assert.match(await readFile(at('src/index.html'), 'utf8'), /<script type="module" src="app\.js"><\/script>/);
   const vendor = await readdir(at('src/vendor/'), { recursive: true });
   assert.deepEqual(vendor.filter(f => /\.mjs$/.test(f)), []);

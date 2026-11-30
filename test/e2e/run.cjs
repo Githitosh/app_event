@@ -55,7 +55,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
   });
   const watch = page => {
     page.on('pageerror', e => trouble.push('error: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error' && !/internetdisconnected|ERR_INTERNET_DISCONNECTED|404/i.test(m.text())) trouble.push('console: ' + m.text()); });
+    /* Not trouble: a read that is refused while the test has the connection off, and the picture engine's
+       own remarks about settings its data does not have. */
+    page.on('console', m => { if (m.type() === 'error' && !/internetdisconnected|ERR_INTERNET_DISCONNECTED|404|^Warning: Parameter not found/i.test(m.text())) trouble.push('console: ' + m.text()); });
   };
   let page = await context.newPage();
   watch(page);
@@ -341,6 +343,26 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('.toast'), /読み込めません/);
     await go('#/favs');
     assert.equal(await page.locator('.idol').count(), 2);
+  });
+
+  await step('the engine that reads pictures starts from the app\'s own files and reads', async () => {
+    await page.clock.resume();
+    const read = await page.evaluate(async () => {
+      const at = p => new URL(p, document.baseURI).href;
+      const T = (await import(at('vendor/tesseract/tesseract.esm.min.js'))).default;
+      const worker = await T.createWorker('jpn', 1, { workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: false, workerBlobURL: false, cacheMethod: 'none' });
+      const c = Object.assign(document.createElement('canvas'), { width: 900, height: 280 }), x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = '#000'; x.font = 'bold 56px sans-serif';
+      x.fillText('12/5 OPEN 17:30', 30, 100);
+      x.fillText('START 18:00', 30, 210);
+      const { data } = await worker.recognize(c);
+      await worker.terminate();
+      return data.text;
+    });
+    assert.match(read.replace(/\s+/g, ''), /17:30/);
+    assert.match(read.replace(/\s+/g, ''), /18:00/);
+    assert.deepEqual(net.asked, net.asked.filter(a => !/tesseract|traineddata/.test(a)));
   });
 
   await step('the sample shows made-up events, keeps nothing and asks nobody', async () => {

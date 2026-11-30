@@ -30,7 +30,10 @@ const step = async (name, run) => { const t = Date.now(); process.stdout.write(`
 const within = (ms, what, promise) => Promise.race([promise, new Promise((x, no) => setTimeout(() => no(new Error(`${what}: no answer in ${ms / 1000}s`)), ms))]);
 
 /* ---------- the web view's inspector ---------- */
-const trouble = [];
+/* trouble: errors nobody caught in the app's page (the test fails on any). said: what the app wrote to
+   its console as errors; a debug build writes every refused plugin call there (a file that is not there
+   yet, a share sheet closed), so these are shown, not counted. */
+const trouble = [], said = [];
 let cdp = null;
 function connect(url) {
   return new Promise((resolve, reject) => {
@@ -43,7 +46,7 @@ function connect(url) {
       const m = JSON.parse(ev.data);
       if (m.id && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w.rej(new Error(m.error.message)); else w.res(m.result); }
       else if (m.method === 'Runtime.exceptionThrown') trouble.push('error in the app: ' + ((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text));
-      else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') trouble.push('console: ' + m.params.args.map(a => a.value || a.description || '').join(' '));
+      else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') said.push(m.params.args.map(a => (typeof a.value === 'string' ? a.value : a.description || JSON.stringify(a.value) || '')).join(' ').slice(0, 300));
     });
   });
 }
@@ -232,7 +235,8 @@ try {
     const read = await page(async () => {
       const at = p => new URL(p, document.baseURI).href;
       const T = (await import(at('vendor/tesseract/tesseract.esm.min.js'))).default;
-      const worker = await T.createWorker('jpn', 1, { workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: true, workerBlobURL: false, cacheMethod: 'none' });
+      /* As src/app/core.mjs starts it (ENGINE): every part from inside the app, the data unpacked. */
+      const worker = await T.createWorker('jpn', 1, { workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: false, workerBlobURL: false, cacheMethod: 'none' });
       const c = Object.assign(document.createElement('canvas'), { width: 900, height: 280 }), x = c.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       x.fillStyle = '#000'; x.font = 'bold 56px sans-serif';
@@ -287,13 +291,13 @@ try {
     assert.doesNotMatch(sh(`run-as ${PKG} sh -c 'ls files/eventbook 2>&1'`), /\.json/);
   });
 
-  const real = trouble.filter(t => !/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/.test(t));
-  assert.deepEqual(real, []);
+  assert.deepEqual(trouble, []);
+  if (said.length) console.log('written to the console as errors (shown, not counted):\n  ' + [...new Set(said)].join('\n  '));
   console.log('all ok');
 } catch (e) {
   try { shot('99-failed'); } catch (x) { /* the phone is gone */ }
   console.error('\nFAILED\n', e);
-  console.error('\nwhat the app said:\n' + trouble.join('\n'));
+  console.error('\nerrors in the app:\n' + trouble.join('\n') + '\nwritten to its console:\n' + [...new Set(said)].join('\n'));
   console.error('\nAndroid\'s log (errors):\n' + sh('logcat -d -t 400 *:E').split('\n').filter(l => /eventbook|Capacitor|chromium|AndroidRuntime|WebView/i.test(l)).slice(-60).join('\n'));
   process.exitCode = 1;
 } finally {

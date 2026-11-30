@@ -181,14 +181,17 @@ export function keep(entry) {
    only when a picture is waiting, and is let go a minute after the last one. A picture that cannot be
    fetched or read is left alone for a day. */
 export const pic = { jobs: [], ids: new Set(), busy: false, done: 0, total: 0, asked: 0, engine: null, off: false, rest: 0 };
+/* Where the engine finds its parts: all inside the app. (The tests start the engine the same way.) */
+export const ENGINE = at => ({ workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: false, workerBlobURL: false, cacheMethod: 'none' });
 async function letters(url) {
   if (!pic.engine) {
     try {
       const at = p => new URL(p, document.baseURI).href;
       /* Loaded from the app's own folder when the first picture waits, not before. */
       const T = (await import(at('vendor/tesseract/tesseract.esm.min.js'))).default;
-      /* The data is in the app itself, so the engine keeps no second copy of it. */
-      pic.engine = await T.createWorker('jpn', 1, { workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: true, workerBlobURL: false, cacheMethod: 'none' });
+      /* The data is in the app itself, unpacked by the build (scripts/build.mjs says why), so the engine
+         keeps no second copy of it. */
+      pic.engine = await T.createWorker('jpn', 1, ENGINE(at));
     } catch (e) { throw Object.assign(new Error('the engine did not start'), { engine: true }); }
   }
   const res = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });

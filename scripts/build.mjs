@@ -7,7 +7,10 @@
      app.js                 src/app/main.mjs with everything it imports (src/lib, src/app, and
                             Capacitor's official plugin packages from node_modules, at the versions
                             pinned in package.json), put into one script by esbuild
-     vendor/tesseract/      the engine that reads the letters in pictures, as it is
+     vendor/tesseract/      the engine that reads the letters in pictures, as it is, but for its
+                            Japanese data, which is unpacked (jpn.traineddata.gz → jpn.traineddata):
+                            Android's packer unpacks every .gz file it is given and takes the ending
+                            off its name, so a .gz in the app would not be found there
      icon-*.png
 
    The script is written for the web views the app asks for: iOS 16.4 (the Xcode project's deployment
@@ -20,7 +23,8 @@
 
      node scripts/build.mjs */
 import { build } from 'esbuild';
-import { cp, rm, mkdir, readFile } from 'node:fs/promises';
+import { cp, rm, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -43,5 +47,6 @@ await build({
 
 await cp(at('src', 'index.html'), at('www', 'index.html'));
 for (const icon of ['icon-180.png', 'icon-192.png', 'icon-512.png']) await cp(at('src', icon), at('www', icon));
-await cp(at('src', 'vendor'), at('www', 'vendor'), { recursive: true });
+await cp(at('src', 'vendor'), at('www', 'vendor'), { recursive: true, filter: from => !from.endsWith('.gz') });
+await writeFile(at('www', 'vendor', 'tesseract', 'lang', 'jpn.traineddata'), gunzipSync(await readFile(at('src', 'vendor', 'tesseract', 'lang', 'jpn.traineddata.gz'))));
 console.log(`www/ built (version ${pkg.version})`);

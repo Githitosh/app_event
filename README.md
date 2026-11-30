@@ -1,6 +1,6 @@
 # イベント予定帳（アプリ版）
 
-Xアカウントを入力すると、その投稿からライブ・舞台・イベントの予定（日付・会場・開場／開演・出番・料金・チケットのリンク）を読み取り、**端末の中に**予定帳を作るアプリです。iPhone を優先し、同じコードで Android も作れます（[Capacitor](https://capacitorjs.com/) 8）。
+Xアカウントを入力すると、その投稿からライブ・舞台・イベントの予定（日付・会場・開場／開演・出番・料金・チケットのリンク）を読み取り、**端末の中に**予定帳を作るアプリです（[Capacitor](https://capacitorjs.com/) 8）。いまは **Android を先に**仕上げています。iPhone 用のプロジェクト（`ios/`）も同じ内容で保っていますが、Mac がないため確認は保留しています。
 
 Web版 [Githitosh/event](https://github.com/Githitosh/event) の読み取りのしくみをそのまま使い、**オフライン完結型**に作り直したものです。
 
@@ -55,15 +55,21 @@ Web版 [Githitosh/event](https://github.com/Githitosh/event) の読み取りの�
 
 > **FxTwitter と vxTwitter は、X の公式 API ではありません**（第三者が運営する無料のサービス）。持ち主の判断（2026年11月29日、`AGENTS.md`）でこの2つを使っています。止まったり形が変わったりすると新しい投稿は読めなくなります（保存済みの予定は残ります）。ストア審査での扱いは [docs/store-review.md](docs/store-review.md) の「気をつける点」を見てください。読み取りの出入口は `src/lib/readers.mjs` の1か所だけなので、別の方法に替えるときはそこを替えます。
 
-## ビルドと実機確認
+## Android の実機に入れる
 
-### 用意するもの
+### いちばん手早い方法：GitHub で作られた APK を入れる
 
-- Node.js 22 以上
-- **iPhone 用**：Mac と Xcode（Capacitor 8 が対応する版。[Capacitor の環境の案内](https://capacitorjs.com/docs/getting-started/environment-setup)を見てください）。実機は **iOS 16.4 以上**
-- **Android 用**：Android Studio と JDK 21。実機は Android 7 以上（Android System WebView 100 以上）
+このリポジトリは、プッシュのたびに GitHub Actions が Android 用のアプリ（APK）を作り、Android のエミュレータで実際に動かして確かめています（`.github/workflows/android.yml`）。その APK を、そのまま自分の端末に入れられます。パソコンに開発の道具は要りません。
 
-### 共通
+1. GitHub の [Actions → Android](https://github.com/Githitosh/app_event/actions/workflows/android.yml) を開き、いちばん上の、緑のチェックが付いた実行を開く。
+2. 下の **Artifacts** から `eventbook-debug-apk` をダウンロードする（GitHub にログインが必要です）。zip の中に `app-debug.apk` があります。
+3. `app-debug.apk` を Android の端末へ送り（USB、Google ドライブ、メールなど）、端末で開いてインストールする。はじめてのときは「提供元不明のアプリ」の許可を求められます。
+
+> これは**試すための版（デバッグ版）**です。作るたびに署名の鍵が変わるため、前に入れた版の上から入れられないことがあります。そのときは前の版をアンインストールしてから入れ直します（**端末の中のデータは消えます**。先に「設定 → バックアップを書き出す」で書き出しておけば、入れ直したあとに読み込めます）。同じ鍵で作りつづけるには、下の「Google Play に出す版を作る」の鍵を使います。
+
+### 自分のパソコンで作る（Windows・Mac・Linux）
+
+用意するもの：Node.js 22 以上、[Android Studio](https://developer.android.com/studio)（JDK 21 と Android SDK が一緒に入ります）。実機は Android 7 以上（Android System WebView 100 以上）。
 
 ```bash
 git clone https://github.com/Githitosh/app_event.git
@@ -81,63 +87,88 @@ npm ci
 npm test
 ```
 
-`npm ci` は Capacitor の公式パッケージ（`package.json` に版を固定）と、ビルドに使う esbuild だけを入れます。
+```bash
+npm run android
+```
 
-### iPhone（実機）
+`npm ci` は Capacitor の公式パッケージ（`package.json` に版を固定）と、ビルドに使う esbuild だけを入れます。`npm run android` は `www/` を作り（`scripts/build.mjs`）、`android/` へ写し（`cap sync android`）、Android Studio を開きます。実機を USB でつなぎ（端末の「開発者向けオプション → USB デバッグ」をオン）、▶ を押します。
+
+Android Studio を開かずに作るときは：
+
+```bash
+npm run sync
+```
+
+```bash
+cd android
+```
+
+```bash
+./gradlew assembleDebug
+```
+
+（Windows では `gradlew.bat assembleDebug`）。できた APK は `android/app/build/outputs/apk/debug/app-debug.apk` です。`node tools/check-apk.mjs （APKのパス）` で、権限と中身を確かめられます。
+
+うまく動かないときは、パソコンの Chrome で `chrome://inspect` を開くと、USB でつないだ端末のアプリの中の画面を調べられます（デバッグ版のみ。起動に失敗したときは、画面にも理由を表示します）。
+
+### Android で確かめる順番
+
+エミュレータでは `test/android/smoke.mjs` が自動で通しています（★の付いた項目）。実機では、とくに★のない項目を見てください。
+
+1. ★ **はじめての起動**：「ようこそ」の画面が出る。ことばを切り替えられる。「はじめる」で始まる。
+2. **読み取り**：`@` でアカウントを入れて「イベントを見る」→ 予定が出る →「お気に入りに登録」。（実際の読み取り先へつなぐので、自動の試験には入れていません）
+3. ★ **編集が残る**：予定を開いて「編集」→ 題名やメモを変えて「保存」→「編集済み」の印 → アプリを終了して開き直しても残っている。
+4. ★ **機内モードで起動**：機内モードにしてアプリを開き直す。画面が出て、上に「オフライン：…」と出る。保存済みの予定を見られる・直せる。
+5. ★ **ことばとカレンダー**：「設定」で English に → カレンダーが日曜始まり・アメリカの祝日になる。日本語に戻すと月曜始まり・日本の祝日。「週の始まり」で日曜／月曜に決めておくこともできる。
+6. **Googleカレンダー**：予定を開いて「Googleカレンダーに追加」→ ブラウザ（または Google カレンダーのアプリ）で内容の入った画面が開く → 戻ると「カレンダーに追加済み」の印。機内モードでは「あとで追加」に入る。
+7. ★ **カレンダーファイル**：「カレンダーファイル（.ics）」→ 共有の画面が出る。
+8. ★ **バックアップ**：「設定 → バックアップを書き出す」→ 保存先を選ぶ →「この端末のデータをすべて消す」→「バックアップを読み込む」で元に戻る。（自動の試験は、読み込みと全消去を確かめています）
+9. ★ **通知**：「設定 → 通知」をオン →（Android 13 以上では）許可を求められる →「いま n 件の通知を予約しています」。**実際に時刻になって通知が出ること**は、実機で見てください。
+10. ★ **画像の告知**：画像の文字を読むエンジンが端末の中で動く。実際の告知画像での読み取りは、画像に日時が書かれた投稿のあるアカウントで見てください。
+11. ★ **戻るボタン**：前の画面に戻る。いちばん手前の画面では、アプリが後ろに下がる。
+12. **見た目**：ステータスバー／ナビゲーションバーに重ならない。ダークモード。下へ引っぱって更新。
+
+### Google Play に出す版を作る
+
+Google Play に出すのは、**自分の鍵で署名した**リリース版（`.aab`）です。鍵はリポジトリに入れません。
+
+1. 鍵を作る（一度だけ。JDK の `keytool` を使います。できたファイルとパスワードは、なくさないように別の場所にも控えてください）：
+
+```bash
+keytool -genkeypair -v -keystore eventbook-upload.jks -alias eventbook -keyalg RSA -keysize 2048 -validity 10000
+```
+
+2. 鍵の場所とパスワードを環境変数で渡して作る（`android/app/build.gradle` が読みます。`EVENTBOOK_KEYSTORE` は絶対パスで）：
+
+```bash
+EVENTBOOK_KEYSTORE=/path/to/eventbook-upload.jks EVENTBOOK_KEYSTORE_PASSWORD=... EVENTBOOK_KEY_ALIAS=eventbook EVENTBOOK_KEY_PASSWORD=... ./gradlew bundleRelease
+```
+
+できたファイルは `android/app/build/outputs/bundle/release/app-release.aab` です。同じ鍵で `assembleRelease` を使えば、上書きで入れ直せる APK も作れます。出すたびに `android/app/build.gradle` の `versionCode` を1つ増やしてください。
+
+審査で見られる点、説明文の例、データ セーフティの答え方は [docs/store-review.md](docs/store-review.md) にまとめています。ストアは「プライバシーポリシーの URL」を求めます。`docs/privacy.html` と `docs/terms.html`（アプリ内の文面から `node scripts/legal-pages.mjs` で作ったもの）を GitHub Pages で公開できます：Settings → Pages → Source「Deploy from a branch」→ Branch `main` / `/docs` → Save。URL は `https://githitosh.github.io/app_event/privacy.html` になります。
+
+利用規約とプライバシーポリシーの文面は**下書き**です。公開の前に、持ち主が内容を確かめてください（法律の助言ではありません）。
+
+### アプリの ID を変える
+
+いまの ID は `io.github.githitosh.eventbook` です。変えるときは次を同じものにします。
+
+- `capacitor.config.json` の `appId`
+- `android/app/build.gradle` の `namespace` と `applicationId`（あわせて `android/app/src/main/java/` の下のフォルダと `MainActivity.java` の `package`、`res/values/strings.xml` の `package_name`・`custom_url_scheme`、`tools/check-apk.mjs` と `test/android/smoke.mjs` の中の ID）
+- Xcode：**App** → **Signing & Capabilities** → **Bundle Identifier**
+
+## iPhone（保留中）
+
+`ios/` に Xcode のプロジェクトがあり、アプリの中身（`src/`）は Android と同じものが入ります。ただし **Mac がないため、ビルドも起動もまだ誰も確かめていません。** Android 側で直したことは、そのまま iPhone 側にも入るようにしてあります（画面とプログラムは共通で、`npx cap sync` が両方へ写します）。
+
+Mac が使えるようになったら：Xcode（Capacitor 8 が対応する版。[Capacitor の環境の案内](https://capacitorjs.com/docs/getting-started/environment-setup)）を入れて、
 
 ```bash
 npm run ios
 ```
 
-`www/` を作り（`scripts/build.mjs`）、`ios/` へ写し（`cap sync ios`）、Xcode を開きます。はじめて開くと、Xcode が Capacitor 本体の Swift パッケージを取りに行きます（Mac に通信が必要なのは、このときだけ）。
-
-1. Xcode の左で **App** → **Signing & Capabilities** → **Team** に自分の Apple ID を選ぶ（無料の Apple ID でも実機で動かせます。その場合は7日ごとに入れ直し）。
-2. Bundle Identifier が他の人と重なると言われたら、自分のものに変える（下の「アプリの ID を変える」）。
-3. iPhone を Mac につなぎ、上のバーで自分の iPhone を選んで ▶（Run）。
-4. iPhone 側：はじめてのときは「設定 → プライバシーとセキュリティ → デベロッパモード」をオンにし、「設定 → 一般 → VPNとデバイス管理」で自分のデベロッパを信頼する。
-
-コードを直したあとは、もう一度 `npm run ios`（または `npm run sync` のあと Xcode で ▶）。
-
-うまく動かないときは、Mac の Safari →「開発」メニュー → 自分の iPhone → `localhost` で、アプリの中の画面を調べられます（起動に失敗したときは、画面にも理由を表示します）。
-
-### iPhone で確かめる順番
-
-1. **はじめての起動**：「ようこそ」の画面が出る。ことばを切り替えられる。「はじめる」で始まる。
-2. **機内モードで起動**：機内モードにしてアプリを終了（上にスワイプ）→ もう一度開く。画面が出て、上に「オフライン：…」と出る。
-3. **読み取り**：機内モードを切り、`@` でアカウントを入れて「イベントを見る」→ 予定が出る →「お気に入りに登録」。
-4. **編集が残る**：予定を開いて「編集」→ 題名やメモを変えて「保存」→「編集済み」の印 → アプリを終了して開き直しても残っている。
-5. **ことばとカレンダー**：「設定」で English に → カレンダーが日曜始まり・アメリカの祝日になる。日本語に戻すと月曜始まり・日本の祝日。
-6. **Googleカレンダー**：予定を開いて「Googleカレンダーに追加」→ Safari（または Google カレンダーのアプリ）で内容の入った画面が開く → 戻ると「カレンダーに追加済み」の印。
-7. **オフラインで「あとで追加」**：機内モードで同じボタン →「あとで追加」の印 → 機内モードを切ると「今日」の画面に案内が出る。
-8. **カレンダーファイル**：「カレンダーファイル（.ics）」→ 共有シートが出る →「"ファイル"に保存」などを選べる。
-9. **バックアップ**：「設定 → バックアップを書き出す」→「"ファイル"に保存」→「この端末のデータをすべて消す」→「バックアップを読み込む」で元に戻る。
-10. **通知**：「設定 → 通知」をオン → 許可を求められる →「いま n 件の通知を予約しています」。
-11. **画像の告知**：画像に日時が書かれた投稿のあるアカウントで、上に「画像の文字を読み取り中…」と出て、「画像から読み取り」の印の予定が出る。
-12. **見た目**：ノッチ／ホームバーに重ならない。ダークモード。下へ引っぱって更新。
-
-### Android
-
-```bash
-npm run android
-```
-
-Android Studio が開いたら、実機かエミュレータを選んで ▶。
-
-### アプリの ID を変える
-
-いまの ID は `io.github.githitosh.eventbook` です。変えるときは次の3か所を同じものにします。
-
-- `capacitor.config.json` の `appId`
-- Xcode：**App** → **Signing & Capabilities** → **Bundle Identifier**
-- `android/app/build.gradle` の `namespace` と `applicationId`（あわせて `android/app/src/main/java/` の下のフォルダと `MainActivity.java` の `package`、`res/values/strings.xml` の `package_name`・`custom_url_scheme`）
-
-### ストアに出すとき
-
-[docs/store-review.md](docs/store-review.md) に、審査で「Webサイトを表示するだけのアプリ」と見られないための説明、審査向けメモと説明文の例（日本語／English）、プライバシーの申告の答え方、気をつける点をまとめています。
-
-ストアは「プライバシーポリシーの URL」を求めます。`docs/privacy.html` と `docs/terms.html`（アプリ内の文面から `node scripts/legal-pages.mjs` で作ったもの）を GitHub Pages で公開できます：Settings → Pages → Source「Deploy from a branch」→ Branch `main` / `/docs` → Save。URL は `https://githitosh.github.io/app_event/privacy.html` になります。
-
-利用規約とプライバシーポリシーの文面は**下書き**です。公開の前に、持ち主が内容を確かめてください（法律の助言ではありません）。
+Xcode で **App** → **Signing & Capabilities** → **Team** に自分の Apple ID を選び、iPhone（iOS 16.4 以上）をつないで ▶。確かめる順番は Android と同じです。iPhone でとくに見る点：ノッチ／ホームバーとの重なり、共有シート、通知、アプリの中の Web 表示での画像の文字の読み取り。
 
 ## Web版から移る
 

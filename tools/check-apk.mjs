@@ -9,7 +9,8 @@
    - the web side is whole and is the one that was built: the page, the one script, the engine that reads
      pictures with its data (byte for byte the size it has in src/), and no .mjs file */
 import { execFileSync } from 'node:child_process';
-import { readdirSync, statSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -50,10 +51,12 @@ const web = list.filter(([name]) => name.startsWith('assets/public/'));
 console.log(`files: ${list.length}, of the web side: ${web.length}, native libraries: ${list.filter(([n]) => n.startsWith('lib/')).length}`);
 for (const f of ['index.html', 'app.js', 'vendor/tesseract/tesseract.esm.min.js', 'vendor/tesseract/worker.min.js']) assert.ok(size.has('assets/public/' + f), 'not in the app: ' + f);
 assert.deepEqual(web.map(([n]) => n).filter(n => n.endsWith('.mjs')), []);
-/* The engine's cores and its data: there, and whole (an old Android packer used to unpack .gz files). */
+/* The engine's cores and its data: there, and whole. Android's packer unpacks any .gz file and takes the
+   ending off its name, so the build unpacks the data itself and the app asks for it by that name: no .gz
+   may be left on the web side, and the data must be the unpacked one, to the byte. */
 const vendor = path.join(root, 'src', 'vendor', 'tesseract');
-for (const f of [...readdirSync(path.join(vendor, 'core')).map(n => 'core/' + n), 'lang/jpn.traineddata.gz']) {
-  assert.equal(size.get('assets/public/vendor/tesseract/' + f), statSync(path.join(vendor, f)).size, f);
-}
+for (const f of readdirSync(path.join(vendor, 'core')).map(n => 'core/' + n)) assert.equal(size.get('assets/public/vendor/tesseract/' + f), statSync(path.join(vendor, f)).size, f);
+assert.deepEqual(web.map(([n]) => n).filter(n => n.endsWith('.gz')), []);
+assert.equal(size.get('assets/public/vendor/tesseract/lang/jpn.traineddata'), gunzipSync(readFileSync(path.join(vendor, 'lang', 'jpn.traineddata.gz'))).length, 'lang/jpn.traineddata');
 assert.equal(size.get('assets/public/app.js'), statSync(path.join(root, 'www', 'app.js')).size, 'app.js is not the one that was built');
 console.log('the APK is as it should be');
