@@ -2,7 +2,7 @@
   "name": "app-event",
   "version": "1.0.0",
   "private": true,
-  "description": "イベント予定帳 (Event Book): an offline-first app that keeps the events announced by the X accounts you name, on the device only.",
+  "description": "イベント予定帳 (Event Book): an offline-first app (Android first, iOS in step) that keeps the events announced by the X accounts you name, on the device only.",
   "type": "module",
   "license": "UNLICENSED",
   "scripts": {
@@ -10,8 +10,10 @@
     "test": "node --test test/*.test.mjs",
     "test:e2e": "node scripts/build.mjs && node test/e2e/run.cjs",
     "sync": "node scripts/build.mjs && cap sync",
+    "android": "node scripts/android.mjs",
+    "android:apk": "node scripts/android.mjs --no-device",
+    "android:studio": "node scripts/android.mjs --studio",
     "ios": "node scripts/build.mjs && cap sync ios && cap open ios",
-    "android": "node scripts/build.mjs && cap sync android && cap open android",
     "serve": "node scripts/build.mjs && node scripts/serve.mjs"
   },
   "dependencies": {

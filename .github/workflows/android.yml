@@ -1,11 +1,16 @@
 name: Android
 # The Android app is built, looked into, and run on an Android emulator. The debug APK it makes can be
-# taken from the run's page ("Artifacts") and put on a phone: README, "Android の実機に入れる".
+# taken from the run's page ("Artifacts") and put on a phone: README, "Android で動かす".
 on:
   push:
     paths: ['src/**', 'android/**', 'scripts/**', 'tools/check-apk.mjs', 'test/android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
   pull_request:
   workflow_dispatch:
+    inputs:
+      screens:
+        description: Write small pictures of the emulator's screen into the log
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -48,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        api: [34]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,8 +79,9 @@ jobs:
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n eventbook -k "$IMAGE" -d pixel_6
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           nohup "$SDK/emulator/emulator" -avd eventbook -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 3072 > emulator.log 2>&1 &
-          "$ADB" wait-for-device
-          timeout 900 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 3; done'
+          ls -l /dev/kvm && "$SDK/emulator/emulator" -accel-check
+          timeout 180 "$ADB" wait-for-device || { echo "the emulator did not come up:"; tail -n 60 emulator.log; exit 1; }
+          timeout 900 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 3; done' || { echo "Android did not finish starting:"; tail -n 60 emulator.log; exit 1; }
           "$ADB" shell input keyevent 82
           sleep 10
       - name: The app on the emulator
@@ -88,3 +94,84 @@ jobs:
             shots
             emulator.log
           if-no-files-found: ignore
+  owner:
+    # What the README tells the owner to do, done here: git clone, npm ci, npm run android. The script
+    # finds the virtual device, starts the emulator itself, builds, installs and shows the app. Then the
+    # same test as above is run on that emulator (Android 16).
+    name: npm run android, as the owner does
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Let the emulator use the machine's own processor (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: A virtual device, as Android Studio would have made one (not started)
+        run: |
+          SDK="$ANDROID_HOME"
+          IMAGE="system-images;android-36;google_apis;x86_64"
+          set +o pipefail
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          set -o pipefail
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n Medium_Phone -k "$IMAGE" -d pixel_6
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+      - run: npm ci
+      - name: npm run android
+        env:
+          EVENTBOOK_EMULATOR_FLAGS: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -memory 3072
+        run: npm run android || { echo "the emulator said:"; tail -n 60 "${TMPDIR:-/tmp}/eventbook-emulator.log"; exit 1; }
+      - name: The app is in front, on the emulator
+        run: |
+          sleep 8
+          adb shell dumpsys window | grep -E "mCurrentFocus" | tee focus.txt
+          grep -q "io.github.githitosh.eventbook" focus.txt
+          mkdir -p shots && adb exec-out screencap -p > shots/00-npm-run-android.png
+      - name: The app on the emulator
+        run: node test/android/smoke.mjs android/app/build/outputs/apk/debug/app-debug.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-npm-run-android
+          path: shots
+          if-no-files-found: ignore
+      # For reading the screens where the artifacts cannot be fetched: asked for by hand, or by a commit
+      # whose message has [screens] in it. Small pictures, as text, between two marks.
+      - name: The screens, small, into the log
+        if: always() && (inputs.screens || contains(github.event.head_commit.message, '[screens]'))
+        run: |
+          for f in shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "SHOT-BEGIN $(basename "$f" .png)"
+            convert "$f" -resize 400x -quality 62 jpg:- | base64 -w 120
+            echo "SHOT-END"
+          done
+  windows:
+    # The same script on Windows, as far as a machine without an emulator can go: the app is built.
+    name: npm run android:apk on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run android:apk
+      - name: The APK is there
+        shell: bash
+        run: ls -la android/app/build/outputs/apk/debug/app-debug.apk

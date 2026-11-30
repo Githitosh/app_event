@@ -1,0 +1,143 @@
+/* android.mjs: `npm run android`: the app is built, put on an Android device and shown.
+
+   After `git clone`, `npm ci` and this, the app is on the screen:
+     1. src/ → www/ (scripts/build.mjs), and www/ into the Android project (cap sync)
+     2. a device is found: a phone on USB, or an emulator that is running; when there is none, an
+        emulator is started (the first virtual device Android Studio knows; when there is none of those
+        either and the SDK's command-line tools are there, one is made: "eventbook")
+     3. the debug app is built (Gradle), installed and started
+
+   What it needs: Android Studio (it brings the SDK, the emulator and a JDK). Nothing is installed or
+   changed outside the Android SDK's own folders; nothing is downloaded but, when no virtual device
+   exists at all, Android's own system image for one (through the SDK's own sdkmanager, which asks first).
+
+     npm run android                    as above
+     npm run android -- --device ID     that device (adb devices), --avd NAME that virtual device
+     npm run android -- --replace       put the app on even when another build of it is there (its data goes)
+     npm run android:apk                only build: android/app/build/outputs/apk/debug/app-debug.apk
+     npm run android:studio             open the project in Android Studio instead
+
+   EVENTBOOK_EMULATOR_FLAGS: more words for the emulator (the tests start it with no window). */
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, openSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
+
+const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PKG = 'io.github.githitosh.eventbook';
+const APK = path.join(root, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
+const argv = process.argv.slice(2);
+const flag = name => argv.includes('--' + name);
+const value = name => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] || '' : ''; };
+const say = text => console.log('\n▶ ' + text);
+const stop = text => { console.error('\n✖ ' + text + '\n'); process.exit(1); };
+const exe = name => (WIN ? name + '.exe' : name);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* A program run to its end, its words on this screen. A .bat (Windows) is run by the shell, from its own
+   folder and by its bare name, so that a folder with a space in its name cannot break the command; each
+   word that the shell would cut (a space, a semicolon) is put in quotes. */
+function run(cmd, args, opt = {}) {
+  const bat = WIN && /\.(bat|cmd)$/i.test(cmd);
+  const quoted = w => (/[\s;,=&()^]/.test(w) ? `"${w}"` : w);
+  const r = bat
+    ? spawnSync([path.basename(cmd), ...args.map(quoted)].join(' '), { stdio: 'inherit', ...opt, shell: true, cwd: path.dirname(cmd), env: { ...process.env, ...opt.env } })
+    : spawnSync(cmd, args, { stdio: 'inherit', cwd: root, ...opt, env: { ...process.env, ...opt.env } });
+  if (r.error) stop(`${cmd} を実行できませんでした：${r.error.message}`);
+  return r.status;
+}
+const out = (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8' }); return `${r.stdout || ''}${r.stderr || ''}`; };
+
+/* ---------- where Android's tools are ---------- */
+function sdkDir() {
+  const local = path.join(root, 'android', 'local.properties');
+  const written = existsSync(local) ? (/^sdk\.dir=(.+)$/m.exec(readFileSync(local, 'utf8')) || [])[1] : '';
+  const usual = WIN ? path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk') : MAC ? path.join(os.homedir(), 'Library', 'Android', 'sdk') : path.join(os.homedir(), 'Android', 'Sdk');
+  return [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT, written && written.trim().replace(/\\([:\\=])/g, '$1'), usual].filter(Boolean).find(d => existsSync(path.join(d, 'platform-tools'))) || '';
+}
+/* Gradle here needs Java 21. The terminal's own when it is new enough, else the one inside Android Studio. */
+function javaHome() {
+  const major = home => Number((/version "(\d+)/.exec(out(home ? path.join(home, 'bin', exe('java')) : exe('java'), ['-version'])) || [])[1] || 0);
+  if (process.env.JAVA_HOME && major(process.env.JAVA_HOME) >= 21) return process.env.JAVA_HOME;
+  const studio = WIN ? [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Android', 'Android Studio', 'jbr')]
+    : MAC ? ['/Applications/Android Studio.app/Contents/jbr/Contents/Home']
+      : ['/opt/android-studio/jbr', '/usr/local/android-studio/jbr', path.join(os.homedir(), 'android-studio', 'jbr'), '/snap/android-studio/current/jbr'];
+  const found = studio.find(d => existsSync(path.join(d, 'bin', exe('java'))));
+  if (found) return found;
+  if (major('') >= 21) return '';
+  stop('JDK 21 が見つかりません。Android Studio を入れると一緒に入ります（https://developer.android.com/studio）。\n  すでに入っているのにこの文が出るときは、環境変数 JAVA_HOME に JDK 21 の場所を入れてください。');
+}
+
+/* ---------- 1. the web side into the Android project ---------- */
+say('アプリの中身を作っています（src/ → www/ → android/）');
+if (run(process.execPath, [path.join(root, 'scripts', 'build.mjs')])) stop('www/ を作れませんでした。');
+if (run(process.execPath, [path.join(root, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor'), 'sync', 'android'])) stop('android/ へ写せませんでした。先に npm ci を実行してください。');
+if (flag('studio')) process.exit(run(process.execPath, [path.join(root, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor'), 'open', 'android']));
+
+const sdk = sdkDir();
+if (!sdk) stop('Android SDK が見つかりません。Android Studio を入れて一度起動すると、SDK も入ります（https://developer.android.com/studio）。\n  別の場所に入れてあるときは、環境変数 ANDROID_HOME にその場所を入れてください。');
+const adb = path.join(sdk, 'platform-tools', exe('adb')), emulator = path.join(sdk, 'emulator', exe('emulator'));
+const java = javaHome();
+const env = { ANDROID_HOME: sdk, ...(java ? { JAVA_HOME: java } : {}) };
+const devices = () => out(adb, ['devices']).split('\n').slice(1).map(l => l.trim().split(/\s+/)).filter(p => p[1] === 'device').map(p => p[0]);
+
+/* ---------- 2. a device ---------- */
+/* The virtual devices this computer has. When it has none and the SDK's command-line tools are there, one is made. */
+function virtualDevice() {
+  if (!existsSync(emulator)) stop('Android のエミュレータが入っていません。Android Studio の「SDK Manager → SDK Tools」で「Android Emulator」にチェックを入れてください。');
+  const list = () => out(emulator, ['-list-avds']).split('\n').map(l => l.trim()).filter(l => /^[\w.-]+$/.test(l));
+  const wanted = value('avd');
+  if (wanted) return list().includes(wanted) ? wanted : stop(`仮想デバイス「${wanted}」がありません。あるのは：${list().join('、') || '（なし）'}`);
+  if (list().length) return list()[0];
+  const tools = path.join(sdk, 'cmdline-tools', 'latest', 'bin'), bat = name => path.join(tools, WIN ? name + '.bat' : name);
+  if (!existsSync(bat('avdmanager'))) stop('仮想デバイス（エミュレータの端末）がまだありません。\n  Android Studio を開き、「More Actions → Virtual Device Manager」（または「Tools → Device Manager」）→「Create Device」で1つ作ってから、もう一度 npm run android を実行してください。');
+  const abi = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64';
+  const images = path.join(sdk, 'system-images');
+  const have = existsSync(images) ? readdirSync(images).sort((a, b) => b.localeCompare(a, 'en', { numeric: true })).flatMap(api => readdirSync(path.join(images, api)).filter(tag => existsSync(path.join(images, api, tag, abi))).map(tag => `system-images;${api};${tag};${abi}`)) : [];
+  const image = have[0] || `system-images;android-36;google_apis;${abi}`;
+  if (!have.length) {
+    say(`仮想デバイス用の Android（${image}）を入れます。1〜2GB のダウンロードです。使用許諾を尋ねられたら y で進めてください。`);
+    if (run(bat('sdkmanager'), ['--install', image], { env })) stop('Android のシステムイメージを入れられませんでした。Android Studio の Device Manager から仮想デバイスを作ってください。');
+  }
+  say('仮想デバイス「eventbook」を作ります');
+  /* avdmanager asks whether a custom hardware profile is wanted: no. */
+  const made = run(bat('avdmanager'), ['create', 'avd', '--force', '-n', 'eventbook', '-k', image, '-d', 'pixel_6'], { input: 'no\n', stdio: ['pipe', 'inherit', 'inherit'], env });
+  if (made || !list().includes('eventbook')) stop('仮想デバイスを作れませんでした。Android Studio の Device Manager から作ってください。');
+  return 'eventbook';
+}
+async function device() {
+  const wanted = value('device');
+  if (wanted) return devices().includes(wanted) ? wanted : stop(`端末 ${wanted} がつながっていません。つながっているのは：${devices().join('、') || '（なし）'}`);
+  if (devices().length && !value('avd')) return devices()[0];
+  const name = virtualDevice();
+  const log = path.join(os.tmpdir(), 'eventbook-emulator.log');
+  say(`エミュレータ「${name}」を起動しています（はじめは数分かかることがあります）`);
+  /* On its own, so that it stays when this script is over. What it says goes to a file. */
+  spawn(emulator, ['-avd', name, ...(process.env.EVENTBOOK_EMULATOR_FLAGS || '').split(/\s+/).filter(Boolean)], { detached: true, stdio: ['ignore', openSync(log, 'a'), openSync(log, 'a')], env: { ...process.env, ...env } }).unref();
+  for (const until = Date.now() + 8 * 60e3; Date.now() < until; await sleep(3000)) {
+    const up = devices().find(d => d.startsWith('emulator-') && out(adb, ['-s', d, 'shell', 'getprop', 'sys.boot_completed']).trim() === '1');
+    if (up) { await sleep(4000); return up; }
+    process.stdout.write('.');
+  }
+  return stop(`エミュレータが起動しませんでした。Android Studio の Device Manager から一度起動できるか確かめてください（仮想化支援が要ります）。\n  エミュレータの記録：${log}`);
+}
+
+/* ---------- 3. built, installed, started ---------- */
+const serial = flag('no-device') ? '' : await device();
+say('Android のアプリを作っています（Gradle。はじめは数分かかります）');
+const gradle = WIN ? run(path.join(root, 'android', 'gradlew.bat'), ['assembleDebug'], { env }) : run('sh', ['gradlew', 'assembleDebug'], { cwd: path.join(root, 'android'), env });
+if (gradle || !existsSync(APK)) stop('ビルドに失敗しました。上のメッセージを見てください。');
+if (!serial) { console.log(`\n✔ できました：${APK}\n`); process.exit(0); }
+
+say(`端末（${serial}）に入れています`);
+let put = out(adb, ['-s', serial, 'install', '-r', APK]);
+if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(put)) {
+  if (!flag('replace')) stop('この端末には、別の鍵で作られた同じアプリが入っているため、上から入れられません。\n  入れ替えるには npm run android -- --replace （端末の中のアプリのデータは消えます。先にアプリの「設定 → バックアップを書き出す」をどうぞ）');
+  out(adb, ['-s', serial, 'uninstall', PKG]);
+  put = out(adb, ['-s', serial, 'install', '-r', APK]);
+}
+if (!/Success/.test(put)) stop('端末に入れられませんでした：\n' + put.trim());
+out(adb, ['-s', serial, 'shell', 'am', 'start', '-n', `${PKG}/.MainActivity`]);
+console.log(`\n✔ アプリを起動しました（${serial}）。エミュレータの画面に「イベント予定帳」が出ています。\n  中の画面を調べるには、パソコンの Chrome で chrome://inspect を開きます。\n`);

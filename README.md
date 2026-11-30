@@ -55,21 +55,11 @@ Web版 [Githitosh/event](https://github.com/Githitosh/event) の読み取りの�
 
 > **FxTwitter と vxTwitter は、X の公式 API ではありません**（第三者が運営する無料のサービス）。持ち主の判断（2026年11月29日、`AGENTS.md`）でこの2つを使っています。止まったり形が変わったりすると新しい投稿は読めなくなります（保存済みの予定は残ります）。ストア審査での扱いは [docs/store-review.md](docs/store-review.md) の「気をつける点」を見てください。読み取りの出入口は `src/lib/readers.mjs` の1か所だけなので、別の方法に替えるときはそこを替えます。
 
-## Android の実機に入れる
+## Android で動かす
 
-### いちばん手早い方法：GitHub で作られた APK を入れる
+### パソコンのエミュレータで動かす（Windows・Mac・Linux）
 
-このリポジトリは、プッシュのたびに GitHub Actions が Android 用のアプリ（APK）を作り、Android のエミュレータで実際に動かして確かめています（`.github/workflows/android.yml`）。その APK を、そのまま自分の端末に入れられます。パソコンに開発の道具は要りません。
-
-1. GitHub の [Actions → Android](https://github.com/Githitosh/app_event/actions/workflows/android.yml) を開き、いちばん上の、緑のチェックが付いた実行を開く。
-2. 下の **Artifacts** から `eventbook-debug-apk` をダウンロードする（GitHub にログインが必要です）。zip の中に `app-debug.apk` があります。
-3. `app-debug.apk` を Android の端末へ送り（USB、Google ドライブ、メールなど）、端末で開いてインストールする。はじめてのときは「提供元不明のアプリ」の許可を求められます。
-
-> これは**試すための版（デバッグ版）**です。作るたびに署名の鍵が変わるため、前に入れた版の上から入れられないことがあります。そのときは前の版をアンインストールしてから入れ直します（**端末の中のデータは消えます**。先に「設定 → バックアップを書き出す」で書き出しておけば、入れ直したあとに読み込めます）。同じ鍵で作りつづけるには、下の「Google Play に出す版を作る」の鍵を使います。
-
-### 自分のパソコンで作る（Windows・Mac・Linux）
-
-用意するもの：Node.js 22 以上、[Android Studio](https://developer.android.com/studio)（JDK 21 と Android SDK が一緒に入ります）。実機は Android 7 以上（Android System WebView 100 以上）。
+用意するもの：Node.js 22 以上と [Android Studio](https://developer.android.com/studio)。Android Studio を入れて一度起動すると、Android SDK・エミュレータ・JDK・仮想デバイス（エミュレータの端末）が一緒に入ります。
 
 ```bash
 git clone https://github.com/Githitosh/app_event.git
@@ -84,32 +74,41 @@ npm ci
 ```
 
 ```bash
-npm test
-```
-
-```bash
 npm run android
 ```
 
-`npm ci` は Capacitor の公式パッケージ（`package.json` に版を固定）と、ビルドに使う esbuild だけを入れます。`npm run android` は `www/` を作り（`scripts/build.mjs`）、`android/` へ写し（`cap sync android`）、Android Studio を開きます。実機を USB でつなぎ（端末の「開発者向けオプション → USB デバッグ」をオン）、▶ を押します。
+`npm run android`（`scripts/android.mjs`）が、次のことを順にします。終わると、**エミュレータの画面にアプリが出ています。**
 
-Android Studio を開かずに作るときは：
+1. アプリの中身を作る（`src/` → `www/` → `android/`）。
+2. 端末を見つける。USB でつないだ実機（「開発者向けオプション → USB デバッグ」がオン）か、動いているエミュレータがあればそれを使い、なければ Android Studio の仮想デバイスでエミュレータを起動する（はじめは数分かかります）。
+3. Android のアプリをビルドして（Gradle。はじめは数分かかります）、入れて、起動する。
 
-```bash
-npm run sync
-```
+| こうしたいとき | |
+|---|---|
+| 仮想デバイスを選ぶ | `npm run android -- --avd 名前`（名前は Android Studio の Device Manager に出ているもの。空白は `_`） |
+| つないだ実機を選ぶ | `npm run android -- --device ID`（ID は `adb devices` で出るもの） |
+| 作るだけ（APK） | `npm run android:apk` → `android/app/build/outputs/apk/debug/app-debug.apk` |
+| Android Studio で開く | `npm run android:studio` |
+| 別の鍵で作った版が入っていて上書きできない | `npm run android -- --replace`（端末の中のアプリのデータは消えます） |
 
-```bash
-cd android
-```
+うまくいかないとき：
 
-```bash
-./gradlew assembleDebug
-```
+- 「Android SDK が見つかりません」：Android Studio を一度起動して、はじめの設定を終わらせてください。別の場所に入れたときは、環境変数 `ANDROID_HOME` にその場所を入れます。
+- 「仮想デバイスがまだありません」：Android Studio の「More Actions → Virtual Device Manager」→「Create Device」で1つ作ります。
+- エミュレータが起動しない：Android Studio の Device Manager から一度起動できるか確かめてください（パソコンの仮想化支援が要ります）。
+- アプリの中の画面を調べる：パソコンの Chrome で `chrome://inspect` を開きます（起動に失敗したときは、アプリの画面にも理由を表示します）。
 
-（Windows では `gradlew.bat assembleDebug`）。できた APK は `android/app/build/outputs/apk/debug/app-debug.apk` です。`node tools/check-apk.mjs （APKのパス）` で、権限と中身を確かめられます。
+`npm ci` は Capacitor の公式パッケージ（`package.json` に版を固定）と、ビルドに使う esbuild だけを入れます。`node tools/check-apk.mjs （APKのパス）` で、できた APK の権限と中身を確かめられます。
 
-うまく動かないときは、パソコンの Chrome で `chrome://inspect` を開くと、USB でつないだ端末のアプリの中の画面を調べられます（デバッグ版のみ。起動に失敗したときは、画面にも理由を表示します）。
+### 実機に入れる：GitHub で作られた APK を使う
+
+このリポジトリは、プッシュのたびに GitHub Actions が Android 用のアプリ（APK）を作り、Android のエミュレータで実際に動かして確かめています（`.github/workflows/android.yml`）。その APK を、そのまま自分の端末に入れられます。パソコンに開発の道具は要りません。
+
+1. GitHub の [Actions → Android](https://github.com/Githitosh/app_event/actions/workflows/android.yml) を開き、いちばん上の、緑のチェックが付いた実行を開く。
+2. 下の **Artifacts** から `eventbook-debug-apk` をダウンロードする（GitHub にログインが必要です）。zip の中に `app-debug.apk` があります。
+3. `app-debug.apk` を Android の端末へ送り（USB、Google ドライブ、メールなど）、端末で開いてインストールする。はじめてのときは「提供元不明のアプリ」の許可を求められます。
+
+> これは**試すための版（デバッグ版）**です。作るたびに署名の鍵が変わるため、前に入れた版の上から入れられないことがあります。そのときは前の版をアンインストールしてから入れ直します（**端末の中のデータは消えます**。先に「設定 → バックアップを書き出す」で書き出しておけば、入れ直したあとに読み込めます）。同じ鍵で作りつづけるには、下の「Google Play に出す版を作る」の鍵を使います。
 
 ### Android で確かめる順番
 
@@ -196,11 +195,14 @@ Web版（githitosh.github.io/event）の保存内容は、アプリとは別の�
 | `src/lib/store.mjs` | 端末への書き込みの順番と重複の整理 |
 | `src/vendor/tesseract/` | 画像の文字を読むエンジン（tesseract.js 7.0.0、Apache-2.0）と日本語の学習データ |
 | `scripts/build.mjs` | `src/` → `www/`（1本の `app.js` にまとめる） |
+| `scripts/android.mjs` | `npm run android`：ビルドして、エミュレータ（か実機）に入れて表示する |
 | `scripts/serve.mjs` | 手元のブラウザで見る |
 | `scripts/legal-pages.mjs` | 規約のページ（`docs/*.html`）を書き出す |
 | `tools/make-assets.cjs` | アイコンと起動画面を描く（アプリのマークから。写真やよその素材は使っていません） |
+| `tools/check-apk.mjs` | できた APK の権限と中身を確かめる |
 | `ios/`・`android/` | Capacitor のネイティブプロジェクト |
-| `test/` | テスト（`npm test`）、`test/e2e/run.cjs` は画面を通したテスト |
+| `test/` | テスト（`npm test`）。`test/e2e/run.cjs` はブラウザで画面を通すテスト、`test/android/smoke.mjs` は Android のエミュレータでアプリそのものを動かすテスト |
+| `.github/workflows/` | プッシュのたびに、テスト、Android のビルド、エミュレータでの実動作の確認をする |
 | `docs/` | 審査向けの資料、公開用の規約ページ |
 
 ## 手元で動かす
