@@ -151,7 +151,7 @@ try {
     const about = await page(() => ({ platform: window.Capacitor.getPlatform(), native: window.Capacitor.isNativePlatform(), at: location.href, agent: navigator.userAgent, online: navigator.onLine }));
     console.log('\n  ', about);
     assert.deepEqual([about.platform, about.native, about.at.replace(/#.*$/, '')], ['android', true, 'https://localhost/']);
-    assert.equal(await waitFor('.welcome h1'), 'イベント予定帳へようこそ');
+    assert.equal(await waitFor('.welcome h1'), 'イベント予定帳');
     assert.equal(await page(() => getComputedStyle(document.querySelector('.tabs')).display), 'none');
     await shot('01-welcome');
 

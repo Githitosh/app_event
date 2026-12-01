@@ -78,14 +78,14 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
   await step('first start: the first screen, in either language; nothing is read before the reader agrees', async () => {
     await page.goto(base);
     await page.waitForSelector('.welcome h1');
-    assert.equal(await text('.welcome h1'), 'イベント予定帳へようこそ');
+    assert.equal(await text('.welcome h1'), 'イベント予定帳');                               // the app's name, and no more (the owner, 2026-12-01)
     /* Where things are kept is said plainly, and no more than that (the owner's wording, 2026-12-01). */
     assert.match(await text('.welcome'), /この端末に保存されます。/);
     assert.doesNotMatch(await text('.welcome'), /サーバー|送信/);
     assert.equal(await page.locator('.tabs').isVisible(), false);
     await shot('01-welcome');
     await page.click('.welcome-lang button[data-value="en"]');
-    assert.equal(await text('.welcome h1'), 'Welcome to Event Book');
+    assert.equal(await text('.welcome h1'), 'Event Book');
     assert.equal(await page.getAttribute('html', 'lang'), 'en');
     await page.click('.welcome-lang button[data-value="ja"]');
     await page.click('.welcome a[href="#/terms"]');

@@ -176,6 +176,8 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   with the app (10). The privacy policy says the same of a leak (its 10) and points to the terms.
 - The page that tells how the app works is called 「アプリ」 ("App"), and the button that writes the
   calendar file 「カレンダー書き出し（.ics）」 ("Calendar export (.ics)").
+- The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
+  「へようこそ」 ("Welcome to").
  Japanese is the first language. With Japanese the calendar is Japan's, with
 English the United States' (`src/lib/dates.mjs`), unless the reader chose otherwise. The terms and the
 privacy policy (`src/app/legal.mjs`) are in both languages too; `docs/terms.html` and `docs/privacy.html`
