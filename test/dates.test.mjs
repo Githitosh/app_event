@@ -27,9 +27,9 @@ test('when something was read: the time today, the day too otherwise (Japan time
   assert.deepEqual([writer('en').stamp(at, '2026-12-05'), writer('en').stamp(at, '2026-12-06')], ['6:30 PM', 'Dec 5, 6:30 PM']);
 });
 
-test('the calendar that goes with the language, unless the reader chose', () => {
-  assert.deepEqual([weekStartOf('ja'), weekStartOf('en'), weekStartOf('ja', 'sun'), weekStartOf('en', 'mon'), weekStartOf('xx')], [1, 0, 0, 1, 1]);
-  assert.deepEqual([regionOf('ja'), regionOf('en'), regionOf('ja', 'us'), regionOf('en', 'jp'), regionOf('en', 'none')], ['jp', 'us', 'us', 'jp', 'none']);
+test("the calendar is the reader's choice: Monday and Japan until chosen, and no \"auto\" that goes with the language", () => {
+  assert.deepEqual([weekStartOf(), weekStartOf('mon'), weekStartOf('sun'), weekStartOf('auto'), weekStartOf('xx')], [1, 1, 0, 1, 1]);
+  assert.deepEqual([regionOf(), regionOf('jp'), regionOf('us'), regionOf('none'), regionOf('auto'), regionOf('moon')], ['jp', 'jp', 'us', 'none', 'jp', 'jp']);
   assert.deepEqual([weekOrder(1), weekOrder(0)], [[1, 2, 3, 4, 5, 6, 0], [0, 1, 2, 3, 4, 5, 6]]);
 });
 

@@ -426,9 +426,9 @@ export function search(params) {
   ];
 }
 
-/* The month as a calendar of the language in use: Japan's (weeks from Monday, Japan's holidays) with
-   Japanese, the United States' (weeks from Sunday, federal holidays) with English, unless the reader
-   chose otherwise in the settings. The holidays are worked out on the device (lib/holidays.mjs). */
+/* The month as a calendar: weeks from Monday and Japan's holidays, until the reader chooses otherwise in
+   the settings (weeks from Sunday; the United States' federal holidays, or none). The language does not
+   choose it. The holidays are worked out on the device (lib/holidays.mjs). */
 export function calendar(params) {
   const asked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') || '') ? params.get('d') : '';
   /* A day asked for in the address is gone to once; after that the day chosen on the screen is the day

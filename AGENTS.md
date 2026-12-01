@@ -192,8 +192,11 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   「ことば」, in the settings and wherever the terms and the notes name it (the owner, 2026-12-01).
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").
- Japanese is the first language. With Japanese the calendar is Japan's, with
-English the United States' (`src/lib/dates.mjs`), unless the reader chose otherwise. The terms and the
+ Japanese is the first language. The calendar is the reader's choice, not the language's (the owner,
+2026-12-01): weeks begin on Monday and Japan's holidays are marked until the reader chooses otherwise in
+the settings (Monday or Sunday; Japan, the United States, none: `src/lib/dates.mjs`). There is no "auto"
+among the choices, and the three choices of holidays stand in one line; what was kept as 'auto' before
+reads as Monday and Japan. The words, the order of a date and the clock (AM and PM) follow the language. The terms and the
 privacy policy (`src/app/legal.mjs`) are in both languages too; `docs/terms.html` and `docs/privacy.html`
 are written from them by `node scripts/legal-pages.mjs`: run it when the text changes.
 

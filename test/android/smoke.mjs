@@ -293,23 +293,33 @@ try {
     assert.equal(await count('.idol.hidden'), 0);
   });
 
-  await step('English: the words, and the calendar of the United States', async () => {
+  await step('English: the words; the calendar is the reader\'s choice (Monday and Japan until chosen, no "auto")', async () => {
     await go('#/settings');
     await waitFor('#set-lang');
     await click('#set-lang button[data-value="en"]');
     assert.equal(await waitFor('.hero h1', /Settings/), 'Settings');
     assert.equal(await text('.tabs a[data-tab="calendar"] span'), 'Calendar');
     await go('#/calendar?d=' + D1);
-    assert.equal(await waitFor('.cal-head .cal-wd'), 'Sun');
+    assert.equal(await waitFor('.cal-head .cal-wd'), 'Mon');                 // the language does not choose the calendar (the owner, 2026-12-01)
     assert.equal(await waitFor('#main .dayhead .xlink'), 'See the post on X ↗');
     assert.equal(await text('#main details.ev .place'), '新宿BLAZE・Tokyo');
+    /* The reader chooses the United States' calendar in the settings: there is no "auto" there. */
+    await go('#/settings');
+    await waitFor('#set-cal');
+    assert.equal(await count('#set-cal button[data-value="auto"]'), 0);
+    await click('#set-cal button[data-value="sun"]');
+    await click('#set-cal button[data-value="us"]');
+    await go('#/calendar?d=' + D1);
+    assert.equal(await waitFor('.cal-head .cal-wd', /Sun/), 'Sun');
     await shot('06-calendar-english');
     await go('#/settings');
-    await waitFor('#set-lang');
+    await waitFor('#set-cal');
+    await click('#set-cal button[data-value="mon"]');
+    await click('#set-cal button[data-value="jp"]');
     await click('#set-lang button[data-value="ja"]');
     await waitFor('.hero h1', /設定/);
     await go('#/calendar');
-    assert.equal(await waitFor('.cal-head .cal-wd'), '月');
+    assert.equal(await waitFor('.cal-head .cal-wd', /月/), '月');
   });
 
   await step('reminders are handed to Android (local notifications), for the day and the time chosen', async () => {

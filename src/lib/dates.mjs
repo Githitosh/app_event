@@ -1,12 +1,12 @@
 /* dates.mjs: days and times as each language writes them, and the month as a calendar shows it.
 
-   The app speaks Japanese or English. With Japanese it shows a calendar of Japan, with English a
-   calendar of the United States: the words, the order of a date, the clock (24 hours / am and pm), the
-   day a week begins with, and whose public holidays are marked (holidays.mjs).
+   The app speaks Japanese or English. The language brings the words, the order of a date and the clock
+   (24 hours / am and pm). The day a week begins with, and whose public holidays are marked
+   (holidays.mjs), are the reader's choice and not the language's (the owner, 2026-12-01).
 
-   A week of Japan's calendar begins here on Monday (JIS X 0301, and the weekend stays together, which
-   suits a list of events); a week of the United States' on Sunday. Calendars beginning on Sunday are as
-   common in Japan, so the reader can choose (settings: weekStart 'sun' | 'mon').
+   A week begins here on Monday (JIS X 0301, and the weekend stays together, which suits a list of
+   events) and Japan's holidays are marked, until the reader chooses otherwise in the settings
+   (weekStart 'mon' | 'sun'; holidays 'jp' | 'us' | 'none').
 
    Nothing here asks the device for its region or its clock's zone: the events are told in Japan time,
    and every day is a 'YYYY-MM-DD' of Japan. */
@@ -23,10 +23,11 @@ const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const langOf = lang => (lang === 'en' ? 'en' : 'ja');
 
-/* What the language brings with it, unless the reader chose otherwise. */
-export const regionOf = (lang, chosen = 'auto') => (chosen === 'jp' || chosen === 'us' || chosen === 'none' ? chosen : langOf(lang) === 'en' ? 'us' : 'jp');
-/* The first day of a week: 0 = Sunday, 1 = Monday. */
-export const weekStartOf = (lang, chosen = 'auto') => (chosen === 'sun' ? 0 : chosen === 'mon' ? 1 : langOf(lang) === 'en' ? 0 : 1);
+/* Whose public holidays are marked: Japan's until the reader chooses the United States' or none. There
+   is no "auto" that went with the language any more: what was kept as 'auto' before reads as Japan's. */
+export const regionOf = chosen => (chosen === 'us' || chosen === 'none' ? chosen : 'jp');
+/* The first day of a week: 0 = Sunday, 1 = Monday. Monday until the reader chooses Sunday. */
+export const weekStartOf = chosen => (chosen === 'sun' ? 0 : 1);
 /* The seven days of a week in the order a calendar shows them. */
 export const weekOrder = start => Array.from({ length: 7 }, (x, i) => (i + start) % 7);
 

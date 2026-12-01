@@ -274,17 +274,18 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('details.ev[open] .memo .text'), /START 19:00/);
   });
 
-  await step("English: the United States' calendar (weeks from Sunday, federal holidays), the clock with AM and PM", async () => {
+  await step("English: the words and the clock with AM and PM; the calendar is the reader's choice (Monday and Japan until chosen, no \"auto\")", async () => {
     await go('#/settings');
     await page.click('#set-lang button[data-value="en"]');
     assert.equal(await text('.hero h1'), 'Settings');
     assert.deepEqual(await page.locator('.tabs a span').allInnerTexts(), ['Today', 'Calendar', 'Search', 'Favorites', 'Settings']);
     await go('#/calendar?d=2026-12-05');
     assert.equal(await text('.cal-title'), 'December 2026');
-    assert.deepEqual(await page.locator('.cal-head .cal-wd').allInnerTexts(), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
-    assert.equal(await page.locator('.cal-row:nth-child(2) .cal-day').first().getAttribute('data-day'), '2026-11-29');
-    assert.equal(await text('.cal-day[data-day="2026-12-25"].hol .hn'), 'Christmas');
-    assert.equal(await text('.cal-note'), 'Showing the federal holidays of the United States');
+    /* The language does not choose the calendar (the owner, 2026-12-01): weeks from Monday, Japan's holidays. */
+    assert.deepEqual(await page.locator('.cal-head .cal-wd').allInnerTexts(), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    assert.equal(await page.locator('.cal-row:nth-child(2) .cal-day').first().getAttribute('data-day'), '2026-11-30');
+    assert.equal(await page.locator('.cal-day[data-day="2026-12-25"].hol').count(), 0);
+    assert.equal(await text('.cal-note'), 'Showing the public holidays of Japan');
     assert.equal(await text('#main details.ev .time b'), '7:00 PM');
     assert.equal(await text('#main details.ev .tags .hand'), 'Edited');
     assert.equal(await text('#main .dayhead h3'), 'Sat, Dec 5');
@@ -302,24 +303,50 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.edit .links .ghost:not(.hide)');
     await shot('09-calendar-en');
     await page.click('.cal-top .next');
+    assert.equal(await text('.cal-day[data-day="2027-01-11"].hol .hn'), 'Coming of Age');
+    assert.equal(await page.locator('.cal-day[data-day="2027-01-18"].hol').count(), 0);
+    /* The settings: two choices of the week's first day and three of holidays, each in one line, and no
+       "auto" among them. Monday and Japan are chosen until the reader chooses. */
+    const choices = n => page.locator(`#set-cal .setrow:nth-of-type(${n}) .seg button`).evaluateAll(l => l.map(b => [b.textContent, b.classList.contains('on'), b.offsetTop]));
+    const said = async n => (await choices(n)).map(([text, on]) => text + (on ? '*' : ''));
+    const lines = async n => new Set((await choices(n)).map(c => c[2])).size;
+    await go('#/settings');
+    assert.deepEqual([await said(1), await said(2)], [['Monday*', 'Sunday'], ['Japan*', 'U.S.', 'None']]);
+    assert.deepEqual([await lines(1), await lines(2)], [1, 1]);
+    assert.equal(await page.locator('#set-cal button[data-value="auto"]').count(), 0);
+    assert.doesNotMatch(await text('#set-cal'), /Auto/);
+    /* The reader chooses the United States' calendar: weeks from Sunday, the federal holidays. */
+    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="sun"]');
+    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="us"]');
+    assert.deepEqual([await said(1), await said(2)], [['Monday', 'Sunday*'], ['Japan', 'U.S.*', 'None']]);
+    await go('#/calendar?d=2026-12-05');
+    assert.deepEqual(await page.locator('.cal-head .cal-wd').allInnerTexts(), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    assert.equal(await page.locator('.cal-row:nth-child(2) .cal-day').first().getAttribute('data-day'), '2026-11-29');
+    assert.equal(await text('.cal-day[data-day="2026-12-25"].hol .hn'), 'Christmas');
+    assert.equal(await text('.cal-note'), 'Showing the federal holidays of the United States');
+    await page.click('.cal-top .next');
     assert.equal(await text('.cal-day[data-day="2027-01-18"].hol .hn'), 'MLK Day');
     assert.equal(await page.locator('.cal-day[data-day="2027-01-11"].hol').count(), 0);
-    /* The reader's own choice wins over the language. */
-    await go('#/settings');
-    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="mon"]');
-    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="jp"]');
-    await go('#/calendar');
-    assert.equal(await text('.cal-head .cal-wd'), 'Mon');
-    assert.equal(await text('.cal-day[data-day="2027-01-11"].hol .hn'), 'Coming of Age');
-    await page.reload();                                            // the language is kept on the device
+    await page.reload();                                            // the language and the choice are kept on the device
     await page.waitForSelector('.cal-title');
     assert.equal(await page.getAttribute('html', 'lang'), 'en');
     assert.equal(await text('.tabs a.on span'), 'Calendar');
+    assert.equal(await text('.cal-head .cal-wd'), 'Sun');
+    /* Back to Monday and Japan, and to Japanese: the same choices in Japanese, the holidays' in one line. */
     await go('#/settings');
-    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="auto"]');
-    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="auto"]');
+    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="none"]');
+    await go('#/calendar');
+    assert.equal(await page.locator('.cal-day.hol').count(), 0);
+    assert.equal(await page.locator('.cal-note').count(), 0);
+    await go('#/settings');
+    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="mon"]');
+    await page.click('#set-cal .setrow:nth-of-type(2) button[data-value="jp"]');
     await page.click('#set-lang button[data-value="ja"]');
     assert.equal(await text('.hero h1'), '設定');
+    assert.deepEqual([await said(1), await said(2)], [['月曜*', '日曜'], ['日本*', 'アメリカ', '表示しない']]);
+    assert.deepEqual([await lines(1), await lines(2)], [1, 1]);
+    assert.equal(await text('#set-cal p'), '週の始まりと、カレンダーに表示する祝日を選べます。');
+    await shot('09b-settings-calendar');
   });
 
   await step('saving a correction with nothing changed keeps nothing; every screen opens in both languages', async () => {

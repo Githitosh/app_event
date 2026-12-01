@@ -30,9 +30,10 @@ function languageCard() {
 function calendarCard() {
   const set = k => v => { S.settings[k] = v; again(); };
   return h('div', { class: 'card', id: 'set-cal' }, h('h2', { text: t('set.cal') }), h('p', { text: t('set.cal.lead') }),
-    /* "Auto" says what it comes to with the language in use: Monday and Japan with Japanese. */
-    row(t('set.week'), choice(t('set.week'), [['auto', t('set.auto', t(weekStartOf(lang()) ? 'set.week.mon' : 'set.week.sun'))], ['mon', t('set.week.mon')], ['sun', t('set.week.sun')]], S.settings.weekStart, set('weekStart'))),
-    row(t('set.hol'), choice(t('set.hol'), [['auto', t('set.auto', t('set.hol.' + regionOf(lang())))], ['jp', t('set.hol.jp')], ['us', t('set.hol.us')], ['none', t('set.hol.none')]], S.settings.holidays, set('holidays'))));
+    /* The reader's own choice, with no "auto" (the owner, 2026-12-01): Monday and Japan until chosen.
+       Three choices of holidays stand in one line. */
+    row(t('set.week'), choice(t('set.week'), [['mon', t('set.week.mon')], ['sun', t('set.week.sun')]], weekStartOf(S.settings.weekStart) ? 'mon' : 'sun', set('weekStart'))),
+    row(t('set.hol'), choice(t('set.hol'), [['jp', t('set.hol.jp')], ['us', t('set.hol.us')], ['none', t('set.hol.none')]], regionOf(S.settings.holidays), set('holidays'))));
 }
 /* Reminders: the phone's own notices. Permission is asked for only when one is turned on.
    There are two, and the reader chooses when each comes (the owner asked for it, 2026-12-01): how many

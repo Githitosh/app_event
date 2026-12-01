@@ -64,7 +64,7 @@ export const S = {
   accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
   own: [],          // the events the reader wrote in by hand (lib/own.mjs)
-  settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00' },
+  settings: { lang: 'ja', weekStart: 'mon', holidays: 'jp', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00' },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
 };
@@ -84,8 +84,8 @@ export function setLang(lang) {
   document.title = t('app.name');
 }
 export const lang = () => S.settings.lang;
-export const region = () => regionOf(S.settings.lang, S.settings.holidays);
-export const weekStart = () => weekStartOf(S.settings.lang, S.settings.weekStart);
+export const region = () => regionOf(S.settings.holidays);
+export const weekStart = () => weekStartOf(S.settings.weekStart);
 /* The holiday a day is, by the calendar in use, in the language in use ('' when it is none). */
 export function holidayName(iso, short) {
   const r = region();
