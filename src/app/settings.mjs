@@ -89,7 +89,7 @@ async function readBackup(file) {
   try { made = W.md(new Date(Date.parse(JSON.parse(text).exportedAt) + 9 * 3600e3).toISOString().slice(0, 10)); } catch (e) { made = '?'; }
   if (!await confirmBox(t('backup.ask', made, got.data.accounts.length), t('dlg.read'), t('dlg.cancel'))) return;
   const all = join(S, got.data);
-  S.accounts = all.accounts; S.cache = all.cache; S.edits = all.edits; S.gcal = all.gcal; S.own = all.own;
+  S.accounts = all.accounts; S.cache = all.cache; S.edits = all.edits; S.gcal = all.gcal; S.own = all.own; S.pics = all.pics;
   rebuild(); save();
   hooks.route(true); hooks.status();
   refresh(false);

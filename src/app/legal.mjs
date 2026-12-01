@@ -31,7 +31,7 @@ const terms = {
         "本アプリを利用できるのは、13歳以上の方です。未成年の方は、保護者（法定代理人）の同意を得たうえで利用してください。保護者の方が未成年の方に利用させる場合は、保護者の方が本規約に同意したものとみなします。",
       ] },
       { h: "3. データの保存場所とプライバシー", p: [
-        "お気に入りのアカウント、読み取った予定、手で直した内容、自分で追加した予定、メモ、設定は、この端末に保存されます。",
+        "お気に入りのアカウント、アイコンに選んだ写真、読み取った予定、手で直した内容、自分で追加した予定、メモ、設定は、この端末に保存されます。",
         "本アプリを削除すると、端末の中のデータは消えます。残しておきたい場合は、設定の「バックアップを書き出す」でファイルにして、ご自分で保管してください。バックアップのファイルや、Googleカレンダーなどに追加した予定は、利用者が置いた場所に残り、その管理は利用者ご自身が行います。",
         "情報の扱いについては、プライバシーポリシーもあわせてお読みください。",
       ] },
@@ -76,6 +76,7 @@ const terms = {
         "本アプリの利用には、次のようなリスクがあります。これらを理解し、受け入れたうえでお使いください。",
         [
           "自分で追加・編集した内容の誤り：自分で追加した予定や、手で直した内容、付けた表示名は、利用者が入力したとおりに表示・通知されます。入力の誤りは、本アプリでは確かめません。",
+          "アイコンに選んだ写真：お気に入りのアイコンにした写真は、小さくしたものがこの端末に保存され、バックアップのファイルにも入ります。写真に写っている人や、その写真の権利を持つ人との間のことは、写真を選んだ利用者ご自身のことです。",
           "読み違い・読み落とし：日付、曜日、時間、会場、都道府県、料金、出演者、題名などが誤って読み取られること、読み取られないことがあります。別の日や、同じような名前の別の会場と取り違えることもあります。",
           "画像の読み取りの誤り：画像の中の文字は端末の中で機械的に読み取るため、文字や数字を取り違えることがあります。",
           "情報が古いこと：投稿のあとの変更・延期・中止・会場の変更・売り切れは、反映されないことがあります。削除された投稿の予定が残ることもあります。",
@@ -86,7 +87,7 @@ const terms = {
           "通知：リマインダーの通知が、届かない、遅れる、鳴らない、思っていたのと違う日時に届くことがあります（端末の設定、省電力の機能、再起動、時刻やタイムゾーンの設定、予定の読み違いなどによります）。",
           "データの消失・破損：端末の故障・紛失・初期化、OS やアプリの更新、アプリの削除、保存領域の不足、不具合などにより、端末の中のデータが消えたり、壊れたりすることがあります。バックアップの書き出しや読み込みが失敗することもあります。",
           "他の人に見られること：端末を他の人が使った場合や、バックアップのファイル・カレンダーのファイルを置いた場所、Googleカレンダーの共有の設定によっては、内容を他の人に見られることがあります。",
-          "個人情報などの漏えい：端末の紛失・盗難、他の人による操作、不正アクセスやサイバー攻撃、不具合、外部サービス・リンク先・バックアップの置き場所・Googleカレンダーでの扱いなどにより、利用者の個人情報（お気に入りのアカウント、予定、メモに書いた内容、利用のようす、IPアドレスなど通信で伝わる情報を含みます）やその他の情報が、漏れる、流出する、第三者に知られる、悪用される、といったことがありえます。",
+          "個人情報などの漏えい：端末の紛失・盗難、他の人による操作、不正アクセスやサイバー攻撃、不具合、外部サービス・リンク先・バックアップの置き場所・Googleカレンダーでの扱いなどにより、利用者の個人情報（お気に入りのアカウント、アイコンに選んだ写真、予定、メモに書いた内容、利用のようす、IPアドレスなど通信で伝わる情報を含みます）やその他の情報が、漏れる、流出する、第三者に知られる、悪用される、といったことがありえます。",
           "リンク先でのトラブル：チケットの販売ページ、投稿の中のリンク、Googleカレンダーなどは、それぞれの運営者のものです。リンク先での購入、申し込み、個人情報の入力、そこで生じたトラブルは、利用者とリンク先との間のことです。",
           "通信と端末への負担：読み取りには通信を使うため、通信料がかかることがあります。画像の文字の読み取りは端末の中で行うため、電池の消耗、発熱、動作が遅くなること、保存領域を使うことがあります。",
           "変更・修正・アップデート：本アプリは、予告なく変更・修正・アップデートされることがあります。それによって、動作や表示が変わる、機能がなくなる、設定や保存した内容が変わる・消える、新しい不具合が生じる、前の版に戻せない、といったことがありえます。アップデートが行われないことや、遅れることもあります。",
@@ -165,7 +166,7 @@ const terms = {
         "You must be at least 13 years old to use the App. If you are a minor, use it with the consent of your parent or guardian. A parent or guardian who lets a minor use the App is taken to have agreed to these Terms.",
       ] },
       { h: "3. Where your data is kept, and privacy", p: [
-        "Your favorite accounts, the events that were read, your corrections, the events you added yourself, your notes and your settings are kept on this device.",
+        "Your favorite accounts, the photos you chose as their icons, the events that were read, your corrections, the events you added yourself, your notes and your settings are kept on this device.",
         "Deleting the App erases the data on the device. To keep it, write a backup file from Settings and store it yourself. Backup files, and events you added to Google Calendar or elsewhere, stay where you put them and are yours to look after.",
         "Please also read the Privacy Policy, which says how information is handled.",
       ] },
@@ -210,6 +211,7 @@ const terms = {
         "Using the App carries risks such as the following. Use it only if you understand and accept them.",
         [
           "Mistakes in what you wrote yourself: an event you added, a correction you made and a name you gave are shown, and reminded of, exactly as you entered them. The App does not check them.",
+          "Photos chosen as icons: a small copy of a photo you choose as a favorite's icon is kept on this device, and goes into a backup file. Anything between you and the people in the photo, or those who hold rights in it, is yours to answer for.",
           "Misreading and missing: the day, the day of the week, the time, the place, the prefecture, the price, the performers or the title may be read wrongly, or not read at all. An event may be taken for another day, or for another place with a similar name.",
           "Misreading of pictures: the words in a picture are read by a machine on your device, which may take one letter or number for another.",
           "Out-of-date information: a change, a postponement, a cancellation, a change of place or a sell-out after the post may not be reflected. An event from a post that was deleted may stay.",
@@ -220,7 +222,7 @@ const terms = {
           "Reminders: a reminder may not arrive, may be late or silent, or may come at a day and time you did not expect (because of the device's settings, power saving, a restart, the clock or time zone, or a misread event).",
           "Loss of or damage to data: the data on the device may be lost or damaged through a fault, loss or reset of the device, an update of the system or of the App, deleting the App, lack of storage, or a bug. Writing or reading a backup may fail.",
           "Being seen by others: what is kept may be seen by others if they use your device, or depending on where you put backup files and calendar files and on how your Google Calendar is shared.",
-          "Leaks of personal information: through the loss or theft of the device, its use by others, unauthorized access or a cyberattack, a bug, or the way the outside services, linked sites, the place where you put a backup or Google Calendar handle things, your personal information (including your favorite accounts, your events, what you wrote in memos, how you use the App, and what a connection carries, such as your IP address) and other information may leak, be disclosed, become known to third parties or be misused.",
+          "Leaks of personal information: through the loss or theft of the device, its use by others, unauthorized access or a cyberattack, a bug, or the way the outside services, linked sites, the place where you put a backup or Google Calendar handle things, your personal information (including your favorite accounts, the photos you chose as their icons, your events, what you wrote in memos, how you use the App, and what a connection carries, such as your IP address) and other information may leak, be disclosed, become known to third parties or be misused.",
           "Trouble at linked sites: ticket pages, links inside posts, Google Calendar and the like belong to those who run them. Purchases, applications, personal information you enter there, and any trouble there, are between you and them.",
           "Connection and load on the device: reading uses your connection, which may cost you data charges. Pictures are read on the device, which may use battery, make the device warm or slow, and take up storage.",
           "Changes, fixes and updates: the App may be changed, fixed or updated without notice. That may change how it works or looks, take a feature away, change or erase settings or what was kept, bring new bugs, or leave no way back to the version before. An update may also not come, or come late.",
@@ -297,13 +299,13 @@ const privacy = {
         [
           '会員登録・ログインはありません。氏名、メールアドレス、電話番号を求めません。',
           '広告、アクセス解析、行動の追跡（トラッキング）はありません。そのための部品（SDK）も入っていません。',
-          '位置情報、連絡先、写真、カメラ、マイクは使いません。',
+          '位置情報、連絡先、カメラ、マイクは使いません。写真は、お気に入りのアイコンにするために利用者が自分で選んだものだけを読み取ります（下の「2」）。',
         ],
       ] },
       { h: '2. 端末の中に保存する情報', p: [
         '次の情報は、この端末（本アプリ専用の保存領域）に保存されます。',
         [
-          'お気に入りに登録した X のアカウント名と表示名（利用者が付けた表示名、予定を非表示にする設定を含みます）',
+          'お気に入りに登録した X のアカウント名と表示名、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
           '手で直した内容、メモ、表示しないようにした予定、自分で追加した予定',
           '設定（言語、カレンダー、通知）、Googleカレンダーに追加した印',
@@ -355,13 +357,13 @@ const privacy = {
         [
           'There is no registration and no sign-in. The App does not ask for your name, e-mail address or phone number.',
           'There are no ads, no analytics and no tracking, and no components (SDKs) for them are included.',
-          'The App does not use your location, contacts, photos, camera or microphone.',
+          "The App does not use your location, contacts, camera or microphone. Of your photos it reads only the ones you choose yourself as a favorite's icon (see 2 below).",
         ],
       ] },
       { h: '2. What is kept on your device', p: [
         "The following is kept on this device (in the App's own storage).",
         [
-          'The names of the X accounts you keep as favorites (including a name you gave one, and whether you hid its events)',
+          'The names of the X accounts you keep as favorites, and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
           'Your corrections, your notes, the events you hid and the events you added yourself',
           'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',

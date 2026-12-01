@@ -130,6 +130,23 @@ test("an account of the reader's own is kept in a backup as one: never an accoun
   assert.deepEqual(unpack(JSON.stringify(pack({ accounts: all.accounts }))).data.accounts[1], got[0]);
 });
 
+test("the photos chosen for favourites go into a backup and come back: small pictures only, of its accounts only", () => {
+  const small = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==', other = 'data:image/jpeg;base64,/9j/2wBDAAYEBQ==';
+  const state = { accounts: [{ h: 'Sample_Idol', name: 'A' }, { h: 'me_abc', name: 'B', own: true }], pics: { sample_idol: small, me_abc: other, gone: small } };
+  const file = pack(state);
+  assert.deepEqual(file.pics, { sample_idol: small, me_abc: other });                              // only the favourites' photos are written
+  const got = unpack(JSON.stringify(file));
+  assert.deepEqual(got.data.pics, { sample_idol: small, me_abc: other });
+  /* A file from outside may hold anything: only a small JPEG made as a data: address comes in. */
+  const odd = unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: [{ h: 'one', name: 'A' }, { h: 'two', name: 'B' }, { h: 'three', name: 'C' }],
+    pics: { one: 'https://pbs.twimg.com/media/abc.jpg', two: 'data:image/svg+xml;base64,PHN2Zz4=', three: small, four: small } }));
+  assert.deepEqual(odd.data.pics, { three: small });
+  assert.deepEqual(unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: [{ h: 'one', name: 'A' }], pics: 'none' })).data.pics, {});
+  /* Read in beside what is here: the photo here stays, a file brings one where there is none. */
+  const all = join({ accounts: [{ h: 'sample_idol', name: 'A' }, { h: 'here', name: 'H' }], pics: { sample_idol: other } }, got.data);
+  assert.deepEqual(all.pics, { sample_idol: other, me_abc: other });
+});
+
 test("the reader's own events go into a backup and come back, looked at piece by piece", () => {
   const mine = { id: '1733000000000', made: '2026-12-01', date: '2026-12-12', until: '', open: '18:00', start: '18:30', title: '友だちのライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列', h: 'sample_idol', at: 5 };
   const file = pack({ accounts: [], own: [mine] }, 0);

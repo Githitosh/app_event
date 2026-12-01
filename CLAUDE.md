@@ -43,7 +43,8 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   picture.
 - The public holidays (Japan, the United States) are worked out on the device (`src/lib/holidays.mjs`),
   not fetched: no holiday service, no calendar service.
-- Accounts' pictures are drawn from their names, not fetched from X.
+- Accounts' pictures are drawn from their names, or are a photo the reader chose on the device (see
+  "An event on the screen"): they are never fetched from X.
 
 ## Everything is kept on the device
 
@@ -185,10 +186,27 @@ ever read for it: `refresh` and `read` in `src/app/core.mjs` leave it out, and i
 `src/lib/readers.mjs`. It has no @name on the screens and no link to X, and is left out of the list of
 favourites that is shared. A name typed that a favourite is shown under already (or its @name) is that
 favourite, not a new account; a name typed here is never taken for an account of X to be read (that
-is what 「@追加」 is for). In the favourites it says 「自分で追加」, and its pen opens its name and the
-colour of its round picture (`hue`, one of `HUES`: the owner asked that the colour of these accounts be
-the reader's to choose there), kept when the box is saved. Taken out of the favourites, its events
-stay, as nobody's.
+is what 「@追加」 is for). In the favourites it says 「自分で追加」; its name and its round picture are
+changed as any favourite's are (below). Taken out of the favourites, its events stay, as nobody's.
+
+Every favourite's round picture is the reader's to change (the owner asked for it, 2026-12-01: first the
+colour of the accounts typed by hand, then the colour of the accounts of X too, and a photo for every
+favourite). The pen in the favourites and the button on the account's own screen open one box for every
+favourite, 「名前とアイコンを編集」: the name, twelve colours (`hue`, one of `HUES` in `src/lib/own.mjs`; a
+chosen colour pressed again is let go, and the colour the name gives is back) and the photo (「写真を選ぶ」,
+「写真を外す」). Nothing is kept until the box is saved, and the name is not asked for at once when the
+box opens: a phone's keys would stand over the rest. A photo is chosen with the device's own chooser
+and stays on the device: it is opened in `src/app/dom.mjs` photoFrom (the one place where a picture is
+opened; it is never put on the page), cut to its middle, drawn 128 dots wide and written as a JPEG in a
+data: address. It is kept apart from the favourites (`S.pics`, the piece `pics`: with the bulky pieces,
+a file in the app's own folder in the app), goes into a backup, and is shown as the round's own ground
+(`round` in `src/app/views.mjs`), where nothing but such an address can stand (`photoOf`). No picture
+element is put on a screen and no picture is fetched from anywhere: `test/policy.test.mjs` holds this.
+The field that opens the chooser has no `capture`: with it the camera would be asked for, which needs a
+permission, and a permission is the owner's decision. On an iPhone the chooser may also offer the camera, which needs a line in `ios/App/App/Info.plist`
+(NSCameraUsageDescription): it is not there, the iPhone app is not built yet, and the README says so.
+The privacy policy says that a photo is read only
+when the reader chooses one; the terms name the photo among what is kept, and among the risks.
 
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen

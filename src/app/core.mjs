@@ -23,7 +23,7 @@ import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
 import { cleanName } from '../lib/names.mjs';
 import { PREFS } from '../lib/places.mjs';
-import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, OWN_MOST } from '../lib/own.mjs';
+import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, photoOf, photosOf, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
 export const MAX = 100;          // favourites
@@ -68,6 +68,7 @@ export const S = {
   accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
   own: [],          // the events the reader wrote in by hand (lib/own.mjs)
+  pics: {},         // the photos the reader chose as favourites' round pictures, by name in small letters (lib/own.mjs photoOf)
   settings: { lang: 'ja', weekStart: 'mon', holidays: 'jp', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00', areasOut: [] },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
@@ -115,7 +116,7 @@ export async function restore() {
   S.agreed = typeof agreed === 'string' ? agreed : '';
   setLang(S.settings.lang);
   if (DEMO) { Object.assign(S, sample()); return; }
-  const [accounts, edits, gcal, seen, own] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {}), store.get('own', [])]);
+  const [accounts, edits, gcal, seen, own, pics] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {}), store.get('own', []), store.get('pics', {})]);
   /* The reader's own events; one that ended a month ago is let go, as the events read are. */
   const monthAgo = addDays(S.today, -30);
   S.own = (Array.isArray(own) ? own : []).map(ownItem).filter(o => o && (o.until || o.date) >= monthAgo).slice(0, OWN_MOST);
@@ -125,6 +126,7 @@ export async function restore() {
     if (a.own !== true) delete a.own;
     if (hueOf(a.hue) == null) delete a.hue;
   }
+  S.pics = photosOf(pics, S.accounts);
   S.edits = obj(edits); S.seen = obj(seen);
   /* (each post's words are written down once: lib/packed.mjs) */
   for (const [k, v] of Object.entries(S.seen)) { if (v && typeof v === 'object') v.items = unpackList(v.items); else delete S.seen[k]; }
@@ -148,6 +150,7 @@ export function save() {
   store.set('edits', S.edits);
   store.set('gcal', S.gcal);
   store.set('own', S.own);
+  store.set('pics', S.pics);
 }
 /* Answers when what was handed over is on the device (before the app goes to the back). */
 export const saved = () => store.flush();
@@ -188,6 +191,17 @@ export function paint(hdl, hue) {
   const a = S.accounts.find(x => key(x.h) === key(hdl));
   if (!a) return;
   if (hueOf(hue) == null) delete a.hue; else a.hue = hue;
+  save();
+}
+/* A favourite's round picture can be a photo (the owner asked for it, 2026-12-01, for every favourite):
+   one the reader chose on the device, made small there (dom.mjs photoFrom) and kept on the device with
+   the app's other pieces. Nothing but such a small picture is kept as one (lib/own.mjs photoOf); no
+   photo, and the round is the first letter on its colour again. */
+export const photoFor = hdl => S.pics[key(hdl)] || '';
+export function setPhoto(hdl, photo) {
+  if (!has(hdl)) return;
+  const v = photoOf(photo);
+  if (v) S.pics[key(hdl)] = v; else delete S.pics[key(hdl)];
   save();
 }
 export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.isArray(c.list) ? c.list : []; };
@@ -474,7 +488,7 @@ export function unregister(hdl) {
   /* An account of the reader's own taken out: its events stay, as nobody's (it has no @name to show). */
   if (isOwn(hdl)) for (const o of S.own) if (key(o.h) === key(hdl)) { o.h = ''; o.at = Date.now(); }
   S.accounts = S.accounts.filter(a => key(a.h) !== key(hdl));
-  delete S.cache[key(hdl)];
+  delete S.cache[key(hdl)]; delete S.pics[key(hdl)];
   store.remove('cache/' + key(hdl));
   rebuild(); save();
 }

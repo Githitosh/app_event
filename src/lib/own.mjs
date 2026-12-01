@@ -18,7 +18,13 @@
    like them from then on. It is no account of X, and nothing is ever read for it.
 
      newAccount(name, now, today, taken)  such an account: { h, name, added, own: true }, or null
-     HUES, hueOf(v)                       the colours offered for its round picture, and a colour kept */
+     HUES, hueOf(v)                       the colours offered for its round picture, and a colour kept
+
+   A favourite's round picture, of X or the reader's own, is the reader's to change (the owner asked for
+   it, 2026-12-01): its colour, or a photo chosen on the device.
+
+     photoOf(v)                 a photo as it is kept (a small JPEG written as a data: address), or ''
+     photosOf(pics, accounts)   the photos of these accounts, by their names in small letters */
 import { PREFS, prefOfPlace } from './places.mjs';
 import { showDay } from './merge.mjs';
 import { cleanName } from './names.mjs';
@@ -75,6 +81,19 @@ export function newAccount(name, now = Date.now(), today = '', taken = []) {
    stays white on it). The ones offered, round the circle of colours. */
 export const HUES = [0, 24, 42, 85, 140, 172, 196, 216, 244, 272, 300, 330];
 export const hueOf = v => (Number.isInteger(v) && v >= 0 && v < 360 ? v : null);
+
+/* A photo as a favourite's round picture. The reader chooses it on the device; it is made small there
+   (app/dom.mjs photoFrom: its middle, a square `PHOTO_SIDE` dots wide, as a JPEG) and kept with the
+   app's other pieces as a data: address. Only such an address is a photo here: whatever names another
+   place, or is no JPEG, or is longer than a small picture can be, is none. */
+export const PHOTO_SIDE = 128, PHOTO_MOST = 40000;
+export const photoOf = v => (typeof v === 'string' && v.length <= PHOTO_MOST && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : '');
+export function photosOf(pics, accounts) {
+  const out = {};
+  if (!isObj(pics)) return out;
+  for (const a of accounts || []) { const k = String(a.h).toLowerCase(), v = photoOf(pics[k]); if (v) out[k] = v; }
+  return out;
+}
 
 export function ownEvent(o) {
   return {

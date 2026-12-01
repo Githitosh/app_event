@@ -41,8 +41,19 @@ test('the only addresses that are asked are in lib/readers.mjs; the picture host
      the contact page), or stand in the sample and in the standards' names. */
   const known = [...READERS, PICTURES, 'x.com', 'calendar.google.com', 'github.com', 'example.com', 'www.w3.org', 'eventbook.githitosh.github.io'];
   for (const h of hosts) assert.ok(known.includes(h), 'an address nobody decided on: ' + h);
-  /* No picture is put on a screen at all: accounts' marks are drawn from their names. */
-  for (const [name, code] of all) assert.equal(/h\('img'|<img\b|new Image\(/.test(code), false, name + ' shows a picture');
+  /* No picture element is put on a screen at all, and no picture of anybody else's is shown. An account's
+     round picture is drawn from its name, or is a photo the reader chose on the device (the owner asked
+     for it, 2026-12-01). The photo is made small in dom.mjs photoFrom, the one place where a picture is
+     opened (and never put on the page), and is shown as the round's own ground in views.mjs, the one
+     place where a picture is named: nothing but a data: address made here can stand there (photoOf). */
+  for (const [name, code] of all) {
+    assert.equal(/h\('img'|<img\b|createElement\('img'\)/.test(code), false, name + ' shows a picture');
+    assert.equal((code.match(/new Image\(/g) || []).length, name === 'src/app/dom.mjs' ? 1 : 0, name + ' opens a picture');
+    assert.equal((code.match(/url\(/g) || []).length, name === 'src/app/views.mjs' ? 1 : 0, name + ' names a picture');
+  }
+  const code = Object.fromEntries(all);
+  assert.match(code['src/app/views.mjs'], /const pic = photoOf\(photo\);\n  if \(pic\) return h\('span', \{ class: cls \+ ' photo', style: `background-image:url\("\$\{pic\}"\)`/);
+  assert.match(code['src/lib/own.mjs'], /export const photoOf = v => \(typeof v === 'string' && v\.length <= PHOTO_MOST && \/\^data:image\\\/jpeg;base64,\[A-Za-z0-9\+\/\]\+=\{0,2\}\$\/\.test\(v\) \? v : ''\);/);
 });
 
 test('nothing is kept in the web view\'s own storage, and nothing of Google\'s is loaded', async () => {

@@ -261,6 +261,8 @@ h1, h2, h3, p { margin: 0; }
 .av { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
 .av.big { width: 40px; height: 40px; font-size: 18px; }
 .av.huge { width: 64px; height: 64px; font-size: 28px; }
+/* A photo the reader chose for a favourite, on the device: the round's own ground. */
+.av.photo { background-color: var(--subtle); background-size: cover; background-position: center; }
 
 .empty { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 28px 18px; text-align: center; color: var(--sub); font-size: 14px; }
 .empty b { display: block; color: var(--ink); font-size: 16px; font-weight: 600; margin-bottom: 4px; }
@@ -446,6 +448,12 @@ dialog.name-box .hues { display: flex; flex-wrap: wrap; align-items: center; gap
 dialog.name-box .hues > span { flex: none; width: 100%; font-size: 12px; font-weight: 600; color: var(--ink); }
 dialog.name-box .hues .dot { flex: none; width: 34px; height: 34px; padding: 0; border: 3px solid var(--card); border-radius: 50%; cursor: pointer; }
 dialog.name-box .hues .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+/* A favourite's photo: the round picture as it will be, and the buttons that choose one or take it out. */
+dialog.name-box h2:focus { outline: none; }
+dialog.name-box .photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+dialog.name-box .photo > span:first-child { flex: none; width: 100%; font-size: 12px; font-weight: 600; color: var(--ink); }
+dialog.name-box .photo .face { flex: none; display: inline-flex; }
+dialog.name-box .photo .msg { flex: none; width: 100%; margin: 0; }
 /* A favourite's row: the pen that rewrites its name, beside the cross that takes it off the list. */
 .idol.fav { gap: 4px; }
 .idol.fav .rm { flex: none; width: 40px; }

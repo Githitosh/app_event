@@ -546,7 +546,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.idol.fav:has-text("ほしぞらパレット") .rename');
     await page.waitForSelector('dialog.name-box[open]');
     assert.equal(await page.inputValue('dialog.name-box input'), 'ほしぞらパレット');
-    assert.match(await text('dialog.name-box'), /表示名を編集[\s\S]*絵文字も使えます[\s\S]*X の名前：ほしぞらパレット/);
+    assert.match(await text('dialog.name-box'), /名前とアイコンを編集[\s\S]*絵文字も使えます[\s\S]*X の名前：ほしぞらパレット/);
     assert.equal(await page.locator('dialog.name-box .reset').count(), 0);                       // nothing of the reader's to take back yet
     await page.fill('dialog.name-box input', '  🌟ほしぞら👩‍🎤✨  ');
     await shot('10-name-box');
@@ -581,7 +581,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForFunction(() => /更新/.test(document.querySelector('.msg').textContent));
     assert.equal(await text('.profile h1'), NEW);
     /* The account's own screen has the same box, under a button that says what it does. */
-    assert.equal(await text('.rowbtns .rename'), '名前を編集');
+    assert.equal(await text('.rowbtns .rename'), '名前とアイコンを編集');
     await page.click('.rowbtns .rename');
     assert.equal(await page.inputValue('dialog.name-box input'), NEW);
     await page.click('dialog.name-box button[value="no"]');
@@ -780,7 +780,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* Its own screen: its name, whose it is, its events. No link to X, nothing to read again. */
     await go('#/account/' + hdl);
     assert.deepEqual([await text('.profile h1'), await text('.profile .handle'), await page.locator('.profile a').count(), await page.locator('#main .rowbtns .btn').allInnerTexts(), await page.locator('#main details.ev h3').allInnerTexts()],
-      ['友だちバンド🎸', '自分で追加', 0, ['名前と色を編集'], ['友だちのバンド']]);
+      ['友だちバンド🎸', '自分で追加', 0, ['名前とアイコンを編集'], ['友だちのバンド']]);
     /* Chosen from then on, on the calendar too. The same name typed again is the same account, not another. */
     await go('#/calendar?d=2026-12-06');
     await page.click('.adder .add-own');
@@ -800,7 +800,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click(row + ' .rename');
     await page.waitForSelector('dialog.name-box');
     assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues .dot').count(), await page.locator('dialog.name-box .hues .dot[aria-pressed="true"]').count(), await page.locator('dialog.name-box .reset').count()],
-      ['名前と色を編集', 12, 0, 0]);
+      ['名前とアイコンを編集', 12, 0, 0]);
     await page.click('dialog.name-box .dot[data-hue="216"]');
     await page.click('dialog.name-box button[value="no"]');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
@@ -814,12 +814,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('dialog.name-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.deepEqual([await text(row + ' .name'), await page.getAttribute(row + ' .av', 'style')], ['友だちバンド', 'background:hsl(216 62% 46%)']);
-    /* A favourite of X has the box for its name, and no colours in it. */
-    await page.click('.idol.fav:has-text("ほしぞらパレット") .rename');
-    await page.waitForSelector('dialog.name-box');
-    assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues').count()], ['表示名を編集', 0]);
-    await page.click('dialog.name-box button[value="no"]');
-    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    /* (A favourite of X has the same box: the next step.) */
     /* Kept on the device, the name and the colour, and its events show them. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.reload();
@@ -850,6 +845,104 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       await page.click('dialog.ask-box button[value="yes"]');
       await page.waitForFunction(n => ![...document.querySelectorAll('.idol')].some(x => x.textContent.includes(n)), name);
     }
+  });
+
+  await step("a favourite's round picture is the reader's to change: the colour of an account of X too, and a photo chosen on the device", async () => {
+    const before = net.asked.length;
+    await go('#/favs');
+    const row = '.idol.fav:has-text("ほしぞらパレット")', other = '.idol.fav:has-text("森野さんぷる")';
+    const first = await page.getAttribute(row + ' .av', 'style');
+    assert.match(first, /^background:hsl\(\d+ 62% 46%\)$/);                                       // the colour its name gives
+    /* The box of an account of X: its name, the colours, the photo (the owner asked for it,
+       2026-12-01). The name is not asked for at once: a phone's keys would stand over the rest. */
+    await page.click(row + ' .rename');
+    await page.waitForSelector('dialog.name-box[open]');
+    assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues .dot').count(), await page.locator('dialog.name-box .hues .dot[aria-pressed="true"]').count(),
+      await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts(), await page.evaluate(() => document.activeElement.tagName)],
+    ['名前とアイコンを編集', 12, 0, ['写真を選ぶ'], 'H2']);
+    await page.click('dialog.name-box .dot[data-hue="140"]');
+    assert.equal(await page.getAttribute('dialog.name-box .photo .face .av', 'style'), 'background:hsl(140 62% 46%)');   // the picture as it will be
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.deepEqual([await page.getAttribute(row + ' .av', 'style'), await text(row + ' .name'), await text(row + ' .av')], ['background:hsl(140 62% 46%)', 'ほしぞらパレット', 'ほ']);
+    /* A chosen colour pressed again is let go: the colour its name gives is back. */
+    await page.click(row + ' .rename');
+    await page.waitForSelector('dialog.name-box[open]');
+    assert.deepEqual(await page.locator('dialog.name-box .dot[aria-pressed="true"]').evaluateAll(l => l.map(d => d.dataset.hue)), ['140']);
+    await page.click('dialog.name-box .dot[data-hue="140"]');
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await page.getAttribute(row + ' .av', 'style'), first);
+    /* A photo chosen on the device (here: a picture made for the test, red, green and blue side by side,
+       wider than it is high). A file that is no picture is said to be none, in the box, and nothing changes. */
+    const png = Buffer.from(await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 300; c.height = 200;
+      const g = c.getContext('2d');
+      ['#e00000', '#00c000', '#0000e0'].forEach((col, i) => { g.fillStyle = col; g.fillRect(i * 100, 0, 100, 200); });
+      return c.toDataURL('image/png').split(',')[1];
+    }), 'base64');
+    const photoIn = async sel => (/^background-image:url\("(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)"\)$/.exec(await page.locator(sel).first().getAttribute('style')) || [])[1] || '';
+    const choose = async (at, file) => {
+      await page.click(at + ' .rename');
+      await page.waitForSelector('dialog.name-box[open]');
+      await page.setInputFiles('dialog.name-box input[type="file"]', file);
+    };
+    await choose(row, { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') });
+    await page.waitForSelector('dialog.name-box .photo .msg.bad:visible');
+    assert.deepEqual([await text('dialog.name-box .photo .msg.bad'), await page.locator('dialog.name-box .photo .face .av.photo').count()], ['この写真は読み込めませんでした。', 0]);
+    await page.setInputFiles('dialog.name-box input[type="file"]', { name: 'photo.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('dialog.name-box .photo .face .av.photo');
+    assert.deepEqual([await page.locator('dialog.name-box .photo .msg.bad').isVisible(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts(), await text('dialog.name-box .photo .face .av')],
+      [false, ['写真を選ぶ', '写真を外す'], '']);
+    await shot('10j-photo-box');
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    /* What is kept is a small JPEG, as a data: address: the photo's middle, a square. It is the round's
+       own ground: no picture element is on the page. */
+    const kept = await photoIn(row + ' .av');
+    assert.ok(kept && kept.length < 40000, 'a small picture');
+    const seen = await page.evaluate(async src => {
+      const im = new Image(); im.src = src; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      /* which of red, green and blue a dot is */
+      const at = x => { const [r, gr, b] = g.getImageData(x, 64, 1, 1).data; return r > 150 && gr < 100 && b < 100 ? 'red' : gr > 130 && r < 100 && b < 100 ? 'green' : b > 150 && r < 100 && gr < 100 ? 'blue' : `${r},${gr},${b}`; };
+      return [im.naturalWidth, im.naturalHeight, at(8), at(44), at(64), at(84), at(120)];
+    }, kept);
+    assert.deepEqual(seen, [128, 128, 'red', 'green', 'green', 'green', 'blue']);              // the middle square: a quarter red, half green, a quarter blue
+    assert.deepEqual([await page.locator(row + ' .av.photo').count(), await text(row + ' .av'), await page.locator('img').count(), await page.locator(other + ' .av.photo').count()], [1, '', 0, 0]);
+    await shot('10k-photo-favourites');
+    /* It is its picture everywhere, and is kept on the device. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/account/sample_idol');
+    assert.deepEqual([await photoIn('.profile .av'), await photoIn('#main details.ev .who .av.photo')], [kept, kept]);
+    await go('#/');
+    await page.click('.days .day[data-day="2026-12-05"]');
+    assert.deepEqual(await page.locator('#main details.ev .who .av').evaluateAll(l => l.map(x => x.classList.contains('photo'))), [true, false]);
+    /* Taken out again: the first letter on its colour is back. */
+    await go('#/favs');
+    await page.click(row + ' .rename');
+    await page.waitForSelector('dialog.name-box[open]');
+    await page.click('dialog.name-box .photo .drop');
+    assert.deepEqual([await page.locator('dialog.name-box .photo .face .av.photo').count(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts()], [0, ['写真を選ぶ']]);
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.deepEqual([await page.getAttribute(row + ' .av', 'style'), await text(row + ' .av')], [first, 'ほ']);
+    /* The other favourite is given the photo, and keeps it for the backup below. A box left without
+       saving keeps nothing. Nobody outside was asked for any of this. */
+    await choose(other, { name: 'photo.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('dialog.name-box .photo .face .av.photo');
+    await page.click('dialog.name-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await page.locator(other + ' .av.photo').count(), 0);
+    await choose(other, { name: 'photo.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector('dialog.name-box .photo .face .av.photo');
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await photoIn(other + ' .av'), kept);
+    assert.deepEqual(net.asked.slice(before).filter(x => !/^api\.fxtwitter\.com\/2\/profile\/sample_(?:idol|actor)\/statuses$/.test(x)), []);
   });
 
   await step("the calendar's foot: a period's events go to Google Calendar at once, as one calendar file; each has its own link too", async () => {
@@ -1040,6 +1133,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     backup = await download.path();
     const file = JSON.parse(fs.readFileSync(backup, 'utf8'));
     assert.deepEqual([file.format, file.accounts.map(a => a.h), Object.keys(file.edits).length >= 2], ['eventbook-backup', ['sample_idol', 'sample_actor'], true]);
+    /* The photo chosen for a favourite is in the file: a small picture, as a data: address. */
+    assert.deepEqual([Object.keys(file.pics), /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(file.pics.sample_actor), file.pics.sample_actor.length < 40000], [['sample_actor'], true, true]);
     const [all] = await Promise.all([page.waitForEvent('download'), page.click('#ics-all')]);
     assert.equal(((await fileOf(all)).match(/BEGIN:VEVENT/g) || []).length, 3);
     await page.click('#wipe');
@@ -1061,6 +1156,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*START 19:00/);      // the memo came back with it
     await go('#/favs');
     assert.equal(await page.locator('.idol').count(), 2);
+    /* The favourite's photo came back with it. */
+    assert.equal(await page.getAttribute('.idol.fav:has-text("森野さんぷる") .av', 'style'), 'background-image:url("' + file.pics.sample_actor + '")');
     net.off = false;
   });
 

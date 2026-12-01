@@ -6,7 +6,8 @@
      backend     where the app's data is written (lib/store.mjs)
                    small pieces (favourites, corrections, settings)  → Preferences
                                                                        (UserDefaults / SharedPreferences)
-                   bulky pieces (what was read of each account)      → files in the app's own folder
+                   bulky pieces (what was read of each account, and
+                   the photos chosen for favourites' round pictures)  → files in the app's own folder
                                                                        (Library/eventbook on an iPhone)
                  Neither is the web view's localStorage, which an iPhone may clear.
      shareText / shareFile   the phone's share sheet (a file is written to the app's cache folder first)
@@ -48,7 +49,7 @@ const files = {
   set: (key, text) => Filesystem.writeFile({ path: fileOf(key), data: text, directory: Directory.Library, encoding: Encoding.UTF8, recursive: true }),
   async remove(key) { try { await Filesystem.deleteFile({ path: fileOf(key), directory: Directory.Library }); } catch (e) { /* it was not there */ } },
 };
-export const bulky = key => key === 'seen' || String(key).startsWith('cache/');
+export const bulky = key => key === 'seen' || key === 'pics' || String(key).startsWith('cache/');
 export const backend = routed(key => (bulky(key) ? 'files' : 'prefs'), { prefs, files });
 
 /* Everything the app wrote on the device, gone. */

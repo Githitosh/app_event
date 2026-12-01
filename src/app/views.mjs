@@ -6,10 +6,10 @@
    that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
    the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
    the post's picture is not shown. */
-import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, toast } from './dom.mjs';
+import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoFrom, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -21,19 +21,24 @@ import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
-import { ownKey, withOwn, HUES, OWN_MOST } from '../lib/own.mjs';
+import { ownKey, withOwn, HUES, photoOf, PHOTO_SIDE, PHOTO_MOST, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
-/* A colour of its own for each account, from its name: no picture is fetched from X. (An account of
-   the reader's own has the colour the reader chose for it in the favourites, when one was chosen.) */
-export function avatar(handle, name, size) {
-  let n = 2166136261;
-  for (const c of key(handle)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
-  const chosen = hueFor(handle);
-  if (chosen != null) n = chosen;
+/* An account's round picture: the first letter of its name on a colour (one of its own, from its
+   name, or the one the reader chose for it), or a photo the reader chose for it on the device (the
+   owner asked for both, 2026-12-01: every favourite's picture is the reader's to change). No picture is
+   fetched from X, and no picture element is put on the page: a photo is the round's own ground, where
+   nothing but a small picture made on the device can stand (lib/own.mjs photoOf). */
+const tint = handle => { let n = 2166136261; for (const c of key(handle)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0; return n % 360; };
+function round(handle, name, size, hue, photo) {
+  const cls = 'av' + (size ? ' ' + size : '');
+  const pic = photoOf(photo);
+  if (pic) return h('span', { class: cls + ' photo', style: `background-image:url("${pic}")`, 'aria-hidden': 'true' });
   /* The first letter as the eye sees it: a name the reader wrote may begin with an emoji of several parts. */
-  const first = firstLetter(name || handle);
-  return h('span', { class: 'av' + (size ? ' ' + size : ''), style: `background:hsl(${n % 360} 62% 46%)`, 'aria-hidden': 'true', text: first.toUpperCase() });
+  return h('span', { class: cls, style: `background:hsl(${hue != null ? hue : tint(handle)} 62% 46%)`, 'aria-hidden': 'true', text: firstLetter(name || handle).toUpperCase() });
+}
+export function avatar(handle, name, size) {
+  return round(handle, name, size, hueFor(handle), photoFor(handle));
 }
 const en = () => lang() === 'en';
 /* A day as a heading: 12月5日(土) / Sat, Dec 5 — the weekday in its own colour. */
@@ -635,28 +640,43 @@ export function calendar(params) {
   ];
 }
 
-/* A favourite's name is rewritten by the reader, emoji and all (the owner asked for it, 2026-12-01): on
-   the favourites' screen (the pen beside each) and on the account's own. The name written is the one
-   shown everywhere; X's own name is kept beside it and can be had back. */
+/* A favourite's name and its round picture are the reader's to change (the owner asked for it,
+   2026-12-01): on the favourites' screen (the pen beside each) and on the account's own. The name written
+   is the one shown everywhere; X's own name is kept beside it and can be had back. The picture is the
+   first letter on a colour (the one its name gives, or one chosen among a few; a chosen colour pressed
+   again is let go), or a photo chosen on the device, which is made small there and kept on the device
+   (dom.mjs photoFrom). The same box for every favourite, of X or the reader's own. Nothing is kept
+   until the box is saved. */
 async function editName(a) {
-  /* An account of the reader's own: its name, and the colour of its round picture (the owner asked for
-     it, 2026-12-01), chosen among a few. Nothing is kept until the box is saved. */
-  if (a.own) {
-    let hue = hueFor(a.h);
-    const dots = HUES.map((x, i) => h('button', { class: 'dot', type: 'button', style: `background:hsl(${x} 62% 46%)`, 'data-hue': String(x), 'aria-label': t('favs.color') + ' ' + (i + 1), 'aria-pressed': String(x === hue),
-      onclick: () => { hue = x; dots.forEach((d, j) => d.setAttribute('aria-pressed', String(j === i))); } }));
-    const name = await nameBox({ title: t('favs.edit'), lead: t('favs.rename.lead', NAME_MOST), value: shownName(a), save: t('edit.save'), cancel: t('edit.cancel'),
-      more: h('div', { class: 'hues', role: 'group', 'aria-label': t('favs.color') }, h('span', { text: t('favs.color') }), dots) });
-    if (name == null) return;
-    rename(a.h, name); paint(a.h, hue);
-    hooks.route(true); hooks.status();
-    return;
-  }
-  const v = await nameBox({ title: t('favs.rename.title'), lead: t('favs.rename.lead', NAME_MOST) + (a.name ? '\n' + t('favs.rename.given', a.name) : ''), value: shownName(a),
-    save: t('edit.save'), cancel: t('edit.cancel'), reset: a.label ? t('favs.rename.reset') : '' });
+  let hue = hueFor(a.h), photo = photoFor(a.h);
+  const face = h('span', { class: 'face' }), bad = h('p', { class: 'msg bad', hidden: true, text: t('favs.photo.bad') });
+  const dots = HUES.map((x, i) => h('button', { class: 'dot', type: 'button', style: `background:hsl(${x} 62% 46%)`, 'data-hue': String(x), 'aria-label': t('favs.color') + ' ' + (i + 1),
+    onclick: () => { hue = hue === x ? null : x; draw(); } }));
+  /* The device's own chooser: the file chosen is handed to the page, and to nobody else. */
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const f = file.files && file.files[0];
+    file.value = '';
+    if (!f) return;
+    const got = await photoFrom(f, PHOTO_SIDE, PHOTO_MOST);
+    bad.hidden = !!got;
+    if (got) { photo = got; draw(); }
+  } });
+  const drop = h('button', { class: 'btn small ghost drop', type: 'button', text: t('favs.photo.drop'), onclick: () => { photo = ''; bad.hidden = true; draw(); } });
+  const draw = () => {
+    dots.forEach((d, i) => d.setAttribute('aria-pressed', String(HUES[i] === hue)));
+    face.replaceChildren(round(a.h, shownName(a), 'big', hue, photo));
+    drop.hidden = !photo;
+  };
+  draw();
+  const more = [
+    h('div', { class: 'hues', role: 'group', 'aria-label': t('favs.color') }, h('span', { text: t('favs.color') }), dots),
+    h('div', { class: 'photo', role: 'group', 'aria-label': t('favs.photo') }, h('span', { text: t('favs.photo') }), face,
+      h('button', { class: 'btn small ghost pick', type: 'button', text: t('favs.photo.pick'), onclick: () => file.click() }), drop, file, bad),
+  ];
+  const v = await nameBox({ title: t('favs.edit'), lead: t('favs.rename.lead', NAME_MOST) + (!a.own && a.name ? '\n' + t('favs.rename.given', a.name) : ''), value: shownName(a),
+    save: t('edit.save'), cancel: t('edit.cancel'), reset: a.label ? t('favs.rename.reset') : '', more });
   if (v == null) return;
-  const had = a.label || '', now = rename(a.h, v);
-  if (now === had) return;
+  rename(a.h, v); paint(a.h, hue); setPhoto(a.h, photo);
   hooks.route(true); hooks.status();
 }
 
@@ -679,7 +699,7 @@ export function favs() {
         h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0)),
         DEMO ? null : h('button', { class: 'sight', type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'favs.mute'),
           onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } })),
-      DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t(a.own ? 'favs.edit' : 'favs.rename'), 'aria-label': t(a.own ? 'favs.edit.label' : 'favs.rename.label', name), onclick: () => editName(a) }, icon(PEN)),
+      DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.edit'), 'aria-label': t('favs.edit.label', name), onclick: () => editName(a) }, icon(PEN)),
       h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
   };
   const share = async () => {
@@ -726,7 +746,7 @@ export function account(hdl) {
     h('a', { class: 'back', href: '#/favs', text: t('account.back') }),
     h('section', { class: 'profile' }, avatar(a.h, shownName(a), 'huge'),
       h('div', { style: 'min-width:0;flex:1' }, h('h1', { text: shownName(a) }), h('a', { class: 'handle', href: 'https://x.com/' + encodeURIComponent(a.h), target: '_blank', rel: 'noopener', text: '@' + a.h + ' ↗' }))),
-    DEMO ? null : h('div', { class: 'rowbtns' }, again, h('button', { class: 'btn ghost small rename', type: 'button', text: t('favs.rename'), onclick: () => editName(a) })), msg,
+    DEMO ? null : h('div', { class: 'rowbtns' }, again, h('button', { class: 'btn ghost small rename', type: 'button', text: t('favs.edit'), onclick: () => editName(a) })), msg,
     h('div', { class: 'sec' }, h('h2', { text: t('account.upcoming') }), h('span', { class: 'n num', text: t('n.events', list.length) })),
     list.length ? byDay(list) : empty(t('account.none'), t('account.none.text')),
   ];

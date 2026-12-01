@@ -6,8 +6,8 @@ Enter @name to see the coming events read from its latest posts: the day, the ve
 • Your favorites together
 Keep up to 100 accounts and see their events together: today, a calendar, search. The same event announced by several accounts is shown once. Choose a day to see at a glance how many events it has, where, and whose.
 
-• Names of your own
-Give a favorite a name of your own, emoji and all. Hide the events of a favorite with one button, and bring them back the same way.
+• Names and icons of your own
+Give a favorite a name of your own, emoji and all. Choose the color of its round icon, or make the icon from a photo on your device. Hide the events of a favorite with one button, and bring them back the same way.
 
 • Events of your own
 Add your own events from the calendar, and choose one of your favorites as the account they belong to, or type a new name: it is kept among your favorites to choose next time, in a color you pick.

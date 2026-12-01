@@ -14,7 +14,7 @@ import { packList, unpackList } from './packed.mjs';
 import { PREFS } from './places.mjs';
 import { DAYS_BEFORE, isClock } from './reminders.mjs';
 import { cleanName } from './names.mjs';
-import { ownItem, joinOwn, hueOf, OWN_MOST } from './own.mjs';
+import { ownItem, joinOwn, hueOf, photosOf, OWN_MOST } from './own.mjs';
 
 export const FORMAT = 'eventbook-backup';
 export const VERSION = 1;
@@ -100,6 +100,8 @@ export function pack(state, now = Date.now(), appVersion = '') {
     accounts: state.accounts || [], edits: state.edits || {}, settings: settingsFrom(state.settings), calendar: state.gcal || { sent: {}, later: {} }, cache,
     /* The events the reader wrote in by hand (lib/own.mjs). */
     own: state.own || [],
+    /* The photos the reader chose as favourites' round pictures (lib/own.mjs photoOf): small ones. */
+    pics: photosOf(state.pics, state.accounts || []),
   };
 }
 
@@ -124,6 +126,7 @@ export function unpack(text) {
     data: {
       accounts, cache, edits: marks(d.edits, edit), settings: settingsFrom(d.settings),
       own: (Array.isArray(d.own) ? d.own : []).map(ownItem).filter(Boolean).slice(0, OWN_MOST),
+      pics: photosOf(d.pics, accounts),
       gcal: { sent: marks(cal.sent, x => (isObj(x) && num(x.at) ? { at: x.at, sig: str(x.sig, 400) } : null)), later: marks(cal.later, x => (num(x) ? x : null)) },
     },
   };
@@ -151,5 +154,7 @@ export function join(mine, theirs) {
     sent: newer((mine.gcal || {}).sent || {}, (theirs.gcal || {}).sent, v => (v && v.at) || 0),
     later: newer((mine.gcal || {}).later || {}, (theirs.gcal || {}).later, v => v || 0),
   };
-  return { accounts, cache, edits, gcal, own: joinOwn(mine.own, theirs.own), added, corrections: Object.keys(edits).length - Object.keys(mine.edits || {}).length };
+  /* A favourite's photo: the one here stays; a file brings one where there is none. */
+  const pics = { ...photosOf(theirs.pics, accounts), ...photosOf(mine.pics, accounts) };
+  return { accounts, cache, edits, gcal, own: joinOwn(mine.own, theirs.own), pics, added, corrections: Object.keys(edits).length - Object.keys(mine.edits || {}).length };
 }

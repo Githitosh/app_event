@@ -214,6 +214,25 @@ try {
     await fill('dialog.name-box input', NAME);
     await click('dialog.name-box .save');
     assert.equal(await waitFor('.idol.fav .name', /ほしぞら👩/), NAME);
+    /* A favourite's photo. The phone's own chooser cannot be driven from here, so a picture made in the
+       page is handed to the box as the chooser hands one over: it is made small in the app, is the round
+       picture, and goes into the phone's own storage (seen again below, after the app was stopped). */
+    await click('.idol.fav .rename');
+    assert.equal(await waitFor('dialog.name-box .photo .pick'), '写真を選ぶ');
+    await page(async () => {
+      const c = document.createElement('canvas'); c.width = 300; c.height = 200;
+      const g = c.getContext('2d'); g.fillStyle = '#00c000'; g.fillRect(0, 0, 300, 200);
+      const blob = await new Promise(done => c.toBlob(done, 'image/png'));
+      const handed = new DataTransfer(); handed.items.add(new File([blob], 'photo.png', { type: 'image/png' }));
+      const field = document.querySelector('dialog.name-box input[type="file"]');
+      field.files = handed.files;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    for (const until = Date.now() + 20e3; await count('dialog.name-box .photo .face .av.photo') !== 1;) { if (Date.now() > until) throw new Error('the photo was not made small'); await sleep(300); }
+    await click('dialog.name-box .save');
+    for (const until = Date.now() + 20e3; await count('.idol.fav .av.photo') !== 1;) { if (Date.now() > until) throw new Error('the photo is not the round picture'); await sleep(300); }
+    assert.match(await page(() => document.querySelector('.idol.fav .av.photo').getAttribute('style')), /^background-image:url\("data:image\/jpeg;base64,[A-Za-z0-9+/=]+"\)$/);
+    assert.equal(await text('.idol.fav .name'), NAME);
     await shot('03-favourites');
     await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('#main details.ev h3'), 'サンプルフェス 冬の陣');
@@ -271,9 +290,17 @@ try {
     assert.match(kept, /sample_actor\.json/);
     assert.match(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\.accounts[\s\S]*sample_idol/);
     assert.match(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\.own/);
+    /* The favourite's photo is a file in the app's own folder, not in the preferences. */
+    assert.match(kept, /pics\.json/);
+    assert.match(sh(`run-as ${PKG} cat files/eventbook/pics.json`), /^\{"sample_idol":"data:image\/jpeg;base64,/);
+    assert.doesNotMatch(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /data:image/);
     await start();
     await waitFor('.hero h1', /今日のイベント/);                  // not the first screen: the agreement was kept
     await waitFor('#status', /オフライン/, 40e3);
+    /* The favourite's photo came back out of the phone's storage. */
+    await go('#/favs');
+    await waitFor('.idol.fav .name', /ほしぞら👩/);
+    assert.equal(await count('.idol.fav .av.photo'), 1);
     await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('#main details.ev h3'), '直した題名');
     /* The reader's own event came back out of the phone's storage. Deleted here, it is gone. */

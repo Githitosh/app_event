@@ -1,7 +1,7 @@
 /* Events the reader writes in by hand. The events are made up. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, OWN_MOST } from '../src/lib/own.mjs';
+import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, photoOf, photosOf, PHOTO_MOST, OWN_MOST } from '../src/lib/own.mjs';
 import { memoOf } from '../src/lib/merge.mjs';
 import { googleLink, describe, LABELS } from '../src/lib/calendar.mjs';
 import { icsOf } from '../src/lib/ics.mjs';
@@ -83,4 +83,23 @@ test("a name typed becomes an account of the reader's own: a name of the favouri
 test('the colours offered for its round picture are hues, each once; only a hue is kept as a colour', () => {
   assert.ok(HUES.length >= 8 && HUES.every((x, i) => hueOf(x) === x && HUES.indexOf(x) === i));
   assert.deepEqual([hueOf(0), hueOf(359), hueOf(360), hueOf(-1), hueOf(12.5), hueOf('120'), hueOf(null), hueOf(undefined)], [0, 359, null, null, null, null, null, null]);
+});
+
+test("a favourite's photo is a small JPEG written as a data: address, and nothing else", () => {
+  const small = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  assert.equal(photoOf(small), small);
+  /* Whatever names another place, is another kind of picture, or is no picture at all, is no photo. */
+  for (const v of ['https://pbs.twimg.com/media/abc.jpg', 'data:image/png;base64,iVBORw0KGgo=', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+', 'data:image/jpeg;base64,', 'data:image/jpeg;base64,ab cd',
+    'data:image/jpeg;base64,abcd") , url("https://example.com/x', 'data:image/jpeg,abcd', '', null, undefined, 7, {}, [small]]) assert.equal(photoOf(v), '', String(v));
+  /* Nor is one longer than a small picture can be. */
+  const head = 'data:image/jpeg;base64,';
+  assert.equal(photoOf(head + 'A'.repeat(PHOTO_MOST - head.length)).length, PHOTO_MOST);
+  assert.equal(photoOf(head + 'A'.repeat(PHOTO_MOST - head.length + 1)), '');
+});
+
+test('the photos kept are those of the favourites, by their names in small letters', () => {
+  const small = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  const accounts = [{ h: 'Sample_Idol' }, { h: 'me_abc' }, { h: 'plain' }];
+  assert.deepEqual(photosOf({ sample_idol: small, me_abc: small, plain: 'https://example.com/a.jpg', gone: small, Sample_Idol: 'x' }, accounts), { sample_idol: small, me_abc: small });
+  assert.deepEqual([photosOf(null, accounts), photosOf([small], accounts), photosOf('x', accounts), photosOf({ plain: small }, null)], [{}, {}, {}, {}]);
 });

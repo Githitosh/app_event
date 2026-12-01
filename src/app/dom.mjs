@@ -30,7 +30,7 @@ export const CAL = 'M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10A2.5 2.5 0 0 1 18 20H6a2.5 2
    → true when the reader agrees. */
 /* A name asked for in a box. Resolves to what was written; to '' when the reader asks for the name that
    was there before any of theirs (reset); to null when the box was closed without a word. `more`: what
-   else is chosen in the box, under the name (the colours of an account of the reader's own). */
+   else is chosen in the box, under the name (the colour and the photo of a favourite's round picture). */
 export function nameBox({ title, lead, value, save, cancel, reset, more }) {
   const probe = document.createElement('dialog');
   if (typeof probe.showModal !== 'function') return Promise.resolve(window.prompt(title + '\n' + lead, value));
@@ -38,10 +38,11 @@ export function nameBox({ title, lead, value, save, cancel, reset, more }) {
     let out = null;
     const field = h('input', { type: 'text', name: 'label', value, maxlength: '400', 'aria-label': title, autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'done' });
     const close = v => { out = v; box.close(); };
+    const head = h('h2', { text: title, tabindex: more ? '-1' : null });
     /* Enter saves, but not the Enter that chooses a word while Japanese is being typed. */
     field.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); close(field.value); } });
     const box = h('dialog', { class: 'ask-box name-box' },
-      h('h2', { text: title }), h('p', { text: lead }), field, more || null,
+      head, h('p', { text: lead }), field, more || null,
       h('div', { class: 'links' },
         reset ? h('button', { class: 'btn small ghost reset', type: 'button', text: reset, onclick: () => close('') }) : null,
         h('button', { class: 'btn small ghost', type: 'button', value: 'no', text: cancel, onclick: () => close(null) }),
@@ -49,8 +50,34 @@ export function nameBox({ title, lead, value, save, cancel, reset, more }) {
     box.addEventListener('close', () => { box.remove(); done(out); });
     document.body.append(box);
     box.showModal();
-    field.focus();
+    /* With more than a name to choose, the name is not asked for at once: a phone's keys would come up
+       and stand over the rest of the box. */
+    if (more) head.focus(); else field.focus();
   });
+}
+
+/* A photo the reader chose on the device, made into a small square picture: its middle, `side` dots
+   wide, written out as a JPEG in a data: address of `most` letters at most. All of it is done here, on
+   the device: the file is opened by the browser, drawn small, and let go; the picture opened is never
+   put on the page. → the address, or '' when the file is no picture that can be read. */
+export async function photoFrom(file, side = 128, most = 40000) {
+  try {
+    const whole = await new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
+    if (typeof whole !== 'string' || !whole.startsWith('data:image/')) return '';
+    const img = new Image();
+    await new Promise((done, fail) => { img.onload = done; img.onerror = () => fail(new Error('no picture')); img.src = whole; });
+    const w = img.naturalWidth, tall = img.naturalHeight, cut = Math.min(w, tall);
+    if (!cut) return '';
+    const c = document.createElement('canvas');
+    c.width = side; c.height = side;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, side, side);          // a picture one can see through stands on white
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (w - cut) / 2, (tall - cut) / 2, cut, cut, 0, 0, side, side);
+    /* (a picture with much in it is written a little more coarsely, so that it stays small) */
+    for (const q of [0.82, 0.6, 0.4]) { const out = c.toDataURL('image/jpeg', q); if (out.startsWith('data:image/jpeg;base64,') && out.length <= most) return out; }
+    return '';
+  } catch (e) { return ''; }
 }
 export function confirmBox(message, yes, no, danger) {
   const probe = document.createElement('dialog');
