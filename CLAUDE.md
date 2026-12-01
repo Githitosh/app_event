@@ -92,6 +92,11 @@ strip of days, the calendar), there is no line with the day above the boxes: eac
 it, in letters as large as a section's heading. Only a day with no event has a line of its own (the day
 and "0件") above what is said about it.
 
+On today's screen the events come first (the owner, 2026-12-01): under the field where an account is
+named come the strip of days and the day's events. The numbers (favourites, shows, venues) and the
+favourites' chips are the last thing on the screen: above the events they pushed them out of sight as
+the favourites grew. Do not put anything that grows with the favourites above the events.
+
 What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
 the marks that an event was handed to a calendar (and has changed since, or waits to be handed over),

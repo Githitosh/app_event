@@ -246,19 +246,22 @@ export function home() {
     h('section', { class: 'hero' },
       h('p', { class: 'date num', text: W.long(S.today) + (holidayName(S.today) ? ' ・ ' + holidayName(S.today) : '') }),
       h('h1', null, t('home.title'), counter(today.length)),
-      askBox(''),
-      S.accounts.length ? h('p', { class: 'stats num' },
-        h('span', null, icon(STAR), h('b', { text: String(S.accounts.length) }), t('home.favs', MAX)),
-        h('span', null, icon(CAL), h('b', { text: month.length.toLocaleString('en-US') }), t('home.month')),
-        h('span', null, icon(PIN), h('b', { text: venues.size.toLocaleString('en-US') }), t('home.venues'))) : null,
-      chips.length ? h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }),
-        chips.map(([hdl, n]) => h('a', { class: 'chip', href: '#/account/' + encodeURIComponent(hdl) }, nameOf(hdl), h('span', { class: 'n num', text: String(n) })))) : null),
+      askBox('')),
     later ? h('a', { class: 'banner', href: '#/later', text: t('home.later', later) }) : null,
     days, head, list,
     all.length ? h('a', { class: 'more', href: '#/weekend', text: t('home.weekend', weekend) }) : null,
     all.length ? h('a', { class: 'more', href: '#/search', text: t('home.all', all.length) }) : null,
     areas.size ? [h('div', { class: 'sec' }, h('h2', { text: t('home.areas') }), h('span', { class: 'n', text: t('home.areas.note') })),
       h('div', { class: 'chips' }, [...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => h('a', { class: 'chip', href: '#/search?area=' + encodeURIComponent(p) }, prefShown(p), h('span', { class: 'n num', text: String(n) }))))] : null,
+    /* The numbers and the favourites come last (the owner, 2026-12-01): above the events they pushed the
+       events off the screen as the favourites grew. */
+    S.accounts.length ? h('div', { class: 'homefoot' },
+      h('p', { class: 'stats num' },
+        h('span', null, icon(STAR), h('b', { text: String(S.accounts.length) }), t('home.favs', MAX)),
+        h('span', null, icon(CAL), h('b', { text: month.length.toLocaleString('en-US') }), t('home.month')),
+        h('span', null, icon(PIN), h('b', { text: venues.size.toLocaleString('en-US') }), t('home.venues'))),
+      chips.length ? h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }),
+        chips.map(([hdl, n]) => h('a', { class: 'chip', href: '#/account/' + encodeURIComponent(hdl) }, nameOf(hdl), h('span', { class: 'n num', text: String(n) })))) : null) : null,
   ];
 }
 
