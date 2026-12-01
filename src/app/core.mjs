@@ -21,6 +21,7 @@ import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
 import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
+import { cleanName } from '../lib/names.mjs';
 import * as native from './native.mjs';
 
 export const MAX = 100;          // favourites
@@ -110,6 +111,7 @@ export async function restore() {
   if (DEMO) { Object.assign(S, sample()); return; }
   const [accounts, edits, gcal, seen] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {})]);
   S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
+  for (const a of S.accounts) { const label = cleanName(a.label); if (label) a.label = label; else delete a.label; }
   S.edits = obj(edits); S.seen = obj(seen);
   /* (each post's words are written down once: lib/packed.mjs) */
   for (const [k, v] of Object.entries(S.seen)) { if (v && typeof v === 'object') v.items = unpackList(v.items); else delete S.seen[k]; }
@@ -143,7 +145,22 @@ export async function wipe() {
 }
 
 export const has = hdl => S.accounts.some(a => key(a.h) === key(hdl));
-export const nameOf = hdl => (S.accounts.find(a => key(a.h) === key(hdl)) || {}).name || (S.look && key(S.look.h) === key(hdl) && S.look.name) || '@' + hdl;
+/* A favourite's name as it is shown: the reader's own (`label`: written in the favourites, emoji and all;
+   the owner asked for it, 2026-12-01), else the name X gives (`name`, read again with the posts), else
+   its @name. Everything that shows a favourite's name asks here. */
+export const shownName = a => (a ? a.label || a.name || '@' + a.h : '');
+export const nameOf = hdl => { const a = S.accounts.find(x => key(x.h) === key(hdl)); return (a && (a.label || a.name)) || (S.look && key(S.look.h) === key(hdl) && S.look.name) || '@' + hdl; };
+/* The name X gives a favourite, whatever the reader calls it (an event is still found by it). */
+export const givenName = hdl => (S.accounts.find(a => key(a.h) === key(hdl)) || {}).name || '';
+/* The reader's own name for a favourite; none, or the same as X's, and X's name is shown again. */
+export function rename(hdl, label) {
+  const a = S.accounts.find(x => key(x.h) === key(hdl));
+  if (!a) return '';
+  const v = cleanName(label);
+  if (v && v !== a.name) a.label = v; else delete a.label;
+  rebuild(); save();
+  return a.label || '';
+}
 export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.isArray(c.list) ? c.list : []; };
 /* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
    still read, but its events are left out of every list, of the calendar and of the reminders, until it

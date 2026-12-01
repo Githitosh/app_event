@@ -98,6 +98,13 @@ test('a favourite put out of sight is kept so in a backup', () => {
   assert.deepEqual(unpack(JSON.stringify(file)).data.accounts.map(a => [a.h, a.hidden]), [['shown', undefined], ['hidden_one', true], ['not_really', undefined]]);
 });
 
+test("the reader's own name for a favourite is kept in a backup, emoji and all", () => {
+  const file = { format: FORMAT, version: 1, accounts: [{ h: 'one', name: 'A', label: '  🌟ほしぞら✨ ' }, { h: 'two', name: 'B', label: '' }, { h: 'three', name: 'C', label: 7 }, { h: 'four', name: 'D', label: 'あ'.repeat(90) }] };
+  const got = unpack(JSON.stringify(file)).data.accounts;
+  assert.deepEqual(got.map(a => [a.h, a.name, a.label]).slice(0, 3), [['one', 'A', '🌟ほしぞら✨'], ['two', 'B', undefined], ['three', 'C', undefined]]);
+  assert.equal([...got[3].label].length, 40);
+});
+
 test('the settings the device may hold', () => {
   assert.deepEqual(settingsFrom({ lang: 'en', pictures: true, morning: 'yes', eve: true }), { lang: 'en', eve: true });
   /* When a reminder comes: one of the days offered and a time of day, or it is left out. */

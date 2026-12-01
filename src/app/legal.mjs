@@ -301,7 +301,7 @@ const privacy = {
       { h: '2. 端末の中に保存する情報', p: [
         '次の情報は、この端末（本アプリ専用の保存領域）に保存されます。',
         [
-          'お気に入りに登録した X のアカウント名と表示名',
+          'お気に入りに登録した X のアカウント名と表示名（利用者が付けた表示名、予定を非表示にする設定を含みます）',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
           '手で直した内容、メモ、表示しないようにした予定',
           '設定（ことば、カレンダー、通知）、Googleカレンダーに追加した印',
@@ -359,7 +359,7 @@ const privacy = {
       { h: '2. What is kept on your device', p: [
         "The following is kept on this device (in the App's own storage).",
         [
-          'The names of the X accounts you keep as favorites',
+          'The names of the X accounts you keep as favorites (including a name you gave one, and whether you hid its events)',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
           'Your corrections, your notes and the events you hid',
           'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',

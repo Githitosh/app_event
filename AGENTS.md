@@ -107,6 +107,14 @@ them back (the owner asked for it, 2026-12-01; `hidden` on the account, `rebuild
 out of every list, of the calendar and of the reminders. This is another thing than an event put away
 by hand (`edits`), and is taken back by its own button.
 
+A favourite's name can be rewritten by the reader, emoji and all (the owner asked for it, 2026-12-01):
+on the favourites' screen (the pen beside each) and on the account's own screen. The name written
+(`label` on the account, `src/lib/names.mjs`: one line, forty letters as the eye sees them, an emoji never
+cut in two) is the one shown everywhere: whatever shows a favourite's name asks `nameOf` / `shownName`
+(`src/app/core.mjs`), never `name` itself. The name X gives stays beside it (`name`, read again with
+the posts, never written over the reader's), an event is still found by it, and it is had back with a
+button or by leaving the name empty.
+
 What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
 the marks that an event was handed to a calendar (and has changed since, or waits to be handed over),

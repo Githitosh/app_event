@@ -6,10 +6,10 @@
    that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
    the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
    the post's picture is not shown. */
-import { h, icon, PIN, CHEV, CROSS, STAR, CAL, LEFT, RIGHT, confirmBox, toast } from './dom.mjs';
+import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, namesIn, why, stateWord, run,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
 import { mergeAll, memoOf, onDay, showDay } from '../lib/merge.mjs';
@@ -19,13 +19,15 @@ import { PREFS, prefOfPlace } from '../lib/places.mjs';
 import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
+import { firstLetter, NAME_MOST } from '../lib/names.mjs';
 import * as native from './native.mjs';
 
 /* A colour of its own for each account, from its name: no picture is fetched from X. */
 export function avatar(handle, name, size) {
   let n = 2166136261;
   for (const c of key(handle)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
-  const first = [...String(name || handle || '?').replace(/^[\s@【「『(]+/, '')][0] || '?';
+  /* The first letter as the eye sees it: a name the reader wrote may begin with an emoji of several parts. */
+  const first = firstLetter(name || handle);
   return h('span', { class: 'av' + (size ? ' ' + size : ''), style: `background:hsl(${n % 360} 62% 46%)`, 'aria-hidden': 'true', text: first.toUpperCase() });
 }
 const en = () => lang() === 'en';
@@ -237,7 +239,7 @@ export function home() {
   /* Every favourite, in the order they were added, each with a button that puts its events out of sight
      or brings them back (the owner asked for it, 2026-12-01). */
   const favChip = a => {
-    const name = a.name || '@' + a.h;
+    const name = shownName(a);
     return h('span', { class: 'chip fav' + (a.hidden ? ' off' : '') },
       h('a', { href: '#/account/' + encodeURIComponent(a.h) }, name, a.hidden ? null : h('span', { class: 'n num', text: String(shows.get(key(a.h)) || 0) })),
       DEMO ? null : h('button', { type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'home.hide'),
@@ -303,7 +305,7 @@ export function search(params) {
   const areas = new Map();
   for (const e of all) if (e.pref) areas.set(e.pref, (areas.get(e.pref) || 0) + 1);
   /* Found by the words as written and by the app's own words in either language. */
-  const index = all.map(e => [e, fold([e.title, e.venue, e.pref, prefWord(e.pref, 'en'), e.kind, kindWord(e.kind, 'en'), e.price, memoFor(e), ...e.acts.flatMap(a => [a.h, nameOf(a.h)])].join(' '))]);
+  const index = all.map(e => [e, fold([e.title, e.venue, e.pref, prefWord(e.pref, 'en'), e.kind, kindWord(e.kind, 'en'), e.price, memoFor(e), ...e.acts.flatMap(a => [a.h, nameOf(a.h), givenName(a.h)])].join(' '))]);
   const out = h('div'), count = h('span', { class: 'n num' }), chips = h('div', { class: 'chips' });
   const show = () => {
     const wanted = state.q.split(/[\s　]+/).map(fold).filter(Boolean);
@@ -368,18 +370,33 @@ export function calendar(params) {
   ];
 }
 
+/* A favourite's name is rewritten by the reader, emoji and all (the owner asked for it, 2026-12-01): on
+   the favourites' screen (the pen beside each) and on the account's own. The name written is the one
+   shown everywhere; X's own name is kept beside it and can be had back. */
+async function editName(a) {
+  const v = await nameBox({ title: t('favs.rename.title'), lead: t('favs.rename.lead', NAME_MOST) + (a.name ? '\n' + t('favs.rename.given', a.name) : ''), value: shownName(a),
+    save: t('edit.save'), cancel: t('edit.cancel'), reset: a.label ? t('favs.rename.reset') : '' });
+  if (v == null) return;
+  const had = a.label || '', now = rename(a.h, v);
+  if (now === had) return;
+  hooks.route(true); hooks.status();
+  toast(t(now ? 'favs.renamed' : 'favs.rename.back'));
+}
+
 export function favs() {
   const count = new Map();
   for (const e of S.events) for (const a of e.acts) count.set(key(a.h), (count.get(key(a.h)) || 0) + 1);
   const row = a => {
     const c = S.cache[key(a.h)] || {};
     const bad = stateWord(c.state);
-    return h('div', { class: 'idol' },
-      h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, a.name, 'big'),
-        h('div', { class: 't' }, h('div', { class: 'name', text: a.name || '@' + a.h }),
+    const name = shownName(a);
+    return h('div', { class: 'idol fav' },
+      h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, name, 'big'),
+        h('div', { class: 't' }, h('div', { class: 'name', text: name }),
           h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never'))) + (a.hidden ? '・' + t('favs.hidden') : '') })),
         h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0))),
-      h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', a.name || a.h), onclick: async () => { if (await confirmBox(t('favs.remove.ask', a.name || '@' + a.h), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
+      DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.rename'), 'aria-label': t('favs.rename.label', name), onclick: () => editName(a) }, icon(PEN)),
+      h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
   };
   const share = async () => {
     const r = await native.shareText({ title: t('app.name'), text: t('favs.shareText', S.accounts.length, S.accounts.map(a => '@' + a.h).join(' ')) });
@@ -410,9 +427,9 @@ export function account(hdl) {
   } });
   return [
     h('a', { class: 'back', href: '#/favs', text: t('account.back') }),
-    h('section', { class: 'profile' }, avatar(a.h, a.name, 'huge'),
-      h('div', { style: 'min-width:0;flex:1' }, h('h1', { text: a.name || '@' + a.h }), h('a', { class: 'handle', href: 'https://x.com/' + encodeURIComponent(a.h), target: '_blank', rel: 'noopener', text: '@' + a.h + ' ↗' }))),
-    DEMO ? null : h('div', { class: 'rowbtns' }, again), msg,
+    h('section', { class: 'profile' }, avatar(a.h, shownName(a), 'huge'),
+      h('div', { style: 'min-width:0;flex:1' }, h('h1', { text: shownName(a) }), h('a', { class: 'handle', href: 'https://x.com/' + encodeURIComponent(a.h), target: '_blank', rel: 'noopener', text: '@' + a.h + ' ↗' }))),
+    DEMO ? null : h('div', { class: 'rowbtns' }, again, h('button', { class: 'btn ghost small rename', type: 'button', text: t('favs.rename'), onclick: () => editName(a) })), msg,
     h('div', { class: 'sec' }, h('h2', { text: t('account.upcoming') }), h('span', { class: 'n num', text: t('n.events', list.length) })),
     list.length ? byDay(list) : empty(t('account.none'), t('account.none.text')),
   ];
@@ -444,7 +461,7 @@ export function add(params) {
     button();
     out.replaceChildren(
       h('div', { class: 'card' },
-        h('div', { class: 'who' }, avatar(r.h, r.name, 'big'), h('div', { style: 'min-width:0;flex:1' }, h('div', { class: 'name', text: r.name || '@' + r.h }), h('a', { class: 'handle', href: 'https://x.com/' + encodeURIComponent(r.h), target: '_blank', rel: 'noopener', text: '@' + r.h + ' ↗' }))),
+        h('div', { class: 'who' }, avatar(r.h, has(r.h) ? nameOf(r.h) : r.name, 'big'), h('div', { style: 'min-width:0;flex:1' }, h('div', { class: 'name', text: has(r.h) ? nameOf(r.h) : r.name || '@' + r.h }), h('a', { class: 'handle', href: 'https://x.com/' + encodeURIComponent(r.h), target: '_blank', rel: 'noopener', text: '@' + r.h + ' ↗' }))),
         stateWord(r.state) ? h('p', { class: 'msg bad', text: stateWord(r.state) }) : null, act),
       h('div', { class: 'sec' }, h('h2', { text: t('account.upcoming') }), h('span', { class: 'n num', text: t('n.events', list.length) })),
       ...(list.length ? byDay(list) : [empty(r.state ? t('add.cannot') : t('account.none'), r.state ? stateWord(r.state) : t('account.none.text'))]));

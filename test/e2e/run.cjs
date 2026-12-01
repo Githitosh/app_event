@@ -417,6 +417,72 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.cal-day[data-day="2026-12-15"] .c'), '1');
   });
 
+  await step("a favourite's name is rewritten in the favourites, emoji and all, and is the name shown everywhere", async () => {
+    await go('#/favs');
+    await page.click('.idol.fav:has-text("ほしぞらパレット") .rename');
+    await page.waitForSelector('dialog.name-box[open]');
+    assert.equal(await page.inputValue('dialog.name-box input'), 'ほしぞらパレット');
+    assert.match(await text('dialog.name-box'), /表示名を編集[\s\S]*絵文字も使えます[\s\S]*X の名前：ほしぞらパレット/);
+    assert.equal(await page.locator('dialog.name-box .reset').count(), 0);                       // nothing of the reader's to take back yet
+    await page.fill('dialog.name-box input', '  🌟ほしぞら👩‍🎤✨  ');
+    await shot('10-name-box');
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    const NEW = '🌟ほしぞら👩‍🎤✨';
+    assert.deepEqual(await page.locator('.idol.fav .name').allInnerTexts(), [NEW, '森野さんぷる']);
+    assert.equal(await text('.idol.fav .av'), '🌟');                                             // the round picture takes its first letter, whole
+    assert.match(await text('.idol.fav .handle'), /^@sample_idol・/);                            // the account itself is the same
+    await shot('10-favourites-renamed');
+    /* Everywhere: the event's row, the day at a glance, the favourites at the bottom, the account's
+       own screen, what is searched (by the new name, and still by X's), what goes to a calendar. */
+    await go('#/');
+    await page.click('.days .day[data-day="2026-12-05"]');
+    assert.equal(await text('.daysum .names'), NEW + '・森野さんぷる');
+    assert.equal(await text('#main details.ev .who span:not(.av)'), NEW + '、森野さんぷる');
+    assert.match((await page.locator('.homefoot .chip.fav').allInnerTexts())[0], new RegExp('^' + NEW));
+    await page.click('#main details.ev summary');
+    assert.match(new URL(await page.locator('details.ev[open] .gcal').getAttribute('href')).searchParams.get('details'), new RegExp('出演：' + NEW + '（出番 19:20〜）、森野さんぷる'));
+    await go('#/account/sample_idol');
+    assert.equal(await text('.profile h1'), NEW);
+    await go('#/search?q=' + encodeURIComponent('ほしぞら👩‍🎤'));
+    assert.equal(await page.locator('details.ev').count(), 2);
+    await go('#/search?q=' + encodeURIComponent('ほしぞらパレット'));
+    assert.equal(await page.locator('details.ev').count(), 2);
+    /* Kept on the device; and when the posts are read again, X's name does not take its place. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('details.ev');
+    await go('#/account/sample_idol');
+    await page.click('.rowbtns button:not(.rename)');
+    await page.waitForFunction(() => /更新/.test(document.querySelector('.msg').textContent));
+    assert.equal(await text('.profile h1'), NEW);
+    /* The account's own screen has the same box, under a button that says what it does. */
+    assert.equal(await text('.rowbtns .rename'), '名前を編集');
+    await page.click('.rowbtns .rename');
+    assert.equal(await page.inputValue('dialog.name-box input'), NEW);
+    await page.click('dialog.name-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await text('.profile h1'), NEW);
+    /* X's name is had back with a button; a name left empty is X's name too. */
+    await go('#/favs');
+    await page.click('.idol.fav .rename');
+    assert.equal(await page.inputValue('dialog.name-box input'), NEW);
+    assert.equal(await text('dialog.name-box .reset'), 'X の名前に戻す');
+    await page.click('dialog.name-box .reset');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.deepEqual(await page.locator('.idol.fav .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);
+    await page.click('.idol.fav .rename');
+    await page.fill('dialog.name-box input', '推し');
+    await page.press('dialog.name-box input', 'Enter');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await text('.idol.fav .name'), '推し');
+    await page.click('.idol.fav .rename');
+    await page.fill('dialog.name-box input', '   ');
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await text('.idol.fav .name'), 'ほしぞらパレット');
+  });
+
   await step('the settings: the day and the time of each reminder are chosen and kept; the words the owner asked for', async () => {
     await go('#/settings');
     assert.doesNotMatch(await text('#main'), /サーバー|送信/);

@@ -22,11 +22,35 @@ export const CHEV = 'M6 9l6 6 6-6';
 export const LEFT = 'M15 6l-6 6 6 6';
 export const RIGHT = 'M9 6l6 6-6 6';
 export const CROSS = 'M6 6l12 12M18 6L6 18';
+export const PEN = 'M4 20h4L19.5 8.5l-4-4L4 16v4zM13.5 6.5l4 4';
 export const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z';
 export const CAL = 'M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5v-10A2.5 2.5 0 0 1 6 5zM3.5 10h17M8 3v4M16 3v4';
 
 /* A question with two answers, in the app's own language (the phone's own boxes speak the phone's).
    → true when the reader agrees. */
+/* A name asked for in a box. Resolves to what was written; to '' when the reader asks for the name that
+   was there before any of theirs (reset); to null when the box was closed without a word. */
+export function nameBox({ title, lead, value, save, cancel, reset }) {
+  const probe = document.createElement('dialog');
+  if (typeof probe.showModal !== 'function') return Promise.resolve(window.prompt(title + '\n' + lead, value));
+  return new Promise(done => {
+    let out = null;
+    const field = h('input', { type: 'text', name: 'label', value, maxlength: '400', 'aria-label': title, autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'done' });
+    const close = v => { out = v; box.close(); };
+    /* Enter saves, but not the Enter that chooses a word while Japanese is being typed. */
+    field.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); close(field.value); } });
+    const box = h('dialog', { class: 'ask-box name-box' },
+      h('h2', { text: title }), h('p', { text: lead }), field,
+      h('div', { class: 'links' },
+        reset ? h('button', { class: 'btn small ghost reset', type: 'button', text: reset, onclick: () => close('') }) : null,
+        h('button', { class: 'btn small ghost', type: 'button', value: 'no', text: cancel, onclick: () => close(null) }),
+        h('button', { class: 'btn small save', type: 'button', value: 'yes', text: save, onclick: () => close(field.value) })));
+    box.addEventListener('close', () => { box.remove(); done(out); });
+    document.body.append(box);
+    box.showModal();
+    field.focus();
+  });
+}
 export function confirmBox(message, yes, no, danger) {
   const probe = document.createElement('dialog');
   if (typeof probe.showModal !== 'function') return Promise.resolve(window.confirm(message));

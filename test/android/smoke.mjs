@@ -125,6 +125,8 @@ const item = (h, id, found, words) => ({
   src: { h, post: `https://x.com/${h}/status/${id}`, at: new Date().toISOString(), text: '（試験用の、架空の投稿です）\n' + words, ticket: '', link: '', pics: [] },
 });
 const D1 = day(2), D2 = day(5);
+/* The name the reader gives a favourite in the test: emoji of one part and of several. */
+const NAME = '🌟ほしぞら👩‍🎤';
 const backup = {
   format: 'eventbook-backup', version: 1, exportedAt: new Date().toISOString(), app: 'smoke',
   accounts: [{ h: 'sample_idol', name: 'ほしぞらパレット', added: day(0) }, { h: 'sample_actor', name: '森野さんぷる', added: day(0) }],
@@ -194,13 +196,21 @@ try {
     await go('#/favs');
     await waitFor('.idol .name', /ほしぞらパレット/);
     assert.equal(await count('.idol'), 2);
+    /* A favourite's name is rewritten, emoji and all: it is the name shown, and it goes into the
+       phone's own storage (seen again below, after the app was stopped). */
+    await click('.idol.fav .rename');
+    await waitFor('dialog.name-box input');
+    await fill('dialog.name-box input', NAME);
+    await click('dialog.name-box .save');
+    assert.equal(await waitFor('.idol.fav .name', /ほしぞら👩/), NAME);
+    await shot('03-favourites');
     await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('#main details.ev h3'), 'サンプルフェス 冬の陣');
     /* The event in its box: the link to its post on X beside its day; no picture of a post anywhere. */
     assert.equal(await page(() => document.querySelector('#main .box .dayhead .xlink').getAttribute('href')), 'https://x.com/sample_idol/status/1001');
     assert.equal(await text('#main details.ev .place'), '新宿BLAZE・東京');
     /* The chosen day at a glance, above its event: how many, where (no prefecture), whose. */
-    assert.deepEqual([await text('#main .daysum .count'), await text('#main .daysum .places'), await text('#main .daysum .names')], ['1件', '新宿BLAZE', 'ほしぞらパレット']);
+    assert.deepEqual([await text('#main .daysum .count'), await text('#main .daysum .places'), await text('#main .daysum .names')], ['1件', '新宿BLAZE', NAME]);
     assert.equal(await count('img'), 0);
     await shot('03-calendar');
   });
@@ -237,6 +247,7 @@ try {
     await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('#main details.ev h3'), '直した題名');
     assert.equal(await count('#main details.ev .tags .hand'), 1);
+    assert.equal(await text('#main .daysum .names'), NAME);                 // the name the reader gave, emoji whole, out of the phone's storage
     await click('#main details.ev summary');
     assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*『直した題名』[\s\S]*START 18:30/);
     assert.equal(await text('details.ev[open] .memo .label .hand'), '編集済み');
