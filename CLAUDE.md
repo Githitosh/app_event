@@ -167,8 +167,8 @@ on the favourites' screen (the pen beside each) and on the account's own screen.
 (`label` on the account, `src/lib/names.mjs`: one line, forty letters as the eye sees them, an emoji never
 cut in two) is the one shown everywhere: whatever shows a favourite's name asks `nameOf` / `shownName`
 (`src/app/core.mjs`), never `name` itself. The name X gives stays beside it (`name`, read again with
-the posts, never written over the reader's), an event is still found by it, and it is had back with a
-button or by leaving the name empty.
+the posts, never written over the reader's), an event is still found by it, and it is had back with
+「Xから取得」 (below) or by leaving the name empty.
 
 An event can be written in by hand (the owner asked for it, 2026-12-01): under the calendar is a button
 that adds one for the day chosen, and in its fields whose it is, is chosen among the favourites (or
@@ -237,6 +237,16 @@ with no connection. The reader's own photo stands in its place; so does a colour
 letter on that colour: let go again, the account's picture is back). The terms and the privacy policy
 say that the icon is fetched and shown, and whose it is; the store's notes say it too. No real
 account's picture is in the store's pictures: the accounts there are made up, and have none.
+
+In the box 「名前とアイコンを編集」 of an account of X stands the button 「Xから取得」 (the owner asked for it,
+2026-12-02), beside the two that close the box, in the place of the one that had X's name back
+(「X の名前に戻す」). Pressed, the account is read again, now (`read` and `keep` in `src/app/core.mjs`, as
+「最新の情報に更新」 does: one read, through the readers, of an account the reader named), its picture is
+fetched if X has another one (`faceNow`), and the box is set to what X has: the account's name there and
+its own picture; the reader's own name, photo and colour are let go. Like all else in the box that is
+kept when the box is saved; what was read of the account is kept as it is read. With no connection, or
+when the account cannot be read, the box says so (in the box itself: a passing message would stand
+behind it) and nothing in it changes. An account of the reader's own has no such button.
 
 Under a day's number of events stand the round pictures of the favourites whose events are on it, small
 (the owner asked for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each

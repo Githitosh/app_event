@@ -41,7 +41,10 @@ test('the only addresses that are asked are in lib/readers.mjs; the picture host
       assert.match(code, /letters\(picture\(p\.url, 'medium'\)\)/);
       assert.match(code, /const from = portrait\(url\);\n  if \(DEMO \|\| !S\.agreed \|\| !from \|\| !has\(hdl\) \|\| isOwn\(hdl\)\) return;/);
       assert.match(code, /faceJobs\.push\(\{ h: hdl, from \}\)/);
-      assert.match(code, /await fetch\(job\.from, \{ mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' \}\)/);
+      /* (the one place that fetches an account's picture lets nothing through but an address portrait() made;
+         the reader who asks for the picture at once, with 「Xから取得」, asks through the same place) */
+      assert.match(code, /if \(portrait\(from\) !== from\) return '';\n    let pic = '';\n    try \{\n      const res = await fetch\(from, \{ mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' \}\)/);
+      assert.match(code, /const k = key\(hdl\), from = portrait\(\(S\.cache\[k\] \|\| \{\}\)\.face\);\n  if \(DEMO \|\| !S\.agreed \|\| !from \|\| !has\(hdl\) \|\| isOwn\(hdl\)\) return;/);
       continue;
     }
     assert.equal(fetched, false, name + ' asks the network');

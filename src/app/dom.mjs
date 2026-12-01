@@ -28,10 +28,11 @@ export const CAL = 'M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10A2.5 2.5 0 0 1 18 20H6a2.5 2
 
 /* A question with two answers, in the app's own language (the phone's own boxes speak the phone's).
    → true when the reader agrees. */
-/* A name asked for in a box. Resolves to what was written; to '' when the reader asks for the name that
-   was there before any of theirs (reset); to null when the box was closed without a word. `more`: what
-   else is chosen in the box, under the name (the colour and the photo of a favourite's round picture). */
-export function nameBox({ title, lead, value, save, cancel, reset, more }) {
+/* A name asked for in a box. Resolves to what was written (the field is named `label`), or to null
+   when the box was closed without a word. `more`: what else is chosen in the box, under the name (the
+   colour and the photo of a favourite's round picture). `aside`: a button of the caller's own, beside
+   the two that close the box (it does not close it). */
+export function nameBox({ title, lead, value, save, cancel, aside, more }) {
   const probe = document.createElement('dialog');
   if (typeof probe.showModal !== 'function') return Promise.resolve(window.prompt(title + '\n' + lead, value));
   return new Promise(done => {
@@ -44,7 +45,7 @@ export function nameBox({ title, lead, value, save, cancel, reset, more }) {
     const box = h('dialog', { class: 'ask-box name-box' },
       head, h('p', { text: lead }), field, more || null,
       h('div', { class: 'links' },
-        reset ? h('button', { class: 'btn small ghost reset', type: 'button', text: reset, onclick: () => close('') }) : null,
+        aside || null,
         h('button', { class: 'btn small ghost', type: 'button', value: 'no', text: cancel, onclick: () => close(null) }),
         h('button', { class: 'btn small save', type: 'button', value: 'yes', text: save, onclick: () => close(field.value) })));
     box.addEventListener('close', () => { box.remove(); done(out); });

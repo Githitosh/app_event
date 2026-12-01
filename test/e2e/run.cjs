@@ -554,7 +554,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForSelector('dialog.name-box[open]');
     assert.equal(await page.inputValue('dialog.name-box input'), 'ほしぞらパレット');
     assert.match(await text('dialog.name-box'), /名前とアイコンを編集[\s\S]*絵文字も使えます[\s\S]*X の名前：ほしぞらパレット/);
-    assert.equal(await page.locator('dialog.name-box .reset').count(), 0);                       // nothing of the reader's to take back yet
+    assert.equal(await text('dialog.name-box .links .fromx'), 'Xから取得');                       // an account of X can be set to what X has (below)
     await page.fill('dialog.name-box input', '  🌟ほしぞら👩‍🎤✨  ');
     await shot('10-name-box');
     await page.click('dialog.name-box .save');
@@ -594,12 +594,20 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('dialog.name-box button[value="no"]');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.equal(await text('.profile h1'), NEW);
-    /* X's name is had back with a button; a name left empty is X's name too. */
+    /* X's name is had back with 「Xから取得」 (the owner asked for the button, 2026-12-02): the account is
+       read again, now, and the box is set to what X has. It is kept when the box is saved, as all else
+       in the box. A name left empty is X's name too. */
     await go('#/favs');
     await page.click('.idol.fav .rename');
     assert.equal(await page.inputValue('dialog.name-box input'), NEW);
-    assert.equal(await text('dialog.name-box .reset'), 'X の名前に戻す');
-    await page.click('dialog.name-box .reset');
+    assert.deepEqual([await page.locator('dialog.name-box .reset').count(), await page.locator('dialog.name-box .links > *').allInnerTexts()], [0, ['Xから取得', '戻る', '保存']]);
+    const readAgain = net.asked.length;
+    await page.click('dialog.name-box .fromx');
+    await page.waitForFunction(() => document.querySelector('dialog.name-box input[name="label"]').value === 'ほしぞらパレット');
+    assert.deepEqual(net.asked.slice(readAgain), ['api.fxtwitter.com/2/profile/sample_idol/statuses']);
+    assert.deepEqual([await page.locator('dialog.name-box .said').isVisible(), await page.getAttribute('dialog.name-box .fromx', 'aria-disabled')], [false, 'false']);
+    assert.deepEqual(await page.locator('.idol.fav .name').allInnerTexts(), [NEW, '森野さんぷる']);   // not kept before the box is saved
+    await page.click('dialog.name-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.deepEqual(await page.locator('.idol.fav .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);
     await page.click('.idol.fav .rename');
@@ -806,7 +814,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const first = await page.getAttribute(row + ' .av', 'style');
     await page.click(row + ' .rename');
     await page.waitForSelector('dialog.name-box');
-    assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues .dot').count(), await page.locator('dialog.name-box .hues .dot[aria-pressed="true"]').count(), await page.locator('dialog.name-box .reset').count()],
+    assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues .dot').count(), await page.locator('dialog.name-box .hues .dot[aria-pressed="true"]').count(), await page.locator('dialog.name-box .fromx').count()],
       ['名前とアイコンを編集', 12, 0, 0]);
     await page.click('dialog.name-box .dot[data-hue="216"]');
     await page.click('dialog.name-box button[value="no"]');
@@ -1111,7 +1119,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* Kept as a favourite: its picture is fetched from X's picture host, once, and is its round picture. */
     await page.click('.result .rowbtns button');
     await go('#/favs');
-    const row = '.idol.fav:has-text("かおのあるひと")';
+    const row = '.idol.fav:has(a.main[href="#/account/sample_face"])';              // (by its @name: the reader gives it another name below)
     await page.waitForSelector(row + ' .av.photo');
     const face = await pictureIn(row + ' .av');
     assert.ok(face && face.length < 40000, 'a small picture, kept as a data: address');
@@ -1159,17 +1167,48 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await pictureIn('dialog.name-box .photo .face .av'), face);
     await kept();
     assert.equal(await pictureIn(row + ' .av'), face);
+    /* 「Xから取得」 (the owner asked for it, 2026-12-02). The reader has given the favourite a name and a
+       photo of their own; meanwhile the account has another picture on X. The button reads the account
+       again, now, and sets the box to what X has: its name there and its picture as it is now. The
+       reader's own name and photo are let go when the box is saved, and not before. */
+    await box();
+    await page.fill('dialog.name-box input[name="label"]', 'じぶんの呼び名');
+    await page.setInputFiles('dialog.name-box input[type="file"]', { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(await made(['#00c000']), 'base64') });
+    await page.waitForSelector('dialog.name-box .photo .fit:not([hidden]) .stage');
+    await kept();
+    assert.deepEqual([await text(row + ' .name'), await pictureIn(row + ' .av')], ['じぶんの呼び名', own]);
+    const FACE2 = 'pbs.twimg.com/profile_images/1234567890/newFACE99_200x200.jpg';
+    FACES.sample_face = 'https://' + FACE2;
+    net.face = Buffer.from(await made(['#008080', '#f08000']), 'base64');
+    await box();
+    assert.deepEqual(await page.locator('dialog.name-box .links > *').allInnerTexts(), ['Xから取得', '戻る', '保存']);
+    await page.click('dialog.name-box .fromx');
+    await page.waitForFunction(() => document.querySelector('dialog.name-box input[name="label"]').value === 'かおのあるひと' && !!document.querySelector('dialog.name-box .photo .face .av.photo') && document.querySelector('dialog.name-box .fromx').getAttribute('aria-disabled') === 'false');
+    const newer = await pictureIn('dialog.name-box .photo .face .av');
+    assert.ok(newer && newer !== face && newer !== own, 'the picture X has now');
+    assert.deepEqual([askedOfHost(), await page.locator('dialog.name-box .photo .fit').isVisible(), await page.locator('dialog.name-box .hues').isVisible(), await page.locator('dialog.name-box .said').isVisible()], [[FACE, FACE2], false, true, false]);
+    assert.deepEqual([await text(row + ' .name'), await pictureIn(row + ' .av')], ['じぶんの呼び名', own]);   // not kept before the box is saved
+    await kept();
+    assert.deepEqual([await text(row + ' .name'), await pictureIn(row + ' .av'), await text(row + ' .handle')], ['かおのあるひと', newer, '@sample_face・更新 12:00']);
     /* Kept on the device: it is there with no connection, and is not asked for again while the account
-       has the same picture on X. */
+       has the same picture on X. With no connection 「Xから取得」 says so, in the box, and nothing changes. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await connection(false);
     await page.reload();
     await page.waitForSelector('.hero h1');
     await go('#/favs');
-    assert.equal(await pictureIn(row + ' .av'), face);
+    assert.equal(await pictureIn(row + ' .av'), newer);
+    await box();
+    await page.fill('dialog.name-box input[name="label"]', 'オフラインの名前');
+    await page.click('dialog.name-box .fromx');
+    assert.deepEqual([await text('dialog.name-box .said'), await page.locator('dialog.name-box .said').evaluate(x => x.classList.contains('bad')), await page.inputValue('dialog.name-box input[name="label"]'), await pictureIn('dialog.name-box .photo .face .av')],
+      ['通信できませんでした。電波の状態を確かめて、もう一度お試しください。', true, 'オフラインの名前', newer]);
+    await page.click('dialog.name-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     await connection(true);
     await page.waitForTimeout(500);
-    assert.deepEqual(askedOfHost(), [FACE]);
+    assert.deepEqual(askedOfHost(), [FACE, FACE2]);
+    FACES.sample_face = 'https://' + FACE;
     /* (taken out of the favourites again: its picture goes with it) */
     await page.click(row + ' .rm:not(.rename)');
     await page.click('dialog.ask-box button[value="yes"]');

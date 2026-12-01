@@ -221,7 +221,7 @@ export const photoFor = hdl => S.pics[key(hdl)] || '';
 const faceOf = v => (v && typeof v === 'object' && typeof v.from === 'string' && portrait(v.from) === v.from
   ? { from: v.from, pic: photoOf(v.pic), done: v.done === true && !!photoOf(v.pic), tried: Number.isFinite(v.tried) ? v.tried : 0 } : null);
 export const faceFor = hdl => { const f = S.faces[key(hdl)]; return (f && f.pic) || ''; };
-const faceJobs = [];
+const faceJobs = [], facing = new Map();
 let faceBusy = false;
 function wantFace(hdl, url) {
   const from = portrait(url);
@@ -230,6 +230,30 @@ function wantFace(hdl, url) {
   if (had && had.from === from && (had.done || Date.now() - (had.tried || 0) < DAY)) return;
   if (!faceJobs.some(j => key(j.h) === key(hdl))) faceJobs.push({ h: hdl, from });
   fetchFaces();
+}
+/* One account's picture, fetched and made small. Only an address that readers.mjs made is asked for.
+   What was kept before stays when the picture cannot be had. (One fetch for an account at a time: who
+   asks while it is on the way gets the same answer.) */
+function fetchFace(hdl, from) {
+  const k = key(hdl);
+  if (facing.has(k)) return facing.get(k);
+  const going = (async () => {
+    if (portrait(from) !== from) return '';
+    let pic = '';
+    try {
+      const res = await fetch(from, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const got = res.ok ? await photoOpen(await res.blob()) : null;
+      if (got) pic = photoCut(got, fitPhoto(got.w, got.h), PHOTO_SIDE, PHOTO_MOST);
+    } catch (e) { /* not this time: the picture kept before stays, and it is asked for again in a day */ }
+    if (!has(hdl)) return '';
+    const had = S.faces[k];
+    S.faces[k] = pic ? { from, pic, done: true, tried: Date.now() } : { from, pic: (had && had.pic) || '', done: false, tried: Date.now() };
+    save();
+    if (pic) { dirty.now = true; hooks.redraw(false); }
+    return pic;
+  })().finally(() => facing.delete(k));
+  facing.set(k, going);
+  return going;
 }
 /* One at a time, and nothing while the phone has no connection (the pictures still wanted are asked
    for when it is back: picturesWaiting). */
@@ -240,20 +264,22 @@ async function fetchFaces() {
     while (faceJobs.length && S.online) {
       const job = faceJobs.shift();
       if (!has(job.h)) continue;
-      let pic = '';
-      try {
-        const res = await fetch(job.from, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
-        const got = res.ok ? await photoOpen(await res.blob()) : null;
-        if (got) pic = photoCut(got, fitPhoto(got.w, got.h), PHOTO_SIDE, PHOTO_MOST);
-      } catch (e) { /* not this time: the picture kept before stays, and it is asked for again in a day */ }
-      if (!has(job.h)) continue;
-      const had = S.faces[key(job.h)];
-      S.faces[key(job.h)] = pic ? { from: job.from, pic, done: true, tried: Date.now() } : { from: job.from, pic: (had && had.pic) || '', done: false, tried: Date.now() };
-      save();
-      if (pic) { dirty.now = true; hooks.redraw(false); }
+      await fetchFace(job.h, job.from);
       if (faceJobs.length) await sleep(GAP);
     }
   } finally { faceBusy = false; }
+}
+/* The account's picture as X has it now, at once: for the reader who asks for it (「Xから取得」 in the
+   box of a favourite's name and icon; the account was read just before, so the address is the newest).
+   Answers when the picture is on the device, or could not be had. */
+export async function faceNow(hdl) {
+  const k = key(hdl), from = portrait((S.cache[k] || {}).face);
+  if (DEMO || !S.agreed || !from || !has(hdl) || isOwn(hdl)) return;
+  const had = S.faces[k];
+  if (had && had.from === from && had.done && !facing.has(k)) return;
+  const waiting = faceJobs.findIndex(j => key(j.h) === k);
+  if (waiting >= 0) faceJobs.splice(waiting, 1);
+  await fetchFace(hdl, from);
 }
 export function setPhoto(hdl, photo) {
   if (!has(hdl)) return;

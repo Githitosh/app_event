@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, listOf, pastEvents, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -752,13 +752,46 @@ async function editName(a) {
   const more = [hues,
     h('div', { class: 'photo', role: 'group', 'aria-label': t('favs.photo') }, h('span', { text: t('favs.photo') }), fit, face,
       h('button', { class: 'btn small ghost pick', type: 'button', text: t('favs.photo.pick'), onclick: pick }), drop, file, bad)];
+  /* 「Xから取得」 (the owner asked for it, 2026-12-02): the account is read again, now, and the box is set
+     to what X has: the account's name there, and its own picture (the reader's photo and the colour
+     chosen are let go; the picture is fetched if X has another one). Like all else in the box it is
+     kept when the box is saved; what was read of the account (its posts, its name on X) is kept as it
+     is read. With no connection, or when the account cannot be read, the box says so, and nothing in it
+     changes. It stands in the place of the button that had X's name back: this one has it back too, and a
+     name left empty is X's name as before. An account of the reader's own has no such button. */
+  const lead = () => t('favs.rename.lead', NAME_MOST) + (!a.own && a.name ? '\n' + t('favs.rename.given', a.name) : '');
+  const said = h('p', { class: 'msg said', hidden: true });
+  const say = (text, wrong) => { said.textContent = text || ''; said.hidden = !text; said.classList.toggle('bad', !!wrong); };
+  let asked = false;
+  const fromX = a.own ? null : h('button', { class: 'btn small ghost fromx', type: 'button', text: t('favs.fromx'), onclick: async () => {
+    if (fromX.getAttribute('aria-disabled') === 'true') return;
+    if (!S.online) return say(t('why.offline'), true);
+    fromX.setAttribute('aria-disabled', 'true');
+    say(t('account.reading'));
+    try {
+      keep(await read(a.h));
+      rebuild(); save(); hooks.status();
+      asked = true;
+      await faceNow(a.h);
+      photo = ''; fresh = null; hue = null; bad.hidden = true;
+      const box = fromX.closest('dialog');
+      if (box) {
+        const field = box.querySelector('input[name="label"]'), words = box.querySelector('h2 + p');
+        if (field) field.value = a.name || '';
+        if (words) words.textContent = lead();
+      }
+      draw(); say('');
+    } catch (e) { say(why(e), true); }
+    fromX.setAttribute('aria-disabled', 'false');
+  } });
+  more.push(said);
   /* A picture pasted while the box is open is taken as one chosen. */
   const pasted = ev => { const f = [...((ev.clipboardData || {}).files || [])].find(x => /^image\//.test(x.type)); if (f) { ev.preventDefault(); take(f); } };
   document.addEventListener('paste', pasted);
-  const v = await nameBox({ title: t('favs.edit'), lead: t('favs.rename.lead', NAME_MOST) + (!a.own && a.name ? '\n' + t('favs.rename.given', a.name) : ''), value: shownName(a),
-    save: t('edit.save'), cancel: t('edit.cancel'), reset: a.label ? t('favs.rename.reset') : '', more });
+  const v = await nameBox({ title: t('favs.edit'), lead: lead(), value: shownName(a), save: t('edit.save'), cancel: t('edit.cancel'), aside: fromX, more });
   document.removeEventListener('paste', pasted);
-  if (v == null) return;
+  /* (the box left without saving after the account was read again: the screen behind shows what was read) */
+  if (v == null) { if (asked) { hooks.route(true); hooks.status(); } return; }
   /* (a photo that cannot be written small keeps the picture there was) */
   if (fresh) photo = photoCut(fresh, view, PHOTO_SIDE, PHOTO_MOST) || photo;
   rename(a.h, v); paint(a.h, hue); setPhoto(a.h, photo);
