@@ -55,6 +55,20 @@ test('the terms and the privacy policy are whole in both languages', () => {
       for (const s of page[l].sections) { assert.ok(s.h && s.p.length, name); for (const x of s.p.flat()) assert.equal(typeof x, 'string'); }
     }
   }
+  /* The two languages say the same things in the same order: paragraph for paragraph, list for list. */
+  const shape = page => page.sections.map(s => s.p.map(x => (Array.isArray(x) ? x.length : 'p')));
+  for (const [name, page] of Object.entries(PAGES)) assert.deepEqual(shape(page.ja), shape(page.en), name);
+  /* The owner's wording (AGENTS.md): the risks are named, and of every one of them, as of anything
+     else, the terms say that no responsibility whatsoever is borne. Where things are kept is said
+     plainly: nothing about servers or sending. */
+  const said = { ja: '一切の責任を負いません。まったく責任を負いません。', en: 'bears no responsibility whatsoever' };
+  for (const l of ['ja', 'en']) {
+    const part = n => JSON.stringify(PAGES.terms[l].sections.find(s => s.h.startsWith(n + '.')));
+    assert.ok(PAGES.terms[l].sections.find(s => s.h.startsWith('9.')).p.find(Array.isArray).length >= 12, 'the risks, one by one');
+    assert.ok(part(9).includes(said[l]), 'the risks: ' + l);
+    assert.ok(part(10).includes(said[l]), 'the disclaimer: ' + l);
+    assert.doesNotMatch(JSON.stringify([PAGES.terms[l], PAGES.privacy[l]]), /サーバー|送信|server|sent (?:nowhere|to )/i);
+  }
   const text = l => JSON.stringify([PAGES.terms[l], PAGES.privacy[l]]);
   for (const l of ['ja', 'en']) for (const host of ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com']) assert.ok(text(l).includes(host), host);
 });

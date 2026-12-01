@@ -91,7 +91,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.welcome a[href="#/terms"]');
     assert.equal(await text('.legal h1'), '利用規約');
     assert.match(await text('.legal'), /api\.fxtwitter\.com/);
-    assert.match(await text('.legal'), /8\. 免責事項[\s\S]*開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いません。まったく責任を負いません。/);
+    /* The risks are named, and for every one of them, and for anything else, no responsibility is borne. */
+    assert.match(await text('.legal'), /9\. 想定されるリスク[\s\S]*読み違い・読み落とし[\s\S]*外部サービスの停止・変更[\s\S]*データの消失・破損[\s\S]*どのような場合も、開発者は一切の責任を負いません。まったく責任を負いません。/);
+    assert.match(await text('.legal'), /10\. 免責事項[\s\S]*開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いません。まったく責任を負いません。/);
+    assert.equal(await page.locator('.legal h2').count(), 16);
     assert.doesNotMatch(await text('.legal'), /サーバー|送信/);
     await page.click('.back');
     await go('#/favs');                                   // any address is the first screen until then
@@ -376,7 +379,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('#set-about a[href="#/how"]');
     assert.equal(await text('.legal h1'), 'App');
     await go('#/terms');
-    assert.match(await text('.legal'), /The developer bears no responsibility whatsoever for anything in connection with the App\. None at all\./);
+    assert.match(await text('.legal'), /9\. Risks[\s\S]*in any case not named here, the developer bears no responsibility whatsoever\. None at all\./);
+    assert.match(await text('.legal'), /10\. Disclaimer[\s\S]*The developer bears no responsibility whatsoever for anything in connection with the App\. None at all\./);
     await go('#/settings');
     await page.click('#set-lang button[data-value="ja"]');
     await page.click('#set-about a[href="#/how"]');
