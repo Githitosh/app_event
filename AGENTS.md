@@ -69,6 +69,16 @@ without asking. What the app adds works on the device alone: it remembers that a
 (and says when the event has changed since), keeps a list of events to hand over later when the link was
 pressed with no connection, and writes calendar files (`src/lib/ics.mjs`).
 
+At the foot of the calendar's screen is a box that hands many events over at once (the owner asked for
+it, 2026-12-01: 「まとめてGoogleカレンダーに追加」). A period is chosen (from today to thirty days on,
+until the reader chooses), and its events are written as one calendar file, which Google Calendar's own
+import reads in at once (on a computer: Settings, Import & export). Under the file's button every event
+of the period has its link to Google's page, one by one: that is the way on a phone. What is handed over
+is marked, as with the link, and is left out of the next file unless the reader asks for it. The app
+still signs in nowhere and asks Google nothing: it does not write into a calendar itself, and it does
+not read one (the owner asked about reading and about a sync the same day, and put them aside when told
+what they need). Either needs Google's API and a sign-in: the owner's decision, as said above.
+
 ## An event on the screen: the owner's choices (2026-11-30)
 
 As on the web page, and to be kept in step with it. Each event has a box of its own: its day as the

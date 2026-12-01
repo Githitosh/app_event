@@ -42,11 +42,12 @@ const dayTags = d => [
 
 /* ---------- handing events over ---------- */
 /* Events as a calendar file, made here and handed to wherever the reader chooses. No connection needed. */
-export async function calendarFile(events, name) {
-  if (!events.length) return toast(t('ics.none'));
+export async function calendarFile(events, name, done = t('ics.done')) {
+  if (!events.length) { toast(t('ics.none')); return 'none'; }
   const text = icsOf(events, { nameOf, labels: LABELS[lang()], name: t('ics.name') });
   const r = await native.shareFile({ name, mime: 'text/calendar', text, title: t('ics.name') });
-  if (r === 'saved' || r === 'shared') toast(t('ics.done')); else if (r === 'failed') toast(t('share.failed'));
+  if (r === 'saved' || r === 'shared') toast(done); else if (r === 'failed') toast(t('share.failed'));
+  return r;
 }
 /* The link to Google's own page for making an event was pressed. The page opens by itself (it is a
    plain link); here the app remembers that the event was handed over, and as what, so that it can say
@@ -243,6 +244,54 @@ function ownEditor(e, google) {
   closed();
   return box;
 }
+/* ---------- many events to Google Calendar at once ---------- */
+/* At the foot of the calendar (the owner asked for it, 2026-12-01): a period is chosen, and its events
+   are written as one calendar file, which Google Calendar's own import reads in at once (on a
+   computer: Settings, Import & export). The app signs in nowhere and asks Google nothing, so it does
+   not write into a calendar itself. Under the file's button every event of the period has its link to
+   Google's page, one by one: that is the way on a phone. What is handed over is marked, as with the
+   link, and is left out of the next file unless the reader asks for it.
+   The period, and whether the box is open, are kept while the app is open: the screen is drawn again
+   when an event is handed over. Its pieces have names of their own (not the names of an event's
+   form): it stands on the same screen as the events. */
+const bulk = { from: '', to: '', all: false, open: false };
+function bulkBox() {
+  if (!bulk.from || bulk.from < S.today) { bulk.from = S.today; bulk.to = addDays(S.today, 30); }
+  if (bulk.to < bulk.from) bulk.to = bulk.from;
+  const body = h('div', { class: 'in' });
+  const draw = () => {
+    const list = S.events.filter(e => e.date <= bulk.to && (e.until || e.date) >= bulk.from);
+    const done = list.filter(sentOf).length, chosen = bulk.all ? list : list.filter(e => !sentOf(e));
+    const day = (name, label) => h('label', null, h('span', { text: label }), h('input', { type: 'date', name, value: bulk[name], min: S.today, onchange: ev => {
+      const v = ev.target.value;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { bulk[name] = v < S.today ? S.today : v; if (bulk.to < bulk.from) bulk[name === 'from' ? 'to' : 'from'] = bulk[name]; }
+      draw();
+    } }));
+    body.replaceChildren(...[
+      h('p', { class: 'note', text: t('bulk.lead') }),
+      h('div', { class: 'period' }, day('from', t('bulk.from')), day('to', t('bulk.to'))),
+      h('p', { class: 'count num', text: t('bulk.count', list.length, done) }),
+      done ? h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'all', checked: bulk.all, onchange: ev => { bulk.all = ev.target.checked; draw(); } }), h('span', { text: t('bulk.all') })) : null,
+      h('div', { class: 'go' }, h('button', { class: 'btn small file', type: 'button', disabled: !chosen.length, text: t('bulk.file', chosen.length), onclick: async () => {
+        const r = await calendarFile(chosen, `events-${bulk.from}_${bulk.to}.ics`, t('bulk.done', chosen.length));
+        if (r !== 'saved' && r !== 'shared') return;
+        for (const e of chosen) { const sig = signature(e); for (const k of keysOf(e)) { S.gcal.sent[k] = { at: Date.now(), sig }; delete S.gcal.later[k]; } }
+        save(); hooks.route(true);
+      } })),
+      list.length ? [
+        h('p', { class: 'each', text: t('bulk.each') }), h('p', { class: 'note', text: t('bulk.phone') }),
+        h('div', { class: 'box' }, list.map(e => h('div', { class: 'idol later' },
+          h('div', { class: 'main' }, h('div', { class: 't' }, h('div', { class: 'name', text: titleOf(e) }),
+            h('div', { class: 'handle num', text: [W.mdw(showDay(e, bulk.from)), e.venue, sentOf(e) ? t('ev.sent') : waiting(e) ? t('ev.later') : ''].filter(Boolean).join('・') }))),
+          h('div', { class: 'links' }, googleFor(e))))),
+      ] : null,
+    ].flat(Infinity).filter(Boolean));
+  };
+  draw();
+  return h('details', { class: 'box bulk', id: 'bulk', open: bulk.open, ontoggle: ev => { bulk.open = ev.currentTarget.open; } },
+    h('summary', null, h('span', { text: t('bulk.title') }), icon(CHEV, 'chev')), body);
+}
+
 /* The button under the calendar, and the fields it opens: a new event for the day chosen. */
 function ownAdder() {
   const box = h('div', { class: 'adder' });
@@ -470,6 +519,8 @@ export function calendar(params) {
     t('cal.holidays.' + region()) ? h('p', { class: 'note cal-note', text: t('cal.holidays.' + region()) }) : null,
     DEMO ? null : ownAdder(),
     head, list,
+    /* The last thing on the screen: many events handed to Google Calendar at once. */
+    DEMO ? null : bulkBox(),
   ];
 }
 

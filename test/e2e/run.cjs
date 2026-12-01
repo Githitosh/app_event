@@ -633,6 +633,59 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('.idol:has-text("友だちとライブ")').count(), 0);            // it is not among the events "put away": it is gone
   });
 
+  await step("the calendar's foot: a period's events go to Google Calendar at once, as one calendar file; each has its own link too", async () => {
+    await go('#/calendar');
+    /* The last thing on the screen (the owner asked for it there, 2026-12-01), closed until it is pressed. */
+    assert.equal(await page.evaluate(() => document.getElementById('main').lastElementChild.id), 'bulk');
+    assert.equal(await page.locator('#bulk[open]').count(), 0);
+    await page.click('#bulk > summary');
+    assert.equal(await text('#bulk > summary'), 'まとめてGoogleカレンダーに追加');
+    const period = async () => [await page.inputValue('#bulk input[name="from"]'), await page.inputValue('#bulk input[name="to"]')];
+    const rows = () => page.locator('#bulk .idol .name').allInnerTexts();
+    const said = async () => [await text('#bulk .count'), await text('#bulk .file'), await page.locator('#bulk .file').isDisabled()];
+    /* From today to thirty days on, until the reader chooses. What was handed over before is counted,
+       and left out of the file unless the reader asks for it. */
+    assert.deepEqual(await period(), ['2026-12-01', '2026-12-31']);
+    assert.deepEqual(await said(), ['この期間の予定：3件（うち追加済み 1件）', '2件をまとめて書き出す（.ics）', false]);
+    assert.deepEqual(await rows(), ['直した題名', 'さんぷるの森', 'ほしぞらの夜']);
+    assert.match(await text('#bulk .idol:has-text("直した題名") .handle'), /12月5日\(土\)・新宿BLAZE 2F・カレンダーに追加済み/);
+    await page.check('#bulk .check input');
+    assert.deepEqual(await said(), ['この期間の予定：3件（うち追加済み 1件）', '3件をまとめて書き出す（.ics）', false]);
+    await page.uncheck('#bulk .check input');
+    /* A period is chosen: only its events (a run that reaches into it too). An end before the
+       beginning brings the beginning with it; a period with no event has nothing to write. */
+    await page.fill('#bulk input[name="from"]', '2026-12-08');
+    assert.deepEqual([await rows(), await said()], [['さんぷるの森', 'ほしぞらの夜'], ['この期間の予定：2件', '2件をまとめて書き出す（.ics）', false]]);
+    assert.equal(await page.locator('#bulk .check').count(), 0);
+    await page.fill('#bulk input[name="to"]', '2026-12-06');
+    assert.deepEqual([await period(), await rows(), await said()], [['2026-12-06', '2026-12-06'], [], ['この期間の予定：0件', '0件をまとめて書き出す（.ics）', true]]);
+    await page.fill('#bulk input[name="to"]', '2026-12-15');
+    await page.fill('#bulk input[name="from"]', '2026-12-15');
+    assert.deepEqual([await period(), await rows()], [['2026-12-15', '2026-12-15'], ['さんぷるの森']]);
+    /* One file for the period's events; each is marked as handed over, and the box stays open. */
+    await page.fill('#bulk input[name="from"]', '2026-12-08');
+    await page.fill('#bulk input[name="to"]', '2026-12-25');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#bulk .file')]);
+    assert.equal(download.suggestedFilename(), 'events-2026-12-08_2026-12-25.ics');
+    const ics = (await fileOf(download)).replace(/\r\n /g, '');
+    assert.deepEqual(ics.match(/^SUMMARY:.*$/gm).map(l => l.trim()), ['SUMMARY:さんぷるの森', 'SUMMARY:ほしぞらの夜']);
+    await page.waitForFunction(() => /うち追加済み 2件/.test(document.querySelector('#bulk .count').textContent));
+    assert.match(await text('.toast'), /2件をカレンダーファイルにしました/);
+    assert.equal(await page.locator('#bulk[open]').count(), 1);
+    assert.deepEqual([await period(), await said()], [['2026-12-08', '2026-12-25'], ['この期間の予定：2件（うち追加済み 2件）', '0件をまとめて書き出す（.ics）', true]]);
+    assert.match(await text('#bulk .idol:has-text("ほしぞらの夜") .handle'), /12月23日\(水\)・渋谷WWW・カレンダーに追加済み/);
+    /* Each event of the period has its link to Google's own page, for a phone. */
+    const link = new URL(await page.locator('#bulk .idol:has-text("ほしぞらの夜") .gcal').getAttribute('href'));
+    assert.deepEqual([link.origin + link.pathname, link.searchParams.get('text')], ['https://calendar.google.com/calendar/r/eventedit', 'ほしぞらの夜']);
+    assert.equal(await text('#bulk .idol:has-text("ほしぞらの夜") .gcal'), 'Googleカレンダーにもう一度追加 ↗');
+    await page.evaluate(() => document.getElementById('bulk').scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => window.scrollBy(0, -70));
+    await shot('11-bulk');
+    /* The mark is on the event itself too. */
+    await page.click('.cal-day[data-day="2026-12-23"]');
+    assert.equal(await text('#main details.ev .tags .cal'), 'カレンダーに追加済み');
+  });
+
   await step('the settings: the day and the time of each reminder are chosen and kept; the words the owner asked for', async () => {
     await go('#/settings');
     assert.doesNotMatch(await text('#main'), /サーバー|送信/);
