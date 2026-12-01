@@ -68,7 +68,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.evaluate(v => { sessionStorage.setItem('__off', v ? '0' : '1'); window.__off = !v; window.dispatchEvent(new Event(v ? 'online' : 'offline')); }, on);
   };
   const text = sel => page.locator(sel).first().innerText();
-  const go = async hash => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(150); };
+  /* The settings' parts are closed until they are pressed (the owner, 2026-12-01). One step below
+     presses them as a reader would; everywhere else the journey opens them all when it goes there. */
+  const unfold = () => page.evaluate(() => { for (const d of document.querySelectorAll('details.fold:not([open])')) d.open = true; });
+  const go = async hash => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(150); if (/^#\/settings/.test(hash)) await unfold(); };
   const step = async (name, run) => { process.stdout.write('· ' + name + ' … '); await run(); console.log('ok'); };
   const fileOf = async download => fs.readFileSync(await download.path(), 'utf8');
   /* SHOTS=<folder>: pictures of the screens along the way (for the eye, and for a store's listing). */
@@ -229,7 +232,22 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
   });
 
   await step('no connection: a calendar file is made on the device; "add to Google Calendar" waits on a list', async () => {
-    await go('#/settings');
+    /* The settings: each part is a box that is opened to be used, closed at first, its name on its bar.
+       A part stays open when the screen is drawn again after a choice made in it. */
+    await page.evaluate(() => { location.hash = '#/settings'; });
+    await page.waitForSelector('details.fold');
+    assert.deepEqual([await page.locator('details.fold').count(), await page.locator('details.fold[open]').count()], [5, 0]);
+    assert.deepEqual(await page.locator('details.fold > summary').allInnerTexts(), ['言語（Language）', 'カレンダー', '通知（リマインダー）', 'データ', 'このアプリについて']);
+    assert.equal(await page.locator('#set-cal .seg').first().isVisible(), false);
+    await page.click('#set-cal > summary');
+    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="sun"]');
+    assert.deepEqual([await page.locator('#set-cal[open]').count(), await page.locator('details.fold[open]').count(), await page.locator('#set-cal button[data-value="sun"].on').count()], [1, 1, 1]);
+    await page.click('#set-cal .setrow:nth-of-type(1) button[data-value="mon"]');
+    await page.click('#set-cal > summary');
+    assert.equal(await page.locator('details.fold[open]').count(), 0);
+    /* The way to the events changed by hand is no part of the settings any more: it is at the foot of today's screen. */
+    await page.click('#set-data > summary');
+    assert.equal(await page.locator('#set-data a[href="#/edits"]').count(), 0);
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#ics-all')]);
     assert.equal(download.suggestedFilename(), 'events-2026-12-01.ics');
     const ics = (await fileOf(download)).replace(/\r\n /g, '');
@@ -387,8 +405,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
        letters (the owner, 2026-12-01). */
     assert.deepEqual(await page.locator('.ask .btn').evaluate(b => { const c = getComputedStyle(b), f = getComputedStyle(document.querySelector('.ask textarea')); return [c.borderTopStyle, c.borderTopWidth, c.borderTopColor === f.borderTopColor, c.borderTopColor, c.fontWeight]; }),
       ['solid', '1px', true, 'rgb(209, 217, 224)', '700']);
-    /* The numbers and the favourites are the last thing on it, under the events: not above them. */
-    assert.deepEqual(await page.evaluate(() => { const m = document.getElementById('main'), foot = m.lastElementChild; return [foot.className, !!foot.querySelector('.stats'), foot.querySelectorAll('.chips .chip').length, m.querySelectorAll('.hero .stats, .hero .chips').length, !!(m.querySelector('.days').compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING)]; }), ['homefoot', true, 2, 0, true]);
+    /* The numbers and the favourites come last on it, under the events and not above them; after them
+       only the way to the events changed by hand (the owner, 2026-12-01). */
+    assert.deepEqual(await page.evaluate(() => { const m = document.getElementById('main'); return [m.lastElementChild.className, m.lastElementChild.previousElementSibling.className]; }), ['tidy', 'homefoot']);
+    assert.deepEqual(await page.evaluate(() => { const m = document.getElementById('main'), foot = m.querySelector('.homefoot'); return [foot.className, !!foot.querySelector('.stats'), foot.querySelectorAll('.chips .chip').length, m.querySelectorAll('.hero .stats, .hero .chips').length, !!(m.querySelector('.days').compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING)]; }), ['homefoot', true, 2, 0, true]);
     assert.deepEqual(await page.locator('.hero > *').evaluateAll(l => l.map(x => x.className.split(' ')[0])), ['date', '', 'ask']);
     assert.match(await text('#main .sec:has(.dayline)'), /12月1日\(火\).*今日.*0件/s);
     /* The heading is the chosen day's (the owner, 2026-12-01): its date, what it is called and how many.
@@ -673,7 +693,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await slide(-220);
     await page.waitForFunction(() => !document.querySelector('.cal-day[data-day="2026-12-27"] .c'));
     assert.deepEqual([await page.locator('dialog.ask-box').count(), await page.locator('#main .swipe').count()], [0, 0]);
-    assert.match(await text('.toast'), /非表示にしました。「設定」→「手で直した予定」で戻せます/);
+    assert.match(await text('.toast'), /非表示にしました。「今日」の画面のいちばん下で戻せます/);
     /* It is among the events put away, by its name, and is brought back from there. */
     await go('#/edits');
     assert.deepEqual(await page.locator('.idol.hidden:has-text("友だちとライブ") .btn').allInnerTexts(), ['表示する', '削除']);
@@ -792,7 +812,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.inputValue('#set-remind input[name="eveAt"]'), '07:15');
   });
 
-  await step('an event is put away and corrections are made: each is taken back apart, in the settings', async () => {
+  await step("an event is put away and corrections are made: each is taken back apart; the foot of today's screen leads there, and clears what was put away", async () => {
     /* Corrected first, then put away: the correction stays under it. */
     await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
     await page.click('details.ev summary');
@@ -846,6 +866,30 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('dialog.ask-box button[value="yes"]');
     await page.waitForFunction(() => !document.querySelector('.idol.hidden'));
     assert.deepEqual(await page.locator('.idol.fixed .name').allInnerTexts(), ['直した題名']);      // the corrections are not touched
+    await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
+    assert.equal(await page.locator('details.ev').count(), 1);
+    /* Put away once more, with the Delete key on its row (what a slide does, for the keys). */
+    await page.focus('details.ev summary');
+    await page.keyboard.press('Delete');
+    await page.waitForSelector('.empty');
+    /* The foot of today's screen (the owner asked for it there, 2026-12-01, out of the settings): the
+       way to the events changed by hand, and the button that brings back at once what was put away. */
+    await go('#/');
+    assert.equal(await page.evaluate(() => document.getElementById('main').lastElementChild.className), 'tidy');
+    assert.match(await text('.tidy .more'), /^手で直した予定（\d+件）›$/);
+    assert.deepEqual([await page.locator('.tidy .more').getAttribute('href'), await text('.tidy .clear-away')], ['#/edits', '非表示をクリア（1件）']);
+    await page.click('.tidy .more');
+    await page.waitForSelector('.idol.hidden');
+    assert.deepEqual([await text('.back'), await text('.tabs a.on span'), await page.locator('.idol.hidden .name').allInnerTexts()], ['‹ 今日', '今日', ['ほしぞらの夜']]);
+    await page.click('.back');
+    await page.waitForSelector('.tidy .clear-away');
+    await page.evaluate(() => document.querySelector('.tidy').scrollIntoView({ block: 'end' }));
+    await shot('12b-today-foot');
+    await page.click('.tidy .clear-away');
+    await page.waitForFunction(() => !document.querySelector('.tidy .clear-away'));
+    assert.match(await text('.toast'), /1件の非表示をクリアしました/);
+    await go('#/edits');
+    assert.deepEqual([await page.locator('.idol.hidden').count(), await page.locator('.idol.fixed .name').allInnerTexts()], [0, ['直した題名']]);
     await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
     assert.equal(await page.locator('details.ev').count(), 1);
   });

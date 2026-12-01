@@ -170,6 +170,8 @@ const WORDS = {
     /* 8. the settings: the language, the calendar, reminders on a chosen day and time. (A browser has no
        reminders, and says so under them: the picture ends above that line.) */
     await go('#/settings');
+    /* The settings' parts are closed until they are pressed: the three the picture is about are opened. */
+    await page.evaluate(() => { for (const id of ['set-lang', 'set-cal', 'set-remind']) { const d = document.getElementById(id); if (d) d.open = true; } });
     await page.evaluate(() => { const note = document.querySelector('#set-remind .note'); if (note) note.textContent = ''; window.scrollTo(0, 0); });
     await shot('settings');
     await context.close();

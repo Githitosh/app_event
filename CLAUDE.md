@@ -94,18 +94,18 @@ corrected by hand, the same words in the memo are corrected with them (`src/lib/
 the memo must not say different things. It goes one way only: the memo rewritten changes the memo alone,
 leaves the row as it was read and does not mark the row as corrected. Only what was really changed is
 kept as a correction. What was corrected and what was put away are taken back apart (in the opened
-event, and in the settings' list of changed events): a correction made before an event was put away
+event, and in the list of events changed by hand): a correction made before an event was put away
 stays under it. The button that puts an event away stands beside the one that opens the editing, not
 among its fields (the owner asked for it there, 2026-12-01): 「非表示」, with a question first.
 
 An event is also put away by sliding its box sideways (the owner asked for it, 2026-12-01: quickly, one
 after another, and as putting away, not as deleting; `slideAway` and `putAway` in `src/app/views.mjs`). Let
 go past a third of its width, the event is put away at once, with no question; the passing message says
-where it is brought back (the settings' list of events put away). Let go sooner, it comes back; a slide
+where it is brought back (the foot of today's screen). Let go sooner, it comes back; a slide
 is not a press, and may begin on the link or a button of the box; with the keys, Delete on the event's
 row does the same. An event of the reader's own is put away like any other, by the button or the slide,
 under the key its marks are kept under (`edits`; `rebuild` in `src/app/core.mjs` leaves it out). No button on
-an event deletes it: an own event put away is deleted for good in the settings' list, with a question
+an event deletes it: an own event put away is deleted for good in the list of events changed by hand, with a question
 first. Do not put a delete button back on the events without asking.
 
 The day is said once (the owner, 2026-12-01). Where the events of one chosen day are listed (today's
@@ -120,7 +120,11 @@ keep it so, and keep nothing of it apart.
 On today's screen the events come first (the owner, 2026-12-01): under the field where an account is
 named come the strip of days and the day's events. The numbers (favourites, shows, venues) and the
 favourites' chips are the last thing on the screen: above the events they pushed them out of sight as
-the favourites grew. Do not put anything that grows with the favourites above the events.
+the favourites grew. Do not put anything that grows with the favourites above the events. After them,
+as the very last thing, stands the way to the events changed by hand (「手で直した予定」: the owner had it
+moved there from the settings, 2026-12-01; its screen goes back to today's) and, when something was put
+away, the button that brings all of it back at once (「非表示をクリア」), so that what was slid away is
+cleared where it was slid.
 
 The heading of today's screen is the chosen day's (the owner, 2026-12-01): with another day chosen in
 the strip it does not say "today". It says 「今日のイベント」, 「明日のイベント」, 「明後日のイベント」
@@ -163,11 +167,17 @@ An event can be written in by hand (the owner asked for it, 2026-12-01): under t
 that adds one for the day chosen, and in its fields whose it is, is chosen among the favourites (or
 left open). Such an event is the reader's own (`src/lib/own.mjs`, `S.own`): no post is behind it, it is
 not merged with the events read, it is marked 「自分で追加」, and changed by rewriting. It is put away as
-any event is, and deleted for good only in the settings' list of events put away (see above; the owner,
+any event is, and deleted for good only in the list of events changed by hand (see above; the owner,
 2026-12-01). It is with the others everywhere
 (the lists, the day at a glance, the search, Google Calendar, the calendar file, the reminders, the
 backup), and goes out of sight with its favourite. `src/lib/merge.mjs` is not touched for it: it stays
 the web's file.
+
+The settings' parts (the language, the calendar, reminders, the data, about the app) are boxes that are
+opened to be used (the owner asked for it, 2026-12-01): closed at first, each with its name on its bar.
+Which are open is kept while the app is open, so that a part stays open when the screen is drawn again
+after a choice made in it. The field for a reminder's time keeps to its half of the row (on an iPhone
+it stood out of the box).
 
 What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
@@ -226,7 +236,7 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   says 「@追加」 ("@ Add"), not 「＋ 追加」: a plus did not say what is added (the owner, 2026-12-01).
 - The setting that chooses between Japanese and English is called 「言語」 ("Language"), not
   「ことば」, in the settings and wherever the terms and the notes name it (the owner, 2026-12-01).
-- The button that brings back an event put away (the settings' list) says 「表示する」 ("Show"), not
+- The button that brings back an event put away (in the list of events changed by hand) says 「表示する」 ("Show"), not
   「また表示する」 (the owner, 2026-12-01).
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").

@@ -12,7 +12,7 @@
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
 import { readAccount, ReadFailed, picture } from '../lib/readers.mjs';
-import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, RULES } from '../lib/merge.mjs';
+import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, RULES } from '../lib/merge.mjs';
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
@@ -182,6 +182,29 @@ export function rebuild() {
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden);
   S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), own, S.today, out).filter(e => !away.has(e.pref));
   remindSoon();
+}
+/* The events put away by hand, each once (an event that two favourites announced is kept under two
+   keys; the settings' list of them counts in the same way). And all of them brought back at once: what
+   was corrected in them stays. */
+export function putAwayCount() {
+  const read = new Map();
+  for (const a of S.accounts) for (const it of listOf(a.h)) read.set(editKey(it.found, it.src), it);
+  const mine = new Map(S.own.map(o => [ownKey(o), o]));
+  const seen = new Set();
+  for (const [k, ed] of Object.entries(S.edits)) {
+    if (!ed || !ed.hidden) continue;
+    const it = read.get(k), o = mine.get(k);
+    seen.add(JSON.stringify(o ? [o.title, o.date, k] : [ed.title || (it && it.found.title) || '', ed.date || (it && it.found.date) || k.split(':')[1] || '', '']));
+  }
+  return seen.size;
+}
+export function showPutAway() {
+  for (const [k, ed] of Object.entries(S.edits)) {
+    if (!ed || !ed.hidden) continue;
+    const left = Object.fromEntries(Object.entries(ed).filter(([f]) => f !== 'hidden'));
+    if (Object.keys(left).some(f => f !== 'at')) S.edits[k] = left; else delete S.edits[k];
+  }
+  rebuild(); save();
 }
 /* An area's events are put out of sight, or brought back. They are kept with the settings. */
 export function showArea(pref, on) {

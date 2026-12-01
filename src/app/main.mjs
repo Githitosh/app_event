@@ -115,7 +115,7 @@ document.addEventListener('touchcancel', pullEnd);
 
 /* ---------- which screen ---------- */
 const PAGES = ['terms', 'privacy', 'how', 'licenses'];
-const TABS = { weekend: 'home', calendar: 'calendar', search: 'search', favs: 'favs', account: 'favs', add: 'favs', settings: 'settings', edits: 'settings', later: 'settings', terms: 'settings', privacy: 'settings', how: 'settings', licenses: 'settings' };
+const TABS = { weekend: 'home', calendar: 'calendar', search: 'search', favs: 'favs', account: 'favs', add: 'favs', settings: 'settings', edits: 'home', later: 'settings', terms: 'settings', privacy: 'settings', how: 'settings', licenses: 'settings' };
 function route(keepPlace) {
   const [pathname, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const parts = pathname.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });

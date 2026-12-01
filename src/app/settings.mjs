@@ -3,7 +3,7 @@
    the terms and the privacy policy, and the first screen a new reader sees.
 
    Nothing on these screens needs a connection. */
-import { h, confirmBox, toast } from './dom.mjs';
+import { h, icon, CHEV, confirmBox, toast } from './dom.mjs';
 import {
   S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, remind, keysOf, titleOf, todayIso, removeOwn,
 } from './core.mjs';
@@ -23,14 +23,20 @@ function choice(label, options, now, pick) {
 }
 const row = (label, control) => h('div', { class: 'setrow' }, h('span', { class: 'setlabel', text: label }), control);
 const again = () => { save(); hooks.shell(); hooks.route(true); };
+/* Each part of the settings is a box that is opened to be used (the owner asked for it, 2026-12-01):
+   closed at first, its name on its bar. Which are open is kept while the app is open, so that a part
+   stays open when the screen is drawn again after a choice made in it. */
+const opened = new Set();
+const fold = (id, title, ...kids) => h('details', { class: 'card fold', id, open: opened.has(id), ontoggle: ev => { if (ev.currentTarget.open) opened.add(id); else opened.delete(id); } },
+  h('summary', null, h('h2', { text: title }), icon(CHEV, 'chev')), kids);
 
 function languageCard() {
-  return h('div', { class: 'card', id: 'set-lang' }, h('h2', { text: t('set.lang') }),
+  return fold('set-lang', t('set.lang'),
     choice(t('set.lang'), [['ja', t('set.lang.ja')], ['en', t('set.lang.en')]], lang(), v => { setLang(v); rebuild(); again(); }));
 }
 function calendarCard() {
   const set = k => v => { S.settings[k] = v; again(); };
-  return h('div', { class: 'card', id: 'set-cal' }, h('h2', { text: t('set.cal') }), h('p', { text: t('set.cal.lead') }),
+  return fold('set-cal', t('set.cal'), h('p', { text: t('set.cal.lead') }),
     /* The reader's own choice, with no "auto" (the owner, 2026-12-01): Monday and Japan until chosen.
        Three choices of holidays stand in one line. */
     row(t('set.week'), choice(t('set.week'), [['mon', t('set.week.mon')], ['sun', t('set.week.sun')]], weekStartOf(S.settings.weekStart) ? 'mon' : 'sun', set('weekStart'))),
@@ -65,7 +71,7 @@ function remindCard() {
     return h('div', { class: 'remind' }, h('label', { class: 'switch' }, box, h('span', { text: label })), h('div', { class: 'when' }, days, at));
   };
   native.reminders.permission().then(st => { S.reminders.state = st; say(); });
-  return h('div', { class: 'card', id: 'set-remind' }, h('h2', { text: t('set.remind') }), h('p', { text: t('set.remind.lead') }),
+  return fold('set-remind', t('set.remind'), h('p', { text: t('set.remind.lead') }),
     one('eve', t('set.remind.eve')), one('morning', t('set.remind.morning')), note);
 }
 /* The reader's own copy of everything: written here, put wherever the reader chooses; and read back. */
@@ -91,15 +97,15 @@ async function readBackup(file) {
 }
 function dataCard() {
   const picker = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, id: 'backup-file', onchange: () => { const f = picker.files && picker.files[0]; picker.value = ''; if (f) readBackup(f); } });
-  const corrected = Object.keys(S.edits).length, later = S.events.filter(waiting).length;
-  return h('div', { class: 'card', id: 'set-data' }, h('h2', { text: t('set.data') }), h('p', { text: t('set.data.lead') }),
+  const later = S.events.filter(waiting).length;
+  return fold('set-data', t('set.data'), h('p', { text: t('set.data.lead') }),
     DEMO ? null : [
       h('div', { class: 'rowbtns' },
         h('button', { class: 'btn ghost', type: 'button', id: 'backup-out', text: t('set.backup.out'), onclick: writeBackup }),
         h('button', { class: 'btn ghost', type: 'button', id: 'backup-in', text: t('set.backup.in'), onclick: () => picker.click() }), picker),
       h('p', { class: 'note', text: t('set.backup.note') }),
       h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost', type: 'button', id: 'ics-all', text: t('set.ics.all'), onclick: () => calendarFile(S.events, `events-${S.today}.ics`) })),
-      h('a', { class: 'setlink', href: '#/edits', text: t('set.edits', corrected) }),
+      /* (the way to the events changed by hand is at the foot of today's screen: the owner, 2026-12-01) */
       h('a', { class: 'setlink', href: '#/later', text: t('set.later', later) }),
       h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost danger', type: 'button', id: 'wipe', text: t('set.wipe'), onclick: async () => {
         if (!await confirmBox(t('set.wipe.ask'), t('dlg.wipe'), t('dlg.cancel'), true)) return;
@@ -110,7 +116,7 @@ function dataCard() {
     ]);
 }
 function aboutCard() {
-  return h('div', { class: 'card', id: 'set-about' }, h('h2', { text: t('set.about') }), h('p', { class: 'num', text: t('app.name') + ' ・ ' + t('set.version', VERSION) }),
+  return fold('set-about', t('set.about'), h('p', { class: 'num', text: t('app.name') + ' ・ ' + t('set.version', VERSION) }),
     h('a', { class: 'setlink', href: '#/how', text: t('set.how') }),
     h('a', { class: 'setlink', href: '#/terms', text: t('set.terms') }),
     h('a', { class: 'setlink', href: '#/privacy', text: t('set.privacy') }),
@@ -173,7 +179,7 @@ export function edits() {
   const fixed = part('fixed', t('edits.fixedTitle'), t('edits.backFixed'), t('edits.backFixed.ask'));
   const hidden = part('hidden', t('edits.hiddenTitle'), t('edits.backHidden'), t('edits.backHidden.ask'));
   return [
-    h('a', { class: 'back', href: '#/settings', text: t('set.back') }),
+    h('a', { class: 'back', href: '#/', text: t('weekend.back') }),
     h('section', { class: 'hero' }, h('h1', { text: t('edits.title') }), h('p', { class: 'lead', text: t('edits.lead') })),
     fixed, hidden,
     fixed || hidden ? null : h('div', { style: 'margin-top:16px' }, h('div', { class: 'empty', text: t('edits.none') })),

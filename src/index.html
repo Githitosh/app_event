@@ -237,7 +237,9 @@ h1, h2, h3, p { margin: 0; }
 .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
 .switch input { width: 22px; height: 22px; accent-color: var(--accent-text); }
 /* A reminder: its switch, and under it the day and the time it comes. */
-.remind .when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 0 32px; }
+.remind .when { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 8px 0 0 32px; }
+/* The time's field keeps to its half (an iPhone draws its own, wider one, which stood out of the box). */
+.remind .when input { -webkit-appearance: none; appearance: none; max-width: 100%; }
 .remind .when select, .remind .when input { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font: inherit; font-size: 16px; color: var(--ink); }
 .remind .when select:focus, .remind .when input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
 .ev .place { color: var(--sub); font-size: 13px; margin-top: 3px; display: flex; gap: 4px; align-items: flex-start; overflow-wrap: anywhere; }
@@ -283,6 +285,15 @@ h1, h2, h3, p { margin: 0; }
 /* Register */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-top: 14px; }
 .card h2 { font-size: 16px; font-weight: 600; }
+/* A part of the settings is opened to be used: its name on its bar, the rest under it. */
+.card.fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.card.fold > summary::-webkit-details-marker { display: none; }
+.card.fold > summary .chev { flex: none; width: 20px; height: 20px; color: var(--sub); transition: transform .15s; }
+.card.fold[open] > summary .chev { transform: rotate(180deg); }
+.card.fold[open] > summary { margin-bottom: 4px; }
+/* The foot of today's screen: the way to the events changed by hand, and the button that clears what was put away. */
+.tidy { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--line); }
+.tidy .more { text-align: left; }
 .card p { color: var(--sub); font-size: 14px; margin-top: 6px; }
 .card ol { margin: 10px 0 0; padding-left: 1.4em; font-size: 14px; }
 .card ol li { margin: 2px 0; }

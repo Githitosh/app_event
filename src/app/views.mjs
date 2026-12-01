@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -517,7 +517,18 @@ export function home() {
         h('span', null, icon(PIN), h('b', { text: venues.size.toLocaleString('en-US') }), t('home.venues'))),
       h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }), S.accounts.map(favChip)),
       S.accounts.some(a => a.hidden) ? h('p', { class: 'note', text: t('home.hidden.note') }) : null) : null,
+    /* The last thing on the screen (the owner asked for it here, 2026-12-01, out of the settings): the
+       way to the events changed by hand, and the button that brings back at once what was put away
+       (by a slide, mostly). */
+    DEMO ? null : tidy(),
   ];
+}
+function tidy() {
+  const changed = Object.keys(S.edits).length, away = putAwayCount();
+  return h('div', { class: 'tidy' },
+    h('a', { class: 'more', href: '#/edits', text: t('set.edits', changed) }),
+    away ? h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost clear-away', type: 'button', text: t('home.clear', away),
+      onclick: () => { showPutAway(); hooks.route(true); hooks.status(); toast(t('home.cleared', away)); } })) : null);
 }
 
 export function weekend() {
