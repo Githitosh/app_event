@@ -56,28 +56,40 @@ export function nameBox({ title, lead, value, save, cancel, reset, more }) {
   });
 }
 
-/* A photo the reader chose on the device, made into a small square picture: its middle, `side` dots
-   wide, written out as a JPEG in a data: address of `most` letters at most. All of it is done here, on
-   the device: the file is opened by the browser, drawn small, and let go; the picture opened is never
-   put on the page. → the address, or '' when the file is no picture that can be read. */
-export async function photoFrom(file, side = 128, most = 40000) {
+/* A photo the reader chose on the device, for a favourite's round picture. All of it is done here, on
+   the device: the file is opened by the browser (photoOpen; the picture opened is never put on the page
+   as a picture element), drawn into the frame the reader moves and enlarges it in (photoDraw: `square`
+   is what of the photo stands in the frame, lib/own.mjs fitPhoto), and what the frame holds at the end
+   is drawn small and written out as a JPEG in a data: address (photoCut).
+
+     photoOpen(file)                       → { img, w, h }, or null when the file is no picture that can be read
+     photoDraw(pic, square, canvas)        the square of the photo, drawn to fill the canvas
+     photoCut(pic, square, side, most)     → the address (`side` dots wide, `most` letters at most), or '' */
+export async function photoOpen(file) {
   try {
     const whole = await new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
-    if (typeof whole !== 'string' || !whole.startsWith('data:image/')) return '';
+    if (typeof whole !== 'string' || !whole.startsWith('data:image/')) return null;
     const img = new Image();
     await new Promise((done, fail) => { img.onload = done; img.onerror = () => fail(new Error('no picture')); img.src = whole; });
-    const w = img.naturalWidth, tall = img.naturalHeight, cut = Math.min(w, tall);
-    if (!cut) return '';
+    const w = img.naturalWidth, tall = img.naturalHeight;
+    return w && tall ? { img, w, h: tall } : null;
+  } catch (e) { return null; }
+}
+export function photoDraw(pic, square, canvas) {
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);          // a picture one can see through stands on white
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(pic.img, square.x - square.cut / 2, square.y - square.cut / 2, square.cut, square.cut, 0, 0, canvas.width, canvas.height);
+}
+export function photoCut(pic, square, side = 128, most = 40000) {
+  try {
     const c = document.createElement('canvas');
     c.width = side; c.height = side;
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, side, side);          // a picture one can see through stands on white
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(img, (w - cut) / 2, (tall - cut) / 2, cut, cut, 0, 0, side, side);
+    photoDraw(pic, square, c);
     /* (a picture with much in it is written a little more coarsely, so that it stays small) */
     for (const q of [0.82, 0.6, 0.4]) { const out = c.toDataURL('image/jpeg', q); if (out.startsWith('data:image/jpeg;base64,') && out.length <= most) return out; }
-    return '';
-  } catch (e) { return ''; }
+  } catch (e) { /* no picture comes of it */ }
+  return '';
 }
 export function confirmBox(message, yes, no, danger) {
   const probe = document.createElement('dialog');

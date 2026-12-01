@@ -196,9 +196,14 @@ favourite, 「名前とアイコンを編集」: the name, twelve colours (`hue`
 chosen colour pressed again is let go, and the colour the name gives is back) and the photo (「写真を選ぶ」,
 「写真を外す」). Nothing is kept until the box is saved, and the name is not asked for at once when the
 box opens: a phone's keys would stand over the rest. A photo is chosen with the device's own chooser
-and stays on the device: it is opened in `src/app/dom.mjs` photoFrom (the one place where a picture is
-opened; it is never put on the page), cut to its middle, drawn 128 dots wide and written as a JPEG in a
-data: address. It is kept apart from the favourites (`S.pics`, the piece `pics`: with the bulky pieces,
+(or pasted into the box) and stays on the device: it is opened in `src/app/dom.mjs` photoOpen (the one
+place where a picture is opened; it is never put on the page as a picture element). A photo just chosen
+is fitted into the round frame before it is kept (the owner asked for it, 2026-12-01: its place and its
+size): it is drawn into a round frame in the box, moved with a finger and enlarged with two fingers or
+with the slider 「拡大」 under it (`fitPhoto` in `src/lib/own.mjs`: up to five times, never past the
+photo's edge). While there is a photo the colours are put away. What the frame holds when the box is
+saved is drawn 128 dots wide and written as a JPEG in a data: address (photoCut); only that small
+picture is kept, so a photo is fitted when it is chosen, not afterwards. It is kept apart from the favourites (`S.pics`, the piece `pics`: with the bulky pieces,
 a file in the app's own folder in the app), goes into a backup, and is shown as the round's own ground
 (`round` in `src/app/views.mjs`), where nothing but such an address can stand (`photoOf`). No picture
 element is put on a screen and no picture is fetched from anywhere: `test/policy.test.mjs` holds this.

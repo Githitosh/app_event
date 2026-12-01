@@ -215,20 +215,32 @@ try {
     await click('dialog.name-box .save');
     assert.equal(await waitFor('.idol.fav .name', /ほしぞら👩/), NAME);
     /* A favourite's photo. The phone's own chooser cannot be driven from here, so a picture made in the
-       page is handed to the box as the chooser hands one over: it is made small in the app, is the round
-       picture, and goes into the phone's own storage (seen again below, after the app was stopped). */
+       page (red on the left, blue on the right) is handed to the box as the chooser hands one over. It
+       stands in the round frame it is fitted in; a finger on the screen (a real one, as far as an
+       emulator has one) moves it; what the frame holds is made small in the app, is the round picture,
+       and goes into the phone's own storage (seen again below, after the app was stopped). */
     await click('.idol.fav .rename');
     assert.equal(await waitFor('dialog.name-box .photo .pick'), '写真を選ぶ');
     await page(async () => {
       const c = document.createElement('canvas'); c.width = 300; c.height = 200;
-      const g = c.getContext('2d'); g.fillStyle = '#00c000'; g.fillRect(0, 0, 300, 200);
+      const g = c.getContext('2d'); g.fillStyle = '#e00000'; g.fillRect(0, 0, 150, 200); g.fillStyle = '#0000e0'; g.fillRect(150, 0, 150, 200);
       const blob = await new Promise(done => c.toBlob(done, 'image/png'));
       const handed = new DataTransfer(); handed.items.add(new File([blob], 'photo.png', { type: 'image/png' }));
       const field = document.querySelector('dialog.name-box input[type="file"]');
       field.files = handed.files;
       field.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    for (const until = Date.now() + 20e3; await count('dialog.name-box .photo .face .av.photo') !== 1;) { if (Date.now() > until) throw new Error('the photo was not made small'); await sleep(300); }
+    const STAGE = 'dialog.name-box .photo .fit:not([hidden]) .stage';
+    for (const until = Date.now() + 20e3; await count(STAGE) !== 1;) { if (Date.now() > until) throw new Error('the photo was not put into the frame'); await sleep(300); }
+    /* What the frame holds a little right of its middle: blue at first (the photo's middle is in the frame's). */
+    const rightOfMiddle = () => page(sel => { const [r, , b] = document.querySelector(sel).getContext('2d').getImageData(250, 200, 1, 1).data; return r > 150 && b < 100 ? 'red' : b > 150 && r < 100 ? 'blue' : r + ',' + b; }, STAGE);
+    assert.equal(await rightOfMiddle(), 'blue');
+    /* A finger put on the frame and moved to the right: the photo follows it (the red half comes over),
+       and the page behind does not move. */
+    const at = await page(sel => { const el = document.querySelector(sel); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2) * devicePixelRatio, y: (r.top + r.height / 2) * devicePixelRatio, by: 70 * devicePixelRatio }; }, STAGE);
+    sh(`input swipe ${Math.round(at.x - at.by / 2)} ${Math.round(at.y)} ${Math.round(at.x + at.by / 2)} ${Math.round(at.y)} 500`);
+    for (const until = Date.now() + 15e3; await rightOfMiddle() !== 'red';) { if (Date.now() > until) throw new Error('the photo did not follow the finger: ' + await rightOfMiddle()); await sleep(300); }
+    await shot('03-photo-fitted');
     await click('dialog.name-box .save');
     for (const until = Date.now() + 20e3; await count('.idol.fav .av.photo') !== 1;) { if (Date.now() > until) throw new Error('the photo is not the round picture'); await sleep(300); }
     assert.match(await page(() => document.querySelector('.idol.fav .av.photo').getAttribute('style')), /^background-image:url\("data:image\/jpeg;base64,[A-Za-z0-9+/=]+"\)$/);

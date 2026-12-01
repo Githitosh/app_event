@@ -847,7 +847,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     }
   });
 
-  await step("a favourite's round picture is the reader's to change: the colour of an account of X too, and a photo chosen on the device", async () => {
+  await step("a favourite's round picture is the reader's to change: the colour of an account of X too, and a photo chosen on the device, fitted into the round frame", async () => {
     const before = net.asked.length;
     await go('#/favs');
     const row = '.idol.fav:has-text("ほしぞらパレット")', other = '.idol.fav:has-text("森野さんぷる")';
@@ -887,13 +887,23 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       await page.waitForSelector('dialog.name-box[open]');
       await page.setInputFiles('dialog.name-box input[type="file"]', file);
     };
+    /* The round frame a photo just chosen is fitted in, and what it holds: the colours of four dots across its middle. */
+    const stage = 'dialog.name-box .photo .fit:not([hidden]) .stage';
+    const held = () => page.locator(stage).evaluate(c => {
+      const g = c.getContext('2d');
+      return [20, 120, 280, 380].map(x => { const [r, gr, b] = g.getImageData(x, 200, 1, 1).data; return r > 150 && gr < 100 && b < 100 ? 'red' : gr > 130 && r < 100 && b < 100 ? 'green' : b > 150 && r < 100 && gr < 100 ? 'blue' : `${r},${gr},${b}`; });
+    });
     await choose(row, { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') });
     await page.waitForSelector('dialog.name-box .photo .msg.bad:visible');
-    assert.deepEqual([await text('dialog.name-box .photo .msg.bad'), await page.locator('dialog.name-box .photo .face .av.photo').count()], ['この写真は読み込めませんでした。', 0]);
+    assert.deepEqual([await text('dialog.name-box .photo .msg.bad'), await page.locator('dialog.name-box .photo .face .av.photo').count(), await page.locator('dialog.name-box .photo .fit').isVisible()], ['この写真は読み込めませんでした。', 0, false]);
     await page.setInputFiles('dialog.name-box input[type="file"]', { name: 'photo.png', mimeType: 'image/png', buffer: png });
-    await page.waitForSelector('dialog.name-box .photo .face .av.photo');
-    assert.deepEqual([await page.locator('dialog.name-box .photo .msg.bad').isVisible(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts(), await text('dialog.name-box .photo .face .av')],
-      [false, ['写真を選ぶ', '写真を外す'], '']);
+    await page.waitForSelector(stage);
+    /* The photo stands in a round frame, its middle at first; the colours are put away while there is a photo. */
+    assert.deepEqual([await page.locator('dialog.name-box .photo .msg.bad').isVisible(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts(), await page.locator('dialog.name-box .photo .face').isVisible(),
+      await page.locator('dialog.name-box .hues').isVisible(), await page.inputValue('dialog.name-box .photo .zoom'), await text('dialog.name-box .photo .zoomrow span')],
+    [false, ['写真を選ぶ', '写真を外す'], false, false, '1', '拡大']);
+    assert.deepEqual([await held(), await page.locator(stage).evaluate(c => { const s = getComputedStyle(c); return [s.borderTopLeftRadius, s.touchAction, s.width]; })], [['red', 'green', 'green', 'blue'], ['50%', 'none', '200px']]);
+    await page.locator(stage).scrollIntoViewIfNeeded();
     await shot('10j-photo-box');
     await page.click('dialog.name-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
@@ -912,6 +922,58 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(seen, [128, 128, 'red', 'green', 'green', 'green', 'blue']);              // the middle square: a quarter red, half green, a quarter blue
     assert.deepEqual([await page.locator(row + ' .av.photo').count(), await text(row + ' .av'), await page.locator('img').count(), await page.locator(other + ' .av.photo').count()], [1, '', 0, 0]);
     await shot('10k-photo-favourites');
+    /* A photo just chosen is fitted into the round frame before it is kept (the owner asked for it,
+       2026-12-01: its place and its size). Two fingers moved apart enlarge it (here the browser is told
+       of fingers as a phone tells of them); so does the slider. Enlarged twice, the frame holds the
+       photo's green middle. */
+    await choose(row, { name: 'photo.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector(stage);
+    await page.locator(stage).scrollIntoViewIfNeeded();
+    assert.equal(await page.locator(stage).evaluate(c => {
+      const r = c.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+      const say = (type, id, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: my, bubbles: true, cancelable: true }));
+      say('pointerdown', 11, mx - 20); say('pointerdown', 12, mx + 20);
+      say('pointermove', 11, mx - 40); say('pointermove', 12, mx + 40);
+      say('pointerup', 11, mx - 40); say('pointerup', 12, mx + 40);
+      return document.querySelector('dialog.name-box .photo .zoom').value;
+    }), '2');
+    assert.deepEqual(await held(), ['green', 'green', 'green', 'green']);
+    await page.locator('dialog.name-box .photo .zoom').fill('1');
+    assert.deepEqual(await held(), ['red', 'green', 'green', 'blue']);
+    await page.locator('dialog.name-box .photo .zoom').fill('2');
+    assert.deepEqual(await held(), ['green', 'green', 'green', 'green']);
+    /* Moved with a finger: the photo follows it; moved further than its edge, it stops there. */
+    const slide = async by => {
+      const r = await page.locator(stage).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + by, y + 2, { steps: 6 });
+      await page.mouse.up();
+    };
+    await slide(-100);
+    assert.deepEqual(await held(), ['green', 'green', 'blue', 'blue']);
+    await slide(-150);
+    assert.deepEqual(await held(), ['blue', 'blue', 'blue', 'blue']);
+    await slide(-150);
+    assert.deepEqual(await held(), ['blue', 'blue', 'blue', 'blue']);
+    await shot('10l-photo-fitted');
+    /* What the frame holds when the box is saved is the picture that is kept. */
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    const fitted = await photoIn(row + ' .av');
+    assert.notEqual(fitted, kept);
+    assert.deepEqual(await page.evaluate(async src => {
+      const im = new Image(); im.src = src; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      return [im.naturalWidth, ...[8, 64, 120].map(x => { const [r, gr, b] = g.getImageData(x, 64, 1, 1).data; return b > 150 && r < 100 && gr < 100 ? 'blue' : `${r},${gr},${b}`; })];
+    }, fitted), [128, 'blue', 'blue', 'blue']);
+    /* (the first picture again, for what follows) */
+    await choose(row, { name: 'photo.png', mimeType: 'image/png', buffer: png });
+    await page.waitForSelector(stage);
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await photoIn(row + ' .av'), kept);
     /* It is its picture everywhere, and is kept on the device. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.reload();
@@ -925,20 +987,29 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await go('#/favs');
     await page.click(row + ' .rename');
     await page.waitForSelector('dialog.name-box[open]');
+    assert.deepEqual([await page.locator('dialog.name-box .photo .face .av.photo').count(), await page.locator('dialog.name-box .hues').isVisible()], [1, false]);   // the picture kept, small; no frame: it was fitted when it was chosen
     await page.click('dialog.name-box .photo .drop');
-    assert.deepEqual([await page.locator('dialog.name-box .photo .face .av.photo').count(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts()], [0, ['写真を選ぶ']]);
+    assert.deepEqual([await page.locator('dialog.name-box .photo .face .av.photo').count(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts(), await page.locator('dialog.name-box .hues').isVisible()], [0, ['写真を選ぶ'], true]);
     await page.click('dialog.name-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.deepEqual([await page.getAttribute(row + ' .av', 'style'), await text(row + ' .av')], [first, 'ほ']);
-    /* The other favourite is given the photo, and keeps it for the backup below. A box left without
-       saving keeps nothing. Nobody outside was asked for any of this. */
-    await choose(other, { name: 'photo.png', mimeType: 'image/png', buffer: png });
-    await page.waitForSelector('dialog.name-box .photo .face .av.photo');
+    /* The other favourite is given the photo, and keeps it for the backup below. A picture pasted into
+       the box is taken as one chosen. A box left without saving keeps nothing. Nobody outside was asked
+       for any of this. */
+    await page.click(other + ' .rename');
+    await page.waitForSelector('dialog.name-box[open]');
+    await page.evaluate(b64 => {
+      const handed = new DataTransfer();
+      handed.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'pasted.png', { type: 'image/png' }));
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: handed, bubbles: true, cancelable: true }));
+    }, png.toString('base64'));
+    await page.waitForSelector(stage);
+    assert.deepEqual(await held(), ['red', 'green', 'green', 'blue']);
     await page.click('dialog.name-box button[value="no"]');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.equal(await page.locator(other + ' .av.photo').count(), 0);
     await choose(other, { name: 'photo.png', mimeType: 'image/png', buffer: png });
-    await page.waitForSelector('dialog.name-box .photo .face .av.photo');
+    await page.waitForSelector(stage);
     await page.click('dialog.name-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.equal(await photoIn(other + ' .av'), kept);

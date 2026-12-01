@@ -6,7 +6,7 @@
    that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
    the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
    the post's picture is not shown. */
-import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoFrom, toast } from './dom.mjs';
+import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
   key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
@@ -21,7 +21,7 @@ import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
-import { ownKey, withOwn, HUES, photoOf, PHOTO_SIDE, PHOTO_MOST, OWN_MOST } from '../lib/own.mjs';
+import { ownKey, withOwn, HUES, photoOf, fitPhoto, PHOTO_SIDE, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
 /* An account's round picture: the first letter of its name on a colour (one of its own, from its
@@ -644,38 +644,95 @@ export function calendar(params) {
    2026-12-01): on the favourites' screen (the pen beside each) and on the account's own. The name written
    is the one shown everywhere; X's own name is kept beside it and can be had back. The picture is the
    first letter on a colour (the one its name gives, or one chosen among a few; a chosen colour pressed
-   again is let go), or a photo chosen on the device, which is made small there and kept on the device
-   (dom.mjs photoFrom). The same box for every favourite, of X or the reader's own. Nothing is kept
-   until the box is saved. */
+   again is let go), or a photo chosen on the device (or pasted into the box), which is fitted into the
+   round frame, made small there and kept on the device (dom.mjs photoOpen, photoCut). The same box for
+   every favourite, of X or the reader's own. Nothing is kept until the box is saved. */
 async function editName(a) {
   let hue = hueFor(a.h), photo = photoFor(a.h);
   const face = h('span', { class: 'face' }), bad = h('p', { class: 'msg bad', hidden: true, text: t('favs.photo.bad') });
   const dots = HUES.map((x, i) => h('button', { class: 'dot', type: 'button', style: `background:hsl(${x} 62% 46%)`, 'data-hue': String(x), 'aria-label': t('favs.color') + ' ' + (i + 1),
     onclick: () => { hue = hue === x ? null : x; draw(); } }));
-  /* The device's own chooser: the file chosen is handed to the page, and to nobody else. */
-  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
-    const f = file.files && file.files[0];
-    file.value = '';
-    if (!f) return;
-    const got = await photoFrom(f, PHOTO_SIDE, PHOTO_MOST);
+  const hues = h('div', { class: 'hues', role: 'group', 'aria-label': t('favs.color') }, h('span', { text: t('favs.color') }), dots);
+
+  /* A photo just chosen is fitted into the round frame before it is kept (the owner asked for it,
+     2026-12-01: its place and its size): moved with a finger, enlarged with two fingers or with the
+     slider under it (with the keys: the arrows, + and -). What the frame holds when the box is saved is
+     the picture that is kept: only that small picture, so a photo is fitted when it is chosen. */
+  let fresh = null, view = null;       // the photo opened, and what of it stands in the frame (lib/own.mjs fitPhoto)
+  const stage = h('canvas', { class: 'stage', width: '400', height: '400', tabindex: '0', role: 'img', 'aria-label': t('favs.photo.frame') });
+  const zoom = h('input', { class: 'zoom', type: 'range', min: '1', max: String(PHOTO_ZOOM), step: '0.01', value: '1', 'aria-label': t('favs.photo.zoom') });
+  const fit = h('div', { class: 'fit', hidden: true }, stage, h('div', { class: 'zoomrow' }, h('span', { text: t('favs.photo.zoom') }), zoom));
+  const look = to => { view = fitPhoto(fresh.w, fresh.h, to); photoDraw(fresh, view, stage); zoom.value = String(view.zoom); };
+  zoom.addEventListener('input', () => { if (fresh) look({ ...view, zoom: Number(zoom.value) }); });
+  /* The fingers on the frame: where each is; and where their middle was, and how far apart they were,
+     when the frame was last drawn. The dot of the photo under the fingers' middle stays under it. */
+  const fingers = new Map();
+  let held = null;
+  const hold = () => {
+    const p = [...fingers.values()];
+    held = p.length ? { at: [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length], far: p.length > 1 ? Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) : 0 } : null;
+  };
+  stage.addEventListener('pointerdown', ev => {
+    if (!fresh) return;
+    try { stage.setPointerCapture(ev.pointerId); } catch (e) { /* no finger the browser knows */ }
+    fingers.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    hold(); ev.preventDefault();
+  });
+  stage.addEventListener('pointermove', ev => {
+    if (!fresh || !held || !fingers.has(ev.pointerId)) return;
+    const was = held, box = stage.getBoundingClientRect();
+    fingers.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    hold();
+    const next = fitPhoto(fresh.w, fresh.h, { ...view, zoom: was.far && held.far ? view.zoom * held.far / was.far : view.zoom });
+    const part = (at, i) => (at[i] - (i ? box.top : box.left)) / (i ? box.height : box.width) - 0.5;
+    look({ zoom: next.zoom, x: view.x + part(was.at, 0) * view.cut - part(held.at, 0) * next.cut, y: view.y + part(was.at, 1) * view.cut - part(held.at, 1) * next.cut });
+  });
+  for (const k of ['pointerup', 'pointercancel']) stage.addEventListener(k, ev => { fingers.delete(ev.pointerId); hold(); });
+  /* (two fingers on the frame enlarge the photo, not the page) */
+  for (const k of ['gesturestart', 'gesturechange']) stage.addEventListener(k, ev => ev.preventDefault());
+  stage.addEventListener('wheel', ev => { if (!fresh) return; ev.preventDefault(); look({ ...view, zoom: view.zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1) }); }, { passive: false });
+  stage.addEventListener('keydown', ev => {
+    if (!fresh) return;
+    const step = view.cut / 20, by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+    if (by) look({ ...view, x: view.x + by[0], y: view.y + by[1] });
+    else if (ev.key === '+' || ev.key === '=') look({ ...view, zoom: view.zoom * 1.1 });
+    else if (ev.key === '-') look({ ...view, zoom: view.zoom / 1.1 });
+    else return;
+    ev.preventDefault();
+  });
+  /* A file handed over (chosen, or pasted): a picture is put into the frame; anything else is said to be none. */
+  const take = async f => {
+    const got = await photoOpen(f);
     bad.hidden = !!got;
-    if (got) { photo = got; draw(); }
-  } });
-  const drop = h('button', { class: 'btn small ghost drop', type: 'button', text: t('favs.photo.drop'), onclick: () => { photo = ''; bad.hidden = true; draw(); } });
+    if (!got) return;
+    fresh = got; fingers.clear(); held = null;
+    draw(); look(null);
+  };
+  /* The device's own chooser: the file chosen is handed to the page, and to nobody else. */
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const f = file.files && file.files[0]; file.value = ''; if (f) take(f); } });
+  const drop = h('button', { class: 'btn small ghost drop', type: 'button', text: t('favs.photo.drop'), onclick: () => { photo = ''; fresh = null; bad.hidden = true; draw(); } });
+  /* The box as it stands: the round picture as it will be, or the frame a photo is being fitted in.
+     While there is a photo, the colours are put away: nothing of them would show. */
   const draw = () => {
     dots.forEach((d, i) => d.setAttribute('aria-pressed', String(HUES[i] === hue)));
-    face.replaceChildren(round(a.h, shownName(a), 'big', hue, photo));
-    drop.hidden = !photo;
+    face.replaceChildren(round(a.h, shownName(a), 'big', hue, fresh ? '' : photo));
+    face.hidden = !!fresh; fit.hidden = !fresh;
+    hues.hidden = !!(fresh || photo);
+    drop.hidden = !(fresh || photo);
   };
   draw();
-  const more = [
-    h('div', { class: 'hues', role: 'group', 'aria-label': t('favs.color') }, h('span', { text: t('favs.color') }), dots),
-    h('div', { class: 'photo', role: 'group', 'aria-label': t('favs.photo') }, h('span', { text: t('favs.photo') }), face,
-      h('button', { class: 'btn small ghost pick', type: 'button', text: t('favs.photo.pick'), onclick: () => file.click() }), drop, file, bad),
-  ];
+  const more = [hues,
+    h('div', { class: 'photo', role: 'group', 'aria-label': t('favs.photo') }, h('span', { text: t('favs.photo') }), fit, face,
+      h('button', { class: 'btn small ghost pick', type: 'button', text: t('favs.photo.pick'), onclick: () => file.click() }), drop, file, bad)];
+  /* A picture pasted while the box is open is taken as one chosen. */
+  const pasted = ev => { const f = [...((ev.clipboardData || {}).files || [])].find(x => /^image\//.test(x.type)); if (f) { ev.preventDefault(); take(f); } };
+  document.addEventListener('paste', pasted);
   const v = await nameBox({ title: t('favs.edit'), lead: t('favs.rename.lead', NAME_MOST) + (!a.own && a.name ? '\n' + t('favs.rename.given', a.name) : ''), value: shownName(a),
     save: t('edit.save'), cancel: t('edit.cancel'), reset: a.label ? t('favs.rename.reset') : '', more });
+  document.removeEventListener('paste', pasted);
   if (v == null) return;
+  /* (a photo that cannot be written small keeps the picture there was) */
+  if (fresh) photo = photoCut(fresh, view, PHOTO_SIDE, PHOTO_MOST) || photo;
   rename(a.h, v); paint(a.h, hue); setPhoto(a.h, photo);
   hooks.route(true); hooks.status();
 }

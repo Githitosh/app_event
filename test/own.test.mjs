@@ -1,7 +1,7 @@
 /* Events the reader writes in by hand. The events are made up. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, photoOf, photosOf, PHOTO_MOST, OWN_MOST } from '../src/lib/own.mjs';
+import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, photoOf, photosOf, fitPhoto, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../src/lib/own.mjs';
 import { memoOf } from '../src/lib/merge.mjs';
 import { googleLink, describe, LABELS } from '../src/lib/calendar.mjs';
 import { icsOf } from '../src/lib/ics.mjs';
@@ -102,4 +102,19 @@ test('the photos kept are those of the favourites, by their names in small lette
   const accounts = [{ h: 'Sample_Idol' }, { h: 'me_abc' }, { h: 'plain' }];
   assert.deepEqual(photosOf({ sample_idol: small, me_abc: small, plain: 'https://example.com/a.jpg', gone: small, Sample_Idol: 'x' }, accounts), { sample_idol: small, me_abc: small });
   assert.deepEqual([photosOf(null, accounts), photosOf([small], accounts), photosOf('x', accounts), photosOf({ plain: small }, null)], [{}, {}, {}, {}]);
+});
+
+test('a photo is fitted into the round frame: its middle at first, moved and enlarged, never past its edge', () => {
+  /* At first: the middle of the photo, its shorter side filling the frame. */
+  assert.deepEqual(fitPhoto(300, 200), { zoom: 1, cut: 200, x: 150, y: 100 });
+  assert.deepEqual(fitPhoto(200, 300, null), { zoom: 1, cut: 200, x: 100, y: 150 });
+  /* Moved: along its longer side only, and no further than its edge. */
+  assert.deepEqual(fitPhoto(300, 200, { x: 120, y: 60 }), { zoom: 1, cut: 200, x: 120, y: 100 });
+  assert.deepEqual([fitPhoto(300, 200, { x: -50 }).x, fitPhoto(300, 200, { x: 900 }).x], [100, 200]);
+  /* Enlarged: a smaller square of the photo, which can then be moved every way. */
+  assert.deepEqual(fitPhoto(300, 200, { zoom: 2 }), { zoom: 2, cut: 100, x: 150, y: 100 });
+  assert.deepEqual(fitPhoto(300, 200, { zoom: 2, x: 290, y: 10 }), { zoom: 2, cut: 100, x: 250, y: 50 });
+  /* Not smaller than the frame, not larger than is of use; what is no number is as nothing was said. */
+  assert.deepEqual([fitPhoto(300, 200, { zoom: 0.2 }).zoom, fitPhoto(300, 200, { zoom: 99 }).zoom, fitPhoto(300, 200, { zoom: 99 }).cut], [1, PHOTO_ZOOM, 200 / PHOTO_ZOOM]);
+  assert.deepEqual(fitPhoto(300, 200, { zoom: NaN, x: 'left', y: undefined }), { zoom: 1, cut: 200, x: 150, y: 100 });
 });

@@ -24,6 +24,7 @@
    it, 2026-12-01): its colour, or a photo chosen on the device.
 
      photoOf(v)                 a photo as it is kept (a small JPEG written as a data: address), or ''
+     fitPhoto(w, h, view)       what of a photo stands in the round frame, as it was moved and enlarged
      photosOf(pics, accounts)   the photos of these accounts, by their names in small letters */
 import { PREFS, prefOfPlace } from './places.mjs';
 import { showDay } from './merge.mjs';
@@ -83,11 +84,23 @@ export const HUES = [0, 24, 42, 85, 140, 172, 196, 216, 244, 272, 300, 330];
 export const hueOf = v => (Number.isInteger(v) && v >= 0 && v < 360 ? v : null);
 
 /* A photo as a favourite's round picture. The reader chooses it on the device; it is made small there
-   (app/dom.mjs photoFrom: its middle, a square `PHOTO_SIDE` dots wide, as a JPEG) and kept with the
+   (app/dom.mjs photoCut: the square the reader fitted, `PHOTO_SIDE` dots wide, as a JPEG) and kept with the
    app's other pieces as a data: address. Only such an address is a photo here: whatever names another
    place, or is no JPEG, or is longer than a small picture can be, is none. */
 export const PHOTO_SIDE = 128, PHOTO_MOST = 40000;
 export const photoOf = v => (typeof v === 'string' && v.length <= PHOTO_MOST && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : '');
+/* A photo is fitted into the round frame before it is kept (the owner asked for it, 2026-12-01): moved,
+   and enlarged. What stands in the frame is a square cut out of the photo: its middle (x, y, in the
+   photo's own dots) and how much the photo is enlarged (1: its shorter side fills the frame; PHOTO_ZOOM
+   at most). The square never reaches past the photo's edge: a photo moved too far stops there.
+   → { zoom, cut (the square's side), x, y } */
+export const PHOTO_ZOOM = 5;
+export function fitPhoto(w, h, view) {
+  const num = (v, otherwise) => (Number.isFinite(v) ? v : otherwise), at = view || {};
+  const zoom = Math.min(PHOTO_ZOOM, Math.max(1, num(at.zoom, 1))), cut = Math.min(w, h) / zoom;
+  const within = (v, most) => Math.min(most - cut / 2, Math.max(cut / 2, v));
+  return { zoom, cut, x: within(num(at.x, w / 2), w), y: within(num(at.y, h / 2), h) };
+}
 export function photosOf(pics, accounts) {
   const out = {};
   if (!isObj(pics)) return out;

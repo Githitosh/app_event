@@ -454,6 +454,13 @@ dialog.name-box .photo { display: flex; flex-wrap: wrap; align-items: center; ga
 dialog.name-box .photo > span:first-child { flex: none; width: 100%; font-size: 12px; font-weight: 600; color: var(--ink); }
 dialog.name-box .photo .face { flex: none; display: inline-flex; }
 dialog.name-box .photo .msg { flex: none; width: 100%; margin: 0; }
+/* A photo just chosen, in the round frame it is fitted into: moved with a finger, enlarged with two or
+   with the slider. The frame takes the fingers for itself (the page is not scrolled or enlarged by them). */
+dialog.name-box .photo .fit { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+dialog.name-box .photo .stage { width: 200px; height: 200px; border-radius: 50%; border: 1px solid var(--line); background: var(--subtle); touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; outline: none; }
+dialog.name-box .photo .stage:focus-visible { border-color: var(--accent-text); }
+dialog.name-box .photo .zoomrow { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 12px; font-weight: 600; color: var(--ink); }
+dialog.name-box .photo input.zoom { flex: 1; min-width: 0; width: auto; height: 28px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--accent-text); }
 /* A favourite's row: the pen that rewrites its name, beside the cross that takes it off the list. */
 .idol.fav { gap: 4px; }
 .idol.fav .rm { flex: none; width: 40px; }

@@ -43,9 +43,10 @@ test('the only addresses that are asked are in lib/readers.mjs; the picture host
   for (const h of hosts) assert.ok(known.includes(h), 'an address nobody decided on: ' + h);
   /* No picture element is put on a screen at all, and no picture of anybody else's is shown. An account's
      round picture is drawn from its name, or is a photo the reader chose on the device (the owner asked
-     for it, 2026-12-01). The photo is made small in dom.mjs photoFrom, the one place where a picture is
-     opened (and never put on the page), and is shown as the round's own ground in views.mjs, the one
-     place where a picture is named: nothing but a data: address made here can stand there (photoOf). */
+     for it, 2026-12-01). The photo is opened in dom.mjs photoOpen, the one place where a picture is
+     opened (and never put on the page as a picture: it is drawn into the frame it is fitted in, and
+     made small), and is shown as the round's own ground in views.mjs, the one place where a picture is
+     named: nothing but a data: address made here can stand there (photoOf). */
   for (const [name, code] of all) {
     assert.equal(/h\('img'|<img\b|createElement\('img'\)/.test(code), false, name + ' shows a picture');
     assert.equal((code.match(/new Image\(/g) || []).length, name === 'src/app/dom.mjs' ? 1 : 0, name + ' opens a picture');

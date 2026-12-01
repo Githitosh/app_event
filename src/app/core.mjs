@@ -194,7 +194,7 @@ export function paint(hdl, hue) {
   save();
 }
 /* A favourite's round picture can be a photo (the owner asked for it, 2026-12-01, for every favourite):
-   one the reader chose on the device, made small there (dom.mjs photoFrom) and kept on the device with
+   one the reader chose on the device, fitted and made small there (dom.mjs photoOpen, photoCut) and kept on the device with
    the app's other pieces. Nothing but such a small picture is kept as one (lib/own.mjs photoOf); no
    photo, and the round is the first letter on its colour again. */
 export const photoFor = hdl => S.pics[key(hdl)] || '';
