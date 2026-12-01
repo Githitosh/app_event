@@ -234,7 +234,18 @@ the version) is made in `ios/` too, and the README says plainly that the iPhone 
 - The Android app asks for no permission but the ones named in `tools/check-apk.mjs`; one more is the
   owner's decision. There is no Google services plugin in the build and no SDK of anybody's in the app.
 - A release is signed with the owner's own key, which is never in the repository (`android/app/build.gradle`
-  reads where it is from the environment).
+  reads where it is from the environment). `npm run android:release` makes what is handed to Google Play:
+  on its first run it makes the key on the owner's computer (in the home folder, its password asked for
+  and shown nowhere), then a signed app bundle in `release/` (not kept in the repository either). The
+  Android workflow runs the same command with a key made for that run, on Linux and on Windows, and
+  looks into the bundle (`tools/check-aab.mjs`). A key is never made for the owner anywhere else, and
+  never put where others can take it (an artifact, a log, the repository).
+- What goes into Play Console beside the bundle is in `store/google-play/`: the listing's words in both
+  languages (written by hand, in the owner's wording, within the store's lengths: `test/listing.test.mjs`),
+  the icon, the wide picture and the phone's screens (`tools/store-listing.cjs` makes them from the app
+  itself, with made-up accounts and the readers stood in for: no real account's post is in a picture,
+  and no other company's name in the wide one), the notes for the reviewers, and the answers to the
+  store's questions. When a screen or a feature changes, the pictures and the words are made again.
 
 The built app has no `.mjs` file in it: an iPhone's web view runs a module only when it is served as
 JavaScript, and Capacitor on iOS does not know that ending. The sources keep `.mjs`; `scripts/build.mjs`

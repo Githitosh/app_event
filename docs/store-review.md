@@ -5,7 +5,7 @@ Google Play / App Store に出すときの、説明の材料と文例です。**
 いまは Android を先に仕上げています（iPhone 版は保留中）。Google Play に出すまでの流れは次のとおりです。
 
 1. Play Console にデベロッパー登録する（登録料が一度かかります）。
-2. 自分の鍵で署名したリリース版（`.aab`）を作る（README「Google Play に出す版を作る」）。
+2. 自分の鍵で署名したリリース版（`.aab`）を作る（`npm run android:release`。README「Google Play に出す版を作る」）。**Play Console に入れる文・画像・質問への答えは [store/google-play/](../store/google-play/README.md) にあります**（下の 3 の Google Play 用の文は、そちらが最新です）。
 3. Play Console でアプリを作り、ストアの掲載情報（下の 3）、データ セーフティ（下の 4）、コンテンツのレーティング、プライバシーポリシーの URL を入れる。
 4. テスト版として出す。**個人のデベロッパーアカウントは、製品版として公開する前に、クローズドテスト（決められた人数のテスター・決められた日数）を求められることがあります。** 人数と日数は Play Console の案内で確かめてください。
 5. 製品版として審査に出す。

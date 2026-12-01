@@ -1,0 +1,39 @@
+This app reads, on the device, the events (day, place, times) announced in the public
+posts of the X (formerly Twitter) accounts the user names, and keeps them as a date book.
+
+NOT A WEB SITE IN A WRAPPER
+Every screen, all the code and the engine that reads the words in pictures (tesseract.js)
+are bundled inside the app. The app loads no remote web page. It starts in airplane mode,
+where browsing, search, the calendar, editing, memos, adding events, calendar-file (.ics)
+export and backup all work on what is stored on the device.
+
+HOW TO TRY IT (no sign-in)
+1. Launch the app and press "Start" ("はじめる"). The language can be set to English on
+   that first screen.
+2. Quickest look: Settings > "See a sample (made-up data)" shows every screen with
+   made-up data, with no network use.
+3. Real reading: type @ and a public account name in the field at the top, press
+   "Show events", then "Add to favorites".
+   Examples: (fill in 2-3 public accounts that are announcing events at submission time)
+4. Open an event, press "Edit", change the title or a time, press "Save": the event
+   is marked "Edited", and the same words in its memo are corrected with it.
+5. Calendar > "+ Add an event" adds an event of the user's own.
+6. Turn on airplane mode and relaunch: the same content is shown.
+7. Settings > Language switches between English and Japanese.
+
+DATA AND PRIVACY
+No account, no sign-in, no ads, no analytics, no tracking. Data is kept on the device.
+The app connects to api.fxtwitter.com and api.vxtwitter.com (to read posts) and
+pbs.twimg.com (to read the words in the posts' pictures). See Settings > "App" and
+"Privacy Policy" in the app.
+
+NOTIFICATIONS
+Reminders are local notifications. Permission is requested only when the user turns a
+reminder on in Settings. No push notifications.
+
+CONTENT
+Only the posts of accounts the user explicitly names are shown (no search, no
+recommendations). An event can be hidden ("Hide this event"), a favorite's events can be
+hidden ("Hide"), and an account can be removed from the favorites. Posts flagged as
+sensitive are not read.
+Contact: https://github.com/Githitosh/app_event/issues

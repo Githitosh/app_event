@@ -154,19 +154,13 @@ npm run android:phone
 
 Google Play に出すのは、**自分の鍵で署名した**リリース版（`.aab`）です。鍵はリポジトリに入れません。
 
-1. 鍵を作る（一度だけ。JDK の `keytool` を使います。できたファイルとパスワードは、なくさないように別の場所にも控えてください）：
-
 ```bash
-keytool -genkeypair -v -keystore eventbook-upload.jks -alias eventbook -keyalg RSA -keysize 2048 -validity 10000
+npm run android:release
 ```
 
-2. 鍵の場所とパスワードを環境変数で渡して作る（`android/app/build.gradle` が読みます。`EVENTBOOK_KEYSTORE` は絶対パスで）：
+（Windows の PowerShell では `npm.cmd run android:release`。）はじめの1回は署名の鍵を作ります（パスワードを決めて入力します。鍵のファイルはホームフォルダの `eventbook-keys/eventbook-upload.jks` にでき、次からは同じ鍵を使います）。できたファイルは `release/eventbook-<版>-<番号>.aab` です。**鍵のファイルとパスワードは、更新のたびに使うので、なくさないように控えてください。** 出すたびに `android/app/build.gradle` の `versionCode` を1つ増やします。鍵を別の場所に置くときは環境変数 `EVENTBOOK_KEYSTORE`（とパスワード `EVENTBOOK_KEYSTORE_PASSWORD`）で渡せます。
 
-```bash
-EVENTBOOK_KEYSTORE=/path/to/eventbook-upload.jks EVENTBOOK_KEYSTORE_PASSWORD=... EVENTBOOK_KEY_ALIAS=eventbook EVENTBOOK_KEY_PASSWORD=... ./gradlew bundleRelease
-```
-
-できたファイルは `android/app/build/outputs/bundle/release/app-release.aab` です。同じ鍵で `assembleRelease` を使えば、上書きで入れ直せる APK も作れます。出すたびに `android/app/build.gradle` の `versionCode` を1つ増やしてください。
+**掲載文・アイコン・画面写真・質問への答えは [store/google-play/](store/google-play/README.md) にまとめてあります。** Play Console にそのまま入れられる形です。
 
 審査で見られる点、説明文の例、データ セーフティの答え方は [docs/store-review.md](docs/store-review.md) にまとめています。ストアは「プライバシーポリシーの URL」を求めます。`docs/privacy.html` と `docs/terms.html`（アプリ内の文面から `node scripts/legal-pages.mjs` で作ったもの）を GitHub Pages で公開できます：Settings → Pages → Source「Deploy from a branch」→ Branch `main` / `/docs` → Save。URL は `https://githitosh.github.io/app_event/privacy.html` になります。
 
