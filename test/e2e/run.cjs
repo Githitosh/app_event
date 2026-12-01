@@ -451,6 +451,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const sights = () => page.locator('.idol.fav .sight').allInnerTexts();
     const said = () => text('.idol:has-text("森野さんぷる") .handle');
     assert.deepEqual(await sights(), ['非表示', '表示']);
+    /* The word 非表示 is a light grey, about the frame's (the owner, 2026-12-01); 表示 keeps a link's colour. */
+    assert.deepEqual(await page.locator('.idol.fav .sight').evaluateAll(l => l.map(b => getComputedStyle(b).color)), ['rgb(175, 184, 193)', 'rgb(43, 139, 214)']);
     assert.equal(await text('.idol.fav:has-text("森野さんぷる") .cnt'), '0件');
     await page.click('.idol.fav:has-text("森野さんぷる") .sight');
     await page.waitForFunction(() => [...document.querySelectorAll('.idol.fav .sight')].every(b => b.textContent === '非表示'));

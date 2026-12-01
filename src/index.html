@@ -388,7 +388,10 @@ dialog.name-box .links { flex-wrap: wrap; }
    them back with one press (the owner asked for it here too, 2026-12-01). */
 .idol.fav .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: 4px; }
 .idol.fav .side .cnt { margin-left: 0; }
-.idol.fav .sight { min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--subtle); color: var(--accent-text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.idol.fav .sight { min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--subtle); color: var(--off); font-size: 13px; font-weight: 600; white-space: nowrap; }
+/* Its word is a light grey, about the frame's, so that the list is quiet (the owner, 2026-12-01); the
+   word that brings a favourite's events back keeps the colour of a link, so that it is found again. */
+.idol.fav .sight[aria-pressed="true"] { color: var(--accent-text); }
 .btn.danger-fill { background: var(--sun); color: #fff; border-color: transparent; }
 .toast { position: fixed; left: 16px; right: 16px; bottom: calc(86px + var(--foot)); z-index: 20; max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: var(--r-s); background: var(--ink); color: var(--bg); font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .2s; }
 .toast.on { opacity: 1; transform: none; }

@@ -114,7 +114,9 @@ by hand (`edits`), and is taken back by its own button. In that list a favourite
 name in white on grey; it is not struck through (the owner, 2026-12-01). The grey is a light one
 (`--off`): the darker one stood out too much (the owner, the same day). The favourites' screen has the
 same button beside each favourite, under its number of events (the owner asked for it, 2026-12-01):
-one press puts its events out of sight or brings them back, with no question asked.
+one press puts its events out of sight or brings them back, with no question asked. There the word
+「非表示」 is a light grey, about the frame's (the owner, 2026-12-01: the list is to be quiet); 「表示」,
+which brings a favourite's events back, keeps the colour of a link.
 
 A favourite's name can be rewritten by the reader, emoji and all (the owner asked for it, 2026-12-01):
 on the favourites' screen (the pen beside each) and on the account's own screen. The name written
