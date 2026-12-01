@@ -100,8 +100,8 @@ among its fields (the owner asked for it there, 2026-12-01): 「非表示」, wi
 
 An event is also put away by sliding its box sideways (the owner asked for it, 2026-12-01: quickly, one
 after another, and as putting away, not as deleting; `slideAway` and `putAway` in `src/app/views.mjs`). Let
-go past a third of its width, the event is put away at once, with no question; the passing message says
-where it is brought back (the foot of today's screen). Let go sooner, it comes back; a slide
+go past a third of its width, the event is put away at once, with no question and no message (it is
+brought back at the foot of today's screen). Let go sooner, it comes back; a slide
 is not a press, and may begin on the link or a button of the box; with the keys, Delete on the event's
 row does the same. An event of the reader's own is put away like any other, by the button or the slide,
 under the key its marks are kept under (`edits`; `rebuild` in `src/app/core.mjs` leaves it out). No button on
@@ -172,6 +172,12 @@ any event is, and deleted for good only in the list of events changed by hand (s
 (the lists, the day at a glance, the search, Google Calendar, the calendar file, the reminders, the
 backup), and goes out of sight with its favourite. `src/lib/merge.mjs` is not touched for it: it stays
 the web's file.
+
+Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
+over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
+shows what was done. A passing message is only for what could not be done (a field left empty, a file
+that cannot be read, no connection for Google's page, a share that failed) and for a list copied where
+nothing else shows it (`toast` in `src/app/views.mjs` and the settings). Do not add one for a success.
 
 The settings' parts (the language, the calendar, reminders, the data, about the app) are boxes that are
 opened to be used (the owner asked for it, 2026-12-01): closed at first, each with its name on its bar.

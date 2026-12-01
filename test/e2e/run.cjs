@@ -72,6 +72,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
      presses them as a reader would; everywhere else the journey opens them all when it goes there. */
   const unfold = () => page.evaluate(() => { for (const d of document.querySelectorAll('details.fold:not([open])')) d.open = true; });
   const go = async hash => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(150); if (/^#\/settings/.test(hash)) await unfold(); };
+  /* The words of the last passing message, if there was one. Nothing is said when something worked (the
+     owner, 2026-12-01: the message stood over the foot of the screen, and the next press had to wait). */
+  const lastSaid = () => page.evaluate(() => (document.getElementById('toast') || {}).textContent || '');
   const step = async (name, run) => { process.stdout.write('· ' + name + ' … '); await run(); console.log('ok'); };
   const fileOf = async download => fs.readFileSync(await download.path(), 'utf8');
   /* SHOTS=<folder>: pictures of the screens along the way (for the eye, and for a store's listing). */
@@ -693,7 +696,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await slide(-220);
     await page.waitForFunction(() => !document.querySelector('.cal-day[data-day="2026-12-27"] .c'));
     assert.deepEqual([await page.locator('dialog.ask-box').count(), await page.locator('#main .swipe').count()], [0, 0]);
-    assert.match(await text('.toast'), /非表示にしました。「今日」の画面のいちばん下で戻せます/);
+    assert.doesNotMatch(await lastSaid(), /非表示/);                                              // put away, and nothing said about it
     /* It is among the events put away, by its name, and is brought back from there. */
     await go('#/edits');
     assert.deepEqual(await page.locator('.idol.hidden:has-text("友だちとライブ") .btn').allInnerTexts(), ['表示する', '削除']);
@@ -752,7 +755,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const ics = (await fileOf(download)).replace(/\r\n /g, '');
     assert.deepEqual(ics.match(/^SUMMARY:.*$/gm).map(l => l.trim()), ['SUMMARY:さんぷるの森', 'SUMMARY:ほしぞらの夜']);
     await page.waitForFunction(() => /うち追加済み 2件/.test(document.querySelector('#bulk .count').textContent));
-    assert.match(await text('.toast'), /2件をカレンダーファイルにしました/);
+    assert.doesNotMatch(await lastSaid(), /カレンダーファイル/);                                  // nothing is said when it worked
     assert.equal(await page.locator('#bulk[open]').count(), 1);
     assert.deepEqual([await period(), await said()], [['2026-12-08', '2026-12-25'], ['この期間の予定：2件（うち追加済み 2件）', '0件をまとめて書き出す（.ics）', true]]);
     assert.match(await text('#bulk .idol:has-text("ほしぞらの夜") .handle'), /12月23日\(水\)・渋谷WWW・カレンダーに追加済み/);
@@ -887,7 +890,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await shot('12b-today-foot');
     await page.click('.tidy .clear-away');
     await page.waitForFunction(() => !document.querySelector('.tidy .clear-away'));
-    assert.match(await text('.toast'), /1件の非表示をクリアしました/);
+    assert.doesNotMatch(await lastSaid(), /クリア/);                                              // cleared, and nothing said about it
     await go('#/edits');
     assert.deepEqual([await page.locator('.idol.hidden').count(), await page.locator('.idol.fixed .name').allInnerTexts()], [0, ['直した題名']]);
     await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));

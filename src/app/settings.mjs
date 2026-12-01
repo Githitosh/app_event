@@ -78,7 +78,7 @@ function remindCard() {
 async function writeBackup() {
   const text = JSON.stringify(pack(S, Date.now(), VERSION));
   const r = await native.shareFile({ name: `eventbook-backup-${S.today}.json`, mime: 'application/json', text, title: t('backup.name') });
-  if (r === 'saved' || r === 'shared') toast(t('backup.done')); else if (r === 'failed') toast(t('share.failed'));
+  if (r === 'failed') toast(t('share.failed'));
 }
 async function readBackup(file) {
   let text = '';
@@ -91,7 +91,6 @@ async function readBackup(file) {
   const all = join(S, got.data);
   S.accounts = all.accounts; S.cache = all.cache; S.edits = all.edits; S.gcal = all.gcal; S.own = all.own;
   rebuild(); save();
-  toast(t('backup.joined', all.added, Math.max(0, all.corrections)));
   hooks.route(true); hooks.status();
   refresh(false);
 }
@@ -150,7 +149,7 @@ export function edits() {
   /* The reader's own events by the key their marks are kept under: one put away is named here, and can
      be deleted for good here (there is no button for that on the event itself). */
   const mine = new Map(S.own.map(o => [ownKey(o), o]));
-  const drop = async o => { if (await confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true)) { removeOwn(o.id); hooks.route(true); toast(t('own.deleted')); } };
+  const drop = async o => { if (await confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true)) { removeOwn(o.id); hooks.route(true); } };
   const rows = kind => {
     const groups = new Map();
     for (const [k, ed] of all.filter(([, x]) => (kind === 'hidden' ? x.hidden : corrected(x) && !x.hidden))) {

@@ -41,12 +41,15 @@ const dayTags = d => [
 ];
 
 /* ---------- handing events over ---------- */
-/* Events as a calendar file, made here and handed to wherever the reader chooses. No connection needed. */
-export async function calendarFile(events, name, done = t('ics.done')) {
+/* Events as a calendar file, made here and handed to wherever the reader chooses. No connection needed.
+   Nothing is said when it worked (the owner, 2026-12-01: no passing message for what the screen shows;
+   it stood over the foot of the screen, and the next press had to wait for it). Only what could not be
+   done is said. */
+export async function calendarFile(events, name) {
   if (!events.length) { toast(t('ics.none')); return 'none'; }
   const text = icsOf(events, { nameOf, labels: LABELS[lang()], name: t('ics.name') });
   const r = await native.shareFile({ name, mime: 'text/calendar', text, title: t('ics.name') });
-  if (r === 'saved' || r === 'shared') toast(done); else if (r === 'failed') toast(t('share.failed'));
+  if (r === 'failed') toast(t('share.failed'));
   return r;
 }
 /* The link to Google's own page for making an event was pressed. The page opens by itself (it is a
@@ -67,7 +70,7 @@ export function handToGoogle(ev, e) {
   for (const k of keys) { S.gcal.sent[k] = { at: Date.now(), sig }; delete S.gcal.later[k]; }
   save();
   /* After the other app has come up: the mark shows when the reader is back. */
-  setTimeout(() => { toast(t('gcal.opened')); S.reopen = keys[0]; hooks.route(true); }, 800);
+  setTimeout(() => { S.reopen = keys[0]; hooks.route(true); }, 800);
 }
 export const sentOf = e => keysOf(e).map(k => S.gcal.sent[k]).find(Boolean) || null;
 export const waiting = e => keysOf(e).some(k => S.gcal.later[k]);
@@ -125,8 +128,8 @@ function editor(e, google, note) {
   const keys = keysOf(e);
   if (DEMO || !keys.length) return null;
   const box = h('div', { class: 'edit' });
-  const done = say => { rebuild(); save(); S.reopen = keys[0]; hooks.route(true); if (say) toast(say); };
-  const put = (edit, say) => { for (const k of keys) S.edits[k] = { ...edit, at: Date.now() }; done(say); };
+  const done = () => { rebuild(); save(); S.reopen = keys[0]; hooks.route(true); };
+  const put = edit => { for (const k of keys) S.edits[k] = { ...edit, at: Date.now() }; done(); };
   const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
   /* Put away, with a question first: what was corrected before stays under it, and is there when the
      event is shown again. Its button stands beside the editing's, not among its fields (the owner asked
@@ -137,7 +140,7 @@ function editor(e, google, note) {
     h('span', { class: 'pair' },
       h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
       h('button', { class: 'btn small ghost hide', type: 'button', 'aria-label': t('edit.hide'), text: t('edit.hideShort'), onclick: away })),
-    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: () => { for (const k of keys) delete S.edits[k]; done(t('edit.reverted')); } }) : null)); };
+    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: () => { for (const k of keys) delete S.edits[k]; done(); } }) : null)); };
   const clock = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
   const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
   /* The memo as the post gives it: a memo left as that is not kept as a correction, and follows the post. */
@@ -172,7 +175,7 @@ function editor(e, google, note) {
              (lib/memo.mjs). The other way round nothing follows: the memo changes the memo only. */
           const memoNow = syncMemo(memoField.value, e, { title: e.title, venue: e.venue, date: e.date, until: e.until, open: e.open, start: e.start, ...changed });
           if (memoNow.trim() === asRead.trim()) delete next.memo; else next.memo = memoNow;
-          if (Object.keys(next).length) put(next, t('edit.saved')); else { for (const k of keys) delete S.edits[k]; done(); }
+          if (Object.keys(next).length) put(next); else { for (const k of keys) delete S.edits[k]; done(); }
         } }),
         h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }))));
     shown(false);
@@ -245,7 +248,7 @@ function ownEditor(e, google) {
         if (!v) return;
         const now = changeOwn(o.id, v);
         if (!now) return toast(t('own.needDate'));
-        followOwn(now); hooks.route(true); toast(t('edit.saved'));
+        followOwn(now); hooks.route(true);
       } }),
       h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
     box.replaceChildren(f.form);
@@ -284,7 +287,7 @@ function bulkBox() {
       h('p', { class: 'count num', text: t('bulk.count', list.length, done) }),
       done ? h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'all', checked: bulk.all, onchange: ev => { bulk.all = ev.target.checked; draw(); } }), h('span', { text: t('bulk.all') })) : null,
       h('div', { class: 'go' }, h('button', { class: 'btn small file', type: 'button', disabled: !chosen.length, text: t('bulk.file', chosen.length), onclick: async () => {
-        const r = await calendarFile(chosen, `events-${bulk.from}_${bulk.to}.ics`, t('bulk.done', chosen.length));
+        const r = await calendarFile(chosen, `events-${bulk.from}_${bulk.to}.ics`);
         if (r !== 'saved' && r !== 'shared') return;
         for (const e of chosen) { const sig = signature(e); for (const k of keysOf(e)) { S.gcal.sent[k] = { at: Date.now(), sig }; delete S.gcal.later[k]; } }
         save(); hooks.route(true);
@@ -316,7 +319,7 @@ function ownAdder() {
         const o = addOwn(v);
         if (o === 'full') return toast(t('own.full', OWN_MOST));
         if (!o) return toast(t('own.needDate'));
-        followOwn(o); hooks.route(true); toast(t('own.added'));
+        followOwn(o); hooks.route(true);
       } }),
       h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
     box.replaceChildren(h('div', { class: 'box ownbox' }, h('div', { class: 'dayhead' }, h('h3', { text: t('own.new') })),
@@ -343,8 +346,8 @@ export function eventBox(e, d) {
 }
 /* An event is put away by sliding its box sideways (the owner asked for it, 2026-12-01: quickly, one
    after another, and as putting away, not as deleting). The box follows the finger, or the mouse. Let
-   go past a third of its width, the event is put away at once, with no question: it is brought back in
-   the settings, and the passing message says so. Let go sooner, it comes back. Up and down, the page
+   go past a third of its width, the event is put away at once, with no question and no message: it is
+   brought back at the foot of today's screen. Let go sooner, it comes back. Up and down, the page
    scrolls as ever (touch-action: pan-y), and a press without a slide opens the event as before. With
    the keys, Delete on the event's row does the same. Under the box, as it moves, stands the word for
    what the slide does. An event of the reader's own is put away like any other. */
@@ -354,7 +357,6 @@ function putAway(e) {
   const had = S.edits[keys[0]] || {};
   for (const k of keys) S.edits[k] = { ...had, hidden: true, at: Date.now() };
   rebuild(); save(); hooks.route(true);
-  toast(t('ev.hidden'));
 }
 function slideAway(box, e) {
   if (DEMO || !keysOf(e).length) return box;
@@ -528,7 +530,7 @@ function tidy() {
   return h('div', { class: 'tidy' },
     h('a', { class: 'more', href: '#/edits', text: t('set.edits', changed) }),
     away ? h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost clear-away', type: 'button', text: t('home.clear', away),
-      onclick: () => { showPutAway(); hooks.route(true); hooks.status(); toast(t('home.cleared', away)); } })) : null);
+      onclick: () => { showPutAway(); hooks.route(true); hooks.status(); } })) : null);
 }
 
 export function weekend() {
@@ -629,7 +631,6 @@ async function editName(a) {
   const had = a.label || '', now = rename(a.h, v);
   if (now === had) return;
   hooks.route(true); hooks.status();
-  toast(t(now ? 'favs.renamed' : 'favs.rename.back'));
 }
 
 export function favs() {
