@@ -3,6 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pack, unpack, join, settingsFrom, FORMAT, VERSION } from '../src/lib/backup.mjs';
 
+test('the areas put out of sight are kept with the settings: prefectures only, each once', () => {
+  assert.deepEqual(settingsFrom({ lang: 'ja', areasOut: ['東京都', '神奈川県'] }), { lang: 'ja', areasOut: ['東京都', '神奈川県'] });
+  assert.deepEqual(settingsFrom({ areasOut: [] }), { areasOut: [] });
+  for (const bad of [['月'], ['東京都', '東京都'], '東京都', [1], { 0: '東京都' }]) assert.deepEqual(settingsFrom({ areasOut: bad }), {});
+});
+
 const item = (h, id, date, more = {}) => ({
   found: { date, until: '', open: '17:30', start: '18:00', turn: '', title: 'サンプルライブ', auto: false, venue: '新宿BLAZE', pref: '東京都', price: '', kind: 'ライブ', ...more },
   src: { h, post: `https://x.com/${h}/status/${id}`, at: '2026-11-29T03:00:00.000Z', text: '12/5(土) サンプルライブ', ticket: 'https://t.livepocket.jp/e/s', link: '', pics: ['https://pbs.twimg.com/media/AbCdEf123456?format=jpg&name=small'] },

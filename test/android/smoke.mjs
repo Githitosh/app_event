@@ -278,8 +278,10 @@ try {
     await page(() => { [...document.querySelectorAll('#main details.ev')].find(d => d.querySelector('.tags .own')).querySelector('summary').click(); });
     assert.equal(await waitFor('details.ev[open] h3'), 'じぶんの予定');
     assert.equal(await text('details.ev[open] .who span:not(.av)'), NAME);
-    await click('details.ev[open] .edit .open');
-    await click('details.ev[open] .edit .hide');
+    /* No button deletes it: its box is slid sideways (the browser's test slides it). Here the same
+       question is asked with the Delete key on its row, and the event is gone from the phone. */
+    assert.equal(await count('details.ev[open] .edit .hide'), 0);
+    await page(() => { document.querySelector('details.ev[open] summary').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })); });
     await waitFor('dialog.ask-box');
     await click('dialog.ask-box button[value="yes"]');
     for (const until = Date.now() + 15e3; await count('#main details.ev') !== 1;) { if (Date.now() > until) throw new Error('the event was not deleted'); await sleep(300); }
@@ -291,8 +293,7 @@ try {
     await bringUp();
     await shot('05-after-restart-offline');
     /* Put away, and shown again from the settings: what was corrected is still there. */
-    await click('details.ev[open] .edit .open');
-    await click('.edit .hide');
+    await click('details.ev[open] .edit .hide');                 // "hide" stands beside "edit", not among the fields (the owner, 2026-12-01)
     await waitFor('dialog.ask-box');
     await click('dialog.ask-box button[value="yes"]');
     await waitFor('#main .empty');

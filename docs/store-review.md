@@ -62,7 +62,7 @@ api.fxtwitter.com / api.vxtwitter.com と、投稿の画像の文字を読むた
 
 ■ 利用者が見る投稿について
 表示するのは、利用者が自分で名前を指定したアカウントの投稿だけです（検索やおすすめは
-ありません）。「この予定を表示しない」で個別に非表示に、「お気に入りから外す」で
+ありません）。予定を開いて「非表示」で個別に非表示に、「お気に入りから外す」で
 アカウントごと非表示にできます。センシティブと印の付いた投稿は読み取りません。
 連絡先：https://github.com/Githitosh/app_event/issues
 ```
@@ -105,7 +105,7 @@ reminders on in Settings. No push notifications.
 
 CONTENT
 Only the posts of accounts the user explicitly names are shown (no search, no
-recommendations). An event can be hidden ("Hide this event") and an account removed
+recommendations). An event can be hidden (open it, "Hide") and an account removed
 ("Remove from favorites"). Posts flagged as sensitive are not read.
 Contact: https://github.com/Githitosh/app_event/issues
 ```

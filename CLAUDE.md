@@ -95,7 +95,12 @@ the memo must not say different things. It goes one way only: the memo rewritten
 leaves the row as it was read and does not mark the row as corrected. Only what was really changed is
 kept as a correction. What was corrected and what was put away are taken back apart (in the opened
 event, and in the settings' list of changed events): a correction made before an event was put away
-stays under it.
+stays under it. The button that puts an event away stands beside the one that opens the editing, not
+among its fields (the owner asked for it there, 2026-12-01): 「非表示」, with a question first. An event
+of the reader's own has no button for deleting it: its box is slid sideways (the owner asked for it, the
+same day; `slideAway` in `src/app/views.mjs`). Let go past a third of its width, it asks first, as the button
+did; sooner, or answered "no", it comes back. The opened event says so; with the keys, Delete on its
+row asks the same. Do not put a delete button back without asking.
 
 The day is said once (the owner, 2026-12-01). Where the events of one chosen day are listed (today's
 strip of days, the calendar), there is no line with the day above the boxes: each event's own bar says
@@ -129,6 +134,14 @@ same button beside each favourite, under its number of events (the owner asked f
 one press puts its events out of sight or brings them back, with no question asked. There the word
 「非表示」 is a light grey, about the frame's (the owner, 2026-12-01: the list is to be quiet); 「表示」,
 which brings a favourite's events back, keeps the colour of a link.
+
+An area has the same button (the owner asked for it, 2026-12-01). On today's screen each area
+(prefecture) of the coming events is a chip with the button that puts its events out of sight or brings
+them back; it is pressed there, and its name is no link to the search any more. An area out of sight is
+kept with the settings (`areasOut`, `rebuild` and `showArea` in `src/app/core.mjs`), stays on today's screen in
+white on grey with the button that brings it back, and its events are left out as a favourite's are: of
+every list, of the calendar and of the reminders. The sample keeps nothing, so there the areas stay
+links to the search.
 
 A favourite's name can be rewritten by the reader, emoji and all (the owner asked for it, 2026-12-01):
 on the favourites' screen (the pen beside each) and on the account's own screen. The name written

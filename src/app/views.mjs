@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -128,8 +128,15 @@ function editor(e, google, note) {
   const done = say => { rebuild(); save(); S.reopen = keys[0]; hooks.route(true); if (say) toast(say); };
   const put = (edit, say) => { for (const k of keys) S.edits[k] = { ...edit, at: Date.now() }; done(say); };
   const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
+  /* Put away, with a question first: what was corrected before stays under it, and is there when the
+     event is shown again. Its button stands beside the editing's, not among its fields (the owner asked
+     for it, 2026-12-01). */
+  const away = async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ ...(S.edits[keys[0]] || {}), hidden: true }); };
+  /* (the two are kept together: where the row breaks on a narrow screen, "hide" is still beside "edit") */
   const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google,
-    h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
+    h('span', { class: 'pair' },
+      h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
+      h('button', { class: 'btn small ghost hide', type: 'button', 'aria-label': t('edit.hide'), text: t('edit.hideShort'), onclick: away })),
     e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: () => { for (const k of keys) delete S.edits[k]; done(t('edit.reverted')); } }) : null)); };
   const clock = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
   const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
@@ -167,9 +174,7 @@ function editor(e, google, note) {
           if (memoNow.trim() === asRead.trim()) delete next.memo; else next.memo = memoNow;
           if (Object.keys(next).length) put(next, t('edit.saved')); else { for (const k of keys) delete S.edits[k]; done(); }
         } }),
-        h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }),
-        /* Put away: what was corrected before stays under it, and is there when the event is shown again. */
-        h('button', { class: 'btn small ghost danger hide', type: 'button', text: t('edit.hide'), onclick: async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ ...(S.edits[keys[0]] || {}), hidden: true }); } }))));
+        h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }))));
     shown(false);
     title.focus();
   };
@@ -224,7 +229,11 @@ function ownEditor(e, google) {
   if (DEMO || !o) return null;
   const box = h('div', { class: 'edit' });
   const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
-  const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google, h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }))); };
+  /* No button deletes it: its box is slid sideways (slideAway; the owner's choice, 2026-12-01). The
+     opened event says so, under its buttons. */
+  const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google,
+    h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') })),
+    h('p', { class: 'note slide', text: t('own.slide') })); };
   const open = () => {
     const f = ownFields(o);
     f.form.append(h('div', { class: 'links' },
@@ -235,8 +244,7 @@ function ownEditor(e, google) {
         if (!now) return toast(t('own.needDate'));
         followOwn(now); hooks.route(true); toast(t('edit.saved'));
       } }),
-      h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }),
-      h('button', { class: 'btn small ghost danger hide', type: 'button', text: t('own.delete'), onclick: async () => { if (await confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true)) { removeOwn(o.id); hooks.route(true); toast(t('own.deleted')); } } })));
+      h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
     box.replaceChildren(f.form);
     shown(false);
     f.title.focus();
@@ -323,18 +331,71 @@ function ownAdder() {
    (The app's own: a public holiday is named beside the day, by the calendar in use.) */
 export function eventBox(e, d) {
   const post = e.acts.map(a => xPost(a.post)).find(Boolean);
-  return h('div', { class: 'box' },
+  const box = h('div', { class: 'box' },
     h('div', { class: 'dayhead ' + wdClass(d) },
       h('h3', null, dayWords(d)), dayTags(d),
       post ? h('a', { class: 'xlink', href: post, target: '_blank', rel: 'noopener', text: t('ev.seePost') }) : null),
     eventCard(e));
+  return e.own ? slideAway(box, e) : box;
+}
+/* An event of the reader's own is deleted by sliding its box sideways (the owner asked for it,
+   2026-12-01: no button for it). The box follows the finger, or the mouse. Let go past a third of its
+   width, it asks first, as the button did, and the event is gone; let go sooner, or answered "no", it
+   comes back. Up and down, the page scrolls as ever (touch-action: pan-y), and a press without a slide
+   opens the event as before. With the keys, Delete on the event's row asks the same. Under the box, as
+   it moves, stands the word for what the slide does. */
+function slideAway(box, e) {
+  const o = ownOf(e.own);
+  if (DEMO || !o) return box;
+  const wrap = h('div', { class: 'swipe' }, h('div', { class: 'under', 'aria-hidden': 'true' }, h('span', { text: t('own.deleteShort') }), h('span', { text: t('own.deleteShort') })), box);
+  const ask = () => confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true);
+  const gone = () => { removeOwn(o.id); hooks.route(true); toast(t('own.deleted')); };
+  const far = () => Math.min(160, box.offsetWidth / 3);
+  const place = (x, eased) => {
+    box.style.transition = eased ? 'transform .18s ease' : 'none';
+    box.style.transform = x ? `translateX(${Math.round(x)}px)` : '';
+    wrap.classList.toggle('sliding', !!x);
+    wrap.classList.toggle('far', Math.abs(x) >= far());
+  };
+  let from = null, dx = 0, sliding = false;
+  box.addEventListener('pointerdown', ev => {
+    if ((ev.pointerType === 'mouse' && ev.button !== 0) || ev.target.closest('input, textarea, select, button, a')) return;
+    from = { x: ev.clientX, y: ev.clientY, id: ev.pointerId }; dx = 0; sliding = false;
+  });
+  box.addEventListener('pointermove', ev => {
+    if (!from || ev.pointerId !== from.id) return;
+    const x = ev.clientX - from.x, y = ev.clientY - from.y;
+    if (!sliding) {
+      if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return;
+      sliding = true;
+      try { box.setPointerCapture(ev.pointerId); } catch (err) { /* a pointer that cannot be held is followed while it stays over the box */ }
+    }
+    dx = x; place(dx);
+  });
+  const end = async ev => {
+    if (!from || ev.pointerId !== from.id) return;
+    const was = sliding, x = dx;
+    from = null; sliding = false;
+    if (!was) return;
+    /* A slide is not a press: the event does not open or close at its end. */
+    box.dataset.slid = '1'; setTimeout(() => { delete box.dataset.slid; }, 400);
+    if (ev.type === 'pointercancel' || Math.abs(x) < far()) return place(0, true);
+    place(Math.sign(x) * box.offsetWidth, true);
+    if (await ask()) gone(); else place(0, true);
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  box.addEventListener('click', ev => { if (box.dataset.slid) { ev.preventDefault(); ev.stopPropagation(); delete box.dataset.slid; } }, true);
+  box.addEventListener('keydown', async ev => { if (ev.key === 'Delete' && ev.target.matches && ev.target.matches('summary')) { ev.preventDefault(); if (await ask()) gone(); } });
+  return wrap;
 }
 /* The events of one chosen day (today's strip of days, the calendar). The day is said once (the owner's
    choice, 2026-12-01): by each event's own box, beside the link to its post. Only a day with no event
    has a line of its own, above what is said about it. */
 function dayEvents(head, list, day, on, none) {
   head.className = on.length ? 'daysum' : 'sec';
-  head.replaceChildren(...(on.length ? daySummary(on) : [h('h2', { class: 'dayline ' + wdClass(day) }, h('span', null, dayWords(day)), dayTags(day)), h('span', { class: 'n num', text: t('n.events', 0) })]));
+  /* (a day whose events name no place, or no favourite, has no line for it: nothing is written in its stead) */
+  head.replaceChildren(...(on.length ? daySummary(on).filter(Boolean) : [h('h2', { class: 'dayline ' + wdClass(day) }, h('span', null, dayWords(day)), dayTags(day)), h('span', { class: 'n num', text: t('n.events', 0) })]));
   list.replaceChildren(...(on.length ? on.map(e => eventBox(e, day)) : [none()]));
 }
 /* The chosen day at a glance, above its events (the owner asked for it, 2026-12-01): how many events,
@@ -391,6 +452,14 @@ export function home() {
   };
   const areas = new Map();
   for (const e of month) if (e.pref) areas.set(e.pref, (areas.get(e.pref) || 0) + 1);
+  /* An area with the button that puts its events out of sight, or brings them back, as a favourite has
+     (the owner asked for it, 2026-12-01): it is pressed here, and is no link to the search any more.
+     The areas out of sight come last, each with the button that brings it back. */
+  const away = S.settings.areasOut || [];
+  const areaChip = (p, n, off) => h('span', { class: 'chip fav area' + (off ? ' off' : '') },
+    h('span', { class: 'name' }, prefShown(p), off ? null : h('span', { class: 'n num', text: String(n) })),
+    h('button', { type: 'button', 'aria-pressed': String(off), 'aria-label': t(off ? 'home.show.label' : 'home.hide.label', prefShown(p)), text: t(off ? 'home.show' : 'home.hide'),
+      onclick: () => { showArea(p, off); hooks.route(true); hooks.status(); } }));
   const days = h('div', { class: 'days', role: 'tablist', 'aria-label': t('home.days') });
   const list = h('div');
   const head = h('div', { class: 'sec' });
@@ -422,8 +491,12 @@ export function home() {
     days, head, list,
     all.length ? h('a', { class: 'more', href: '#/weekend', text: t('home.weekend', weekend) }) : null,
     all.length ? h('a', { class: 'more', href: '#/search', text: t('home.all', all.length) }) : null,
-    areas.size ? [h('div', { class: 'sec' }, h('h2', { text: t('home.areas') }), h('span', { class: 'n', text: t('home.areas.note') })),
-      h('div', { class: 'chips' }, [...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => h('a', { class: 'chip', href: '#/search?area=' + encodeURIComponent(p) }, prefShown(p), h('span', { class: 'n num', text: String(n) }))))] : null,
+    areas.size || away.length ? [h('div', { class: 'sec' }, h('h2', { text: t('home.areas') }), h('span', { class: 'n', text: t('home.areas.note') })),
+      /* The sample keeps nothing, so nothing is put out of sight there: its areas stay links to the search. */
+      h('div', { class: 'chips areas' }, [...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => (DEMO
+        ? h('a', { class: 'chip', href: '#/search?area=' + encodeURIComponent(p) }, prefShown(p), h('span', { class: 'n num', text: String(n) })) : areaChip(p, n, false))),
+        DEMO ? null : away.map(p => areaChip(p, 0, true))),
+      away.length && !DEMO ? h('p', { class: 'note', text: t('home.areas.hidden') }) : null] : null,
     /* The numbers and the favourites come last (the owner, 2026-12-01): above the events they pushed the
        events off the screen as the favourites grew. */
     S.accounts.length ? h('div', { class: 'homefoot' },

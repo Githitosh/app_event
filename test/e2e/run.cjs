@@ -124,7 +124,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('.result details.ev[open] .memo .text'), /^【出演情報】[\s\S]*OPEN 17:30 \/ START 18:00[\s\S]*前売 ¥3,000/);
     assert.equal(await page.locator('.result details.ev[open] .memo .text a').getAttribute('href'), 'https://t.livepocket.jp/e/sample');
     assert.deepEqual(await page.locator('.result details.ev[open] .body > *').evaluateAll(l => l.map(x => x.className)), ['memo', 'edit']);
-    assert.deepEqual(await page.locator('.result details.ev[open] .edit .links > *').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集']);
+    assert.deepEqual(await page.locator('.result details.ev[open] .edit .links .btn').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集', '非表示']);
     assert.equal(await page.locator('img').count(), 0);                                          // no picture of a post is shown
     await shot('02-add-account');
     await page.click('.result .rowbtns button');
@@ -294,7 +294,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('#main details.ev .tags .cal'), 'Changed since added');
     await page.click('#main details.ev summary');
     assert.match(await text('details.ev[open] .memo .label'), /^Memo\s*Edited$/);
-    assert.deepEqual(await page.locator('details.ev[open] .edit .links > *').allInnerTexts(), ['Add to Google Calendar again ↗', 'Edit', 'Undo changes']);
+    assert.deepEqual(await page.locator('details.ev[open] .edit .links .btn').allInnerTexts(), ['Add to Google Calendar again ↗', 'Edit', 'Hide', 'Undo changes']);
     /* The description that goes to a calendar is in the language in use; the memo stays as written. */
     assert.match(new URL(await page.locator('details.ev[open] .gcal').getAttribute('href')).searchParams.get('details'), /^B列 12番\n[\s\S]*\n\nWith: ほしぞらパレット \(on at 19:20\), 森野さんぷる \(on at 20:00\)\nDoors 17:30 \/ Start 19:00\n/);
     await page.click('.edit .open');
@@ -490,6 +490,31 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('.homefoot .note').count(), 0);
     await go('#/calendar');
     assert.equal(await text('.cal-day[data-day="2026-12-15"] .c'), '1');
+    /* An area has the same button (the owner asked for it, 2026-12-01): pressed on today's screen, it
+       puts the area's events out of sight, or brings them back. Its name is no link to the search. */
+    await go('#/');
+    const areas = () => page.locator('.chips.areas .chip').evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+    const counted = () => page.locator('.days .day .c.has').count();
+    assert.deepEqual([await areas(), await page.locator('.chips.areas a').count(), await counted()], [['東京 3 非表示'], 0, 13]);
+    await page.click('.chips.areas .chip:has-text("東京") button');
+    await page.waitForSelector('.chips.areas .chip.off');
+    assert.equal(new URL(page.url()).hash.replace(/^#\/?/, ''), '');                              // it went nowhere
+    assert.deepEqual([await areas(), await counted()], [['東京 表示'], 0]);
+    assert.deepEqual(await page.locator('.chips.areas .chip.off .name').evaluate(a => { const s = getComputedStyle(a); return [s.color, s.backgroundColor]; }), ['rgb(255, 255, 255)', 'rgb(175, 184, 193)']);
+    assert.match(await text('.chips.areas + .note'), /「非表示」にしたエリアの予定は、一覧・カレンダー・通知に出ません/);
+    await page.evaluate(() => document.querySelector('.chips.areas').scrollIntoView({ block: 'center' }));
+    await shot('10c-area-hidden');
+    await go('#/calendar');
+    assert.equal(await page.locator('.cal-day .c').count(), 0);                                  // out of the calendar too
+    /* Kept on the device; brought back with the same button. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.cal-title');
+    await go('#/');
+    assert.deepEqual(await areas(), ['東京 表示']);
+    await page.click('.chips.areas .chip.off button');
+    await page.waitForFunction(() => !document.querySelector('.chips.areas .chip.off'));
+    assert.deepEqual([await areas(), await counted(), await page.locator('.chips.areas + .note').count()], [['東京 3 非表示'], 13, 0]);
   });
 
   await step("a favourite's name is rewritten in the favourites, emoji and all, and is the name shown everywhere", async () => {
@@ -588,7 +613,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       ['自分で追加', '友だちとライブ', '18:30', '東京ドーム・東京', 'ほしぞらパレット']);
     assert.equal(await text('details.ev[open] .memo .text'), '19時に入口\nB列 12番');
     assert.equal(await page.locator('#main .box .dayhead .xlink').count(), 0);                    // no post behind it
-    assert.deepEqual(await page.locator('details.ev[open] .edit .links > *').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集']);
+    assert.deepEqual(await page.locator('details.ev[open] .edit .links > *').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集']);                // no button deletes it: its box is slid sideways
+    assert.equal(await text('details.ev[open] .edit .note.slide'), '削除するときは、この予定を横にスライドします。');
     const link = new URL(await page.locator('details.ev[open] .gcal').getAttribute('href'));
     assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location'), link.searchParams.get('details')],
       ['友だちとライブ', '20261226T093000Z/20261226T113000Z', '東京ドーム　東京都', '19時に入口\nB列 12番\n\n出演：ほしぞらパレット\n開演 18:30']);
@@ -623,9 +649,35 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('.toast'), /今日より前に終わる予定は追加できません/);
     await page.click('.ownbox .links .ghost');
     assert.equal(await page.locator('.ownbox').count(), 0);
-    /* Deleted: gone from the device, with a question first. */
+    /* Deleted by sliding its box sideways (the owner asked for it, 2026-12-01): no button for it, among
+       the fields or beside "edit". A short slide comes back, and is not a press (the event stays open);
+       a long one asks first, as the button did; "no" brings the box back; either way sideways. */
     await page.click('#main details.ev[open] .edit .open');
-    await page.click('.edit .hide');
+    assert.equal(await page.locator('.edit .hide').count(), 0);
+    await page.click('.edit .links .ghost');
+    assert.equal(await page.locator('#main details.ev[open] .edit .hide').count(), 0);
+    const slide = async by => {
+      await page.locator('#main .swipe .box .dayhead').evaluate(el => el.scrollIntoView({ block: 'center' }));   // clear of the bars at the top and the foot
+      /* The box is back in its place before it is slid again (it comes back in a moment, not at once). */
+      await page.waitForFunction(() => { const b = document.querySelector('#main .swipe .box'); return Math.abs(b.getBoundingClientRect().left - b.parentNode.getBoundingClientRect().left) < 1; });
+      const r = await page.locator('#main .swipe .box .dayhead').boundingBox();
+      /* From the box's far edge, so that the pointer stays on the screen the whole way. */
+      const x = by < 0 ? r.x + r.width - 24 : r.x + 24, y = r.y + r.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + by, y + 3, { steps: 8 });
+      await page.mouse.up();
+    };
+    const moved = () => page.locator('#main .swipe .box').evaluate(b => b.style.transform);
+    await slide(-60);
+    assert.deepEqual([await page.locator('dialog.ask-box').count(), await moved(), await page.locator('#main details.ev[open]').count()], [0, '', 1]);
+    await slide(-220);
+    assert.match(await text('dialog.ask-box'), /この予定を削除しますか/);
+    await shot('10d-slide-to-delete');
+    await page.click('dialog.ask-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.ask-box'));
+    assert.deepEqual([await moved(), await page.locator('#main .swipe').count()], ['', 1]);
+    await slide(220);
     assert.match(await text('dialog.ask-box'), /この予定を削除しますか/);
     await page.click('dialog.ask-box button[value="yes"]');
     await page.waitForFunction(() => !document.querySelector('.cal-day[data-day="2026-12-27"] .c'));
@@ -738,8 +790,15 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.fill('.edit input[name="venue"]', '渋谷WWW X');
     await page.click('.edit .save');
     await page.waitForSelector('details.ev[open] .tags .hand');
-    await page.click('.edit .open');
-    await page.click('.edit .hide');
+    /* "Hide" stands beside "edit" (the owner asked for it there, 2026-12-01), not among the fields; it asks first. */
+    assert.deepEqual((await page.locator('details.ev[open] .edit .links .btn').allInnerTexts()).slice(1), ['編集', '非表示', '元に戻す']);
+    /* The two stand side by side, also where the row of buttons breaks on a phone. */
+    assert.deepEqual(await page.locator('details.ev[open] .edit .pair .btn').evaluateAll(l => [l.length, new Set(l.map(b => b.offsetTop)).size]), [2, 1]);
+    await page.click('details.ev[open] .edit .open');
+    assert.deepEqual(await page.locator('.edit .form .links > *').allInnerTexts(), ['保存', '戻る']);
+    await page.click('.edit .form .links .ghost');
+    await page.click('details.ev[open] .edit .hide');
+    assert.match(await text('dialog.ask-box'), /この予定を表示しないようにしますか/);
     await shot('11-confirm');
     await page.click('dialog.ask-box button[value="yes"]');
     await page.waitForSelector('.empty');
@@ -764,8 +823,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
     assert.equal(await text('details.ev .place'), '渋谷WWW・東京');
     await page.click('details.ev summary');
-    await page.click('.edit .open');
-    await page.click('.edit .hide');
+    await page.click('details.ev[open] .edit .hide');
     await page.click('dialog.ask-box button[value="yes"]');
     await page.waitForSelector('.empty');
     await go('#/edits');

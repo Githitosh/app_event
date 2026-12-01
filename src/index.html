@@ -123,6 +123,12 @@ h1, h2, h3, p { margin: 0; }
 .chip.fav.off { border-color: var(--off); }
 .chip.fav.off a { color: #fff; background: var(--off); }
 .chip.fav.off button { border-left-color: var(--off); }
+/* An area has the same button; its name is no link (it is pressed here and goes nowhere). */
+.chip.fav .name { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; min-width: 0; padding: 0 10px 0 12px; overflow-wrap: anywhere; }
+.chip.fav.off .name { color: #fff; background: var(--off); }
+.chips.areas + .note { margin-top: 10px; }
+/* "Edit" and "hide" of an opened event stay side by side where the row of buttons breaks. */
+.links .pair { display: inline-flex; gap: 8px; }
 .homefoot .note { margin-top: 10px; }
 
 /* The strip of days */
@@ -152,6 +158,15 @@ h1, h2, h3, p { margin: 0; }
 .dayhead h3 { font-size: 17px; font-weight: 600; }
 /* Under the calendar: the button that adds an event of the reader's own, and the fields it opens. */
 .adder { margin-top: 14px; }
+/* An event of the reader's own is deleted by sliding its box sideways (no button): the box moves with
+   the finger, and under it, as it moves, stands the word for it. Up and down the page still scrolls. */
+.swipe { position: relative; margin: 0 0 12px; border-radius: var(--r); overflow: hidden; }
+.swipe > .box { position: relative; margin: 0; touch-action: pan-y; }
+.swipe > .under { position: absolute; inset: 0; display: none; align-items: center; justify-content: space-between; padding: 0 18px; border-radius: var(--r); background: var(--sub); color: #fff; font-size: 14px; font-weight: 600; }
+.swipe.sliding > .under { display: flex; }
+.swipe.far > .under { background: var(--sun); }
+.swipe.sliding { -webkit-user-select: none; user-select: none; }
+.ev .edit .note.slide { margin-top: 10px; }
 /* At the foot of the calendar: many events handed to Google Calendar at once (a period, one file). */
 .bulk { margin-top: 20px; }
 .bulk > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; cursor: pointer; font-weight: 600; }

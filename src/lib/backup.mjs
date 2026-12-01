@@ -34,6 +34,8 @@ export const SETTINGS = {
   /* The two reminders: on or off, how many days before the event's day, and the time of day. */
   eve: [false, true], eveDays: DAYS_BEFORE, eveAt: isClock,
   morning: [false, true], morningDays: DAYS_BEFORE, morningAt: isClock,
+  /* The areas whose events are put out of sight: prefectures, each once. */
+  areasOut: v => Array.isArray(v) && v.length <= PREFS.length && v.every((p, i) => PREFS.includes(p) && v.indexOf(p) === i),
 };
 /* The settings a file or the device may hold: what is not one of the choices is left out. */
 export function settingsFrom(v) {

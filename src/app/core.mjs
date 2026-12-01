@@ -22,6 +22,7 @@ import { settingsFrom } from '../lib/backup.mjs';
 import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
 import { cleanName } from '../lib/names.mjs';
+import { PREFS } from '../lib/places.mjs';
 import { ownItem, newOwn, fieldsOf, ownKey, withOwn, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
@@ -56,7 +57,8 @@ const sleep = t => new Promise(r => setTimeout(r, t));
    edits      what the reader corrected or put away by hand, by announcement (lib/merge.mjs applyEdit)
    seen       what was read in the pictures of a post, by the post's id: { v, at, items } (a picture is read once)
    settings   lang 'ja' | 'en', weekStart, holidays, and the two reminders: eve, morning (on or off), each
-              with its days before the event (…Days) and its time of day (…At) (lib/backup.mjs SETTINGS)
+              with its days before the event (…Days) and its time of day (…At) (lib/backup.mjs SETTINGS);
+              areasOut: the areas (prefectures) whose events are put out of sight
    agreed     the day the reader agreed to the terms ('' before): nothing is read from outside until then
    gcal       sent:  { [announcement key]: { at, sig } }  handed to Google Calendar, and as what
               later: { [announcement key]: at }           asked for while offline, to hand over later */
@@ -64,7 +66,7 @@ export const S = {
   accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
   own: [],          // the events the reader wrote in by hand (lib/own.mjs)
-  settings: { lang: 'ja', weekStart: 'mon', holidays: 'jp', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00' },
+  settings: { lang: 'ja', weekStart: 'mon', holidays: 'jp', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00', areasOut: [] },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
 };
@@ -173,8 +175,19 @@ export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.is
    is shown again. An event that another favourite announced too stays, under that one's name. */
 export function rebuild() {
   const out = new Set(S.accounts.filter(a => a.hidden).map(a => key(a.h)));
-  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), S.own, S.today, out);
+  /* An area put out of sight (the owner asked for it, 2026-12-01): its events are left out as a
+     favourite's are, of every list, of the calendar and of the reminders. */
+  const away = new Set(S.settings.areasOut || []);
+  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), S.own, S.today, out).filter(e => !away.has(e.pref));
   remindSoon();
+}
+/* An area's events are put out of sight, or brought back. They are kept with the settings. */
+export function showArea(pref, on) {
+  if (!PREFS.includes(pref)) return;
+  const away = new Set(S.settings.areasOut || []);
+  if (on) away.delete(pref); else away.add(pref);
+  S.settings.areasOut = PREFS.filter(p => away.has(p));
+  rebuild(); save();
 }
 /* ---------- the reader's own events (lib/own.mjs) ----------
    Written in by hand on the calendar's screen (the owner asked for it, 2026-12-01), with one of the

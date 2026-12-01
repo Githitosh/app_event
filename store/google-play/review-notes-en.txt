@@ -33,7 +33,7 @@ reminder on in Settings. No push notifications.
 
 CONTENT
 Only the posts of accounts the user explicitly names are shown (no search, no
-recommendations). An event can be hidden ("Hide this event"), a favorite's events can be
+recommendations). An event can be hidden (open it, "Hide"), a favorite's events can be
 hidden ("Hide"), and an account can be removed from the favorites. Posts flagged as
 sensitive are not read.
 Contact: https://github.com/Githitosh/app_event/issues
