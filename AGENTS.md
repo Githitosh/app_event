@@ -87,6 +87,11 @@ kept as a correction. What was corrected and what was put away are taken back ap
 event, and in the settings' list of changed events): a correction made before an event was put away
 stays under it.
 
+The day is said once (the owner, 2026-12-01). Where the events of one chosen day are listed (today's
+strip of days, the calendar), there is no line with the day above the boxes: each event's own bar says
+it, in letters as large as a section's heading. Only a day with no event has a line of its own (the day
+and "0件") above what is said about it.
+
 What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
 the marks that an event was handed to a calendar (and has changed since, or waits to be handed over),

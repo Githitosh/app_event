@@ -182,6 +182,15 @@ export function eventBox(e, d) {
       post ? h('a', { class: 'xlink', href: post, target: '_blank', rel: 'noopener', text: t('ev.seePost') }) : null),
     eventCard(e));
 }
+/* The events of one chosen day (today's strip of days, the calendar). The day is said once (the owner's
+   choice, 2026-12-01): by each event's own box, beside the link to its post. Only a day with no event
+   has a line of its own, above what is said about it. */
+function dayEvents(head, list, day, on, none) {
+  head.hidden = on.length > 0;
+  head.replaceChildren(...(on.length ? [] : [h('h2', { class: 'dayline ' + wdClass(day) }, h('span', null, dayWords(day)), dayTags(day)), h('span', { class: 'n num', text: t('n.events', 0) })]));
+  list.className = on.length ? 'daylist' : '';
+  list.replaceChildren(...(on.length ? on.map(e => eventBox(e, day)) : [none()]));
+}
 /* A list of events, each under its day. A run that has begun is listed under today. */
 export const byDay = list => list.map(e => eventBox(e, showDay(e, S.today)));
 export const empty = (title, text, ...more) => h('div', { class: 'empty' }, h('b', { text: title }), text, more);
@@ -221,8 +230,7 @@ export function home() {
   const head = h('div', { class: 'sec' });
   const show = () => {
     const on = all.filter(e => onDay(e, S.day));
-    head.replaceChildren(h('h2', { class: 'dayline ' + wdClass(S.day) }, h('span', null, dayWords(S.day)), dayTags(S.day)), h('span', { class: 'n num', text: t('n.events', on.length) }));
-    list.replaceChildren(...(on.length ? on.map(e => eventBox(e, S.day)) : [nothingYet() || empty(t('home.dayNone'), t('home.dayNone.text'))]));
+    dayEvents(head, list, S.day, on, () => nothingYet() || empty(t('home.dayNone'), t('home.dayNone.text')));
     for (const b of days.children) { const sel = b.dataset.day === S.day; b.classList.toggle('on', sel); b.setAttribute('aria-selected', String(sel)); }
   };
   for (let i = 0; i < 30; i++) {
@@ -321,8 +329,7 @@ export function calendar(params) {
         }, h('span', { class: 'd', text: String(Number(day.slice(8))) }), h('span', { class: 'hn', text: holidayName(day, true) }), n ? h('span', { class: 'c', text: String(n) }) : null);
       }))));
     const on = sel >= S.today ? S.events.filter(e => onDay(e, sel)) : [];
-    head.replaceChildren(h('h2', { class: 'dayline ' + wdClass(sel) }, h('span', null, dayWords(sel)), dayTags(sel)), h('span', { class: 'n num', text: t('n.events', on.length) }));
-    list.replaceChildren(...(on.length ? on.map(e => eventBox(e, sel)) : [sel < S.today ? empty(t('cal.none'), t('cal.past')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))]));
+    dayEvents(head, list, sel, on, () => (sel < S.today ? empty(t('cal.none'), t('cal.past')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))));
   };
   const move = n => { S.calMonth = addMonths(S.calMonth, n); draw(); };
   draw();

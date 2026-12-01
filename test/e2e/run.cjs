@@ -149,6 +149,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.cal-note'), '日本の祝日を表示しています');
     await page.click('.cal-day[data-day="2026-12-05"]');
     assert.deepEqual(await page.locator('#main details.ev h3').allInnerTexts(), ['サンプルフェス 冬の陣']);
+    /* The day is said once: in the event's own bar, as large as a section's heading. No line above it. */
+    assert.equal(await page.locator('#main .dayline').count(), 0);
+    assert.deepEqual(await page.locator('#main .dayhead h3').allInnerTexts(), ['12月5日(土)']);
+    assert.equal(await page.locator('#main .dayhead h3').evaluate(el => getComputedStyle(el).fontSize), '17px');
     await shot('03-calendar-ja');
     assert.equal(await page.locator('#main details.ev .who .av').count(), 2);
     assert.equal(await text('#main details.ev .time b'), '18:00');
@@ -157,7 +161,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.cal-day[data-day="2027-01-01"].hol .hn'), '元日');
     assert.equal(await text('.cal-day[data-day="2027-01-11"].hol .hn'), '成人の日');
     await page.click('.cal-day[data-day="2027-01-11"]');
-    assert.match(await text('.dayline'), /1月11日\(月\).*成人の日/s);
+    assert.match(await text('.sec:has(.dayline)'), /1月11日\(月\).*成人の日.*0件/s);       // a day with no event: its own line
     await page.click('.cal-top .today');
     assert.equal(await text('.cal-title'), '2026年12月');
   });
@@ -282,7 +286,6 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.cal-day[data-day="2026-12-25"].hol .hn'), 'Christmas');
     assert.equal(await text('.cal-note'), 'Showing the federal holidays of the United States');
     assert.equal(await text('#main details.ev .time b'), '7:00 PM');
-    assert.match(await text('.dayline'), /Sat, Dec 5/);
     assert.equal(await text('#main details.ev .tags .hand'), 'Edited');
     assert.equal(await text('#main .dayhead h3'), 'Sat, Dec 5');
     assert.equal(await text('#main .dayhead .xlink'), 'See the post on X ↗');
@@ -351,6 +354,14 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     }
     await go('#/account/sample_idol');
     assert.deepEqual([await text('.profile h1'), await page.locator('details.ev').count()], ['ほしぞらパレット', 2]);
+    /* Today's screen: a day with no event has its line; a day with one is said by the event's bar. */
+    await go('#/');
+    assert.match(await text('#main .sec:has(.dayline)'), /12月1日\(火\).*今日.*0件/s);
+    await page.click('.days .day[data-day="2026-12-05"]');
+    assert.equal(await page.locator('#main .dayline').count(), 0);
+    assert.deepEqual(await page.locator('#main .dayhead h3').allInnerTexts(), ['12月5日(土)']);
+    await page.click('.days .day[data-day="2026-12-01"]');
+    assert.equal(await page.locator('#main .dayline').count(), 1);
     await go('#/weekend');
     assert.match(await text('.hero .date'), /12月5日\(土\) ・ 12月6日\(日\)/);
     assert.equal(await page.locator('details.ev').count(), 1);
