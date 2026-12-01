@@ -31,6 +31,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # What Gradle fetched for an earlier run is kept and used again. Without it every run asked
+          # Maven Central for every part anew, and Maven Central at times answers such a machine with
+          # "too many requests" or with nothing: the build then failed before it began.
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/app/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
+            package-lock.json
       - run: npm ci
       - run: node --test test/*.test.mjs
       - run: node scripts/build.mjs
@@ -146,6 +155,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # What Gradle fetched for an earlier run is kept and used again. Without it every run asked
+          # Maven Central for every part anew, and Maven Central at times answers such a machine with
+          # "too many requests" or with nothing: the build then failed before it began.
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/app/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
+            package-lock.json
       - name: Let the emulator use the machine's own processor (KVM)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -214,6 +232,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # What Gradle fetched for an earlier run is kept and used again. Without it every run asked
+          # Maven Central for every part anew, and Maven Central at times answers such a machine with
+          # "too many requests" or with nothing: the build then failed before it began.
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/app/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
+            package-lock.json
       - run: npm ci
       - run: npm run android:apk
       - name: The APK is there
