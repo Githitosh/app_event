@@ -159,6 +159,10 @@ h1, h2, h3, p { margin: 0; }
 .btn.danger { color: var(--sun); }
 .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
 .switch input { width: 22px; height: 22px; accent-color: var(--accent-text); }
+/* A reminder: its switch, and under it the day and the time it comes. */
+.remind .when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 0 32px; }
+.remind .when select, .remind .when input { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font: inherit; font-size: 16px; color: var(--ink); }
+.remind .when select:focus, .remind .when input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 25%, transparent); }
 .ev .place { color: var(--sub); font-size: 13px; margin-top: 3px; display: flex; gap: 4px; align-items: flex-start; overflow-wrap: anywhere; }
 .ev .place svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 3px; }
 .ev .who { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; flex-wrap: wrap; }

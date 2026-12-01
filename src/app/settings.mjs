@@ -11,6 +11,7 @@ import { calendarFile, googleFor, waiting } from './views.mjs';
 import { editKey } from '../lib/merge.mjs';
 import { weekStartOf, regionOf } from '../lib/dates.mjs';
 import { pack, unpack, join } from '../lib/backup.mjs';
+import { DAYS_BEFORE, isClock } from '../lib/reminders.mjs';
 import { PAGES, DATED, UPDATED, CONTACT } from './legal.mjs';
 import * as native from './native.mjs';
 
@@ -33,7 +34,9 @@ function calendarCard() {
     row(t('set.week'), choice(t('set.week'), [['auto', t('set.auto', t(weekStartOf(lang()) ? 'set.week.mon' : 'set.week.sun'))], ['mon', t('set.week.mon')], ['sun', t('set.week.sun')]], S.settings.weekStart, set('weekStart'))),
     row(t('set.hol'), choice(t('set.hol'), [['auto', t('set.auto', t('set.hol.' + regionOf(lang())))], ['jp', t('set.hol.jp')], ['us', t('set.hol.us')], ['none', t('set.hol.none')]], S.settings.holidays, set('holidays'))));
 }
-/* Reminders: the phone's own notices. Permission is asked for only when one is turned on. */
+/* Reminders: the phone's own notices. Permission is asked for only when one is turned on.
+   There are two, and the reader chooses when each comes (the owner asked for it, 2026-12-01): how many
+   days before the event's day, and at what time. */
 function remindCard() {
   const note = h('p', { class: 'note' });
   const say = () => {
@@ -41,7 +44,8 @@ function remindCard() {
     note.textContent = st === 'unavailable' ? t('set.remind.none') : st === 'denied' ? t('set.remind.denied')
       : (S.settings.eve || S.settings.morning) && st === 'granted' ? t('set.remind.count', S.reminders.count, REMINDERS) : '';
   };
-  const toggle = (k, label) => {
+  const changed = async () => { save(); await remind().catch(() => {}); say(); };
+  const one = (k, label) => {
     const box = h('input', { type: 'checkbox', name: k, checked: S.settings[k] || null, onchange: async () => {
       if (box.checked) {
         let st = await native.reminders.permission();
@@ -49,15 +53,18 @@ function remindCard() {
         S.reminders.state = st;
         if (st !== 'granted') { box.checked = false; return say(); }
       }
-      S.settings[k] = box.checked; save();
-      await remind().catch(() => {});
-      say();
+      S.settings[k] = box.checked;
+      await changed();
     } });
-    return h('label', { class: 'switch' }, box, h('span', { text: label }));
+    const days = h('select', { name: k + 'Days', 'aria-label': label + ' ' + t('set.remind.day'), onchange: () => { S.settings[k + 'Days'] = Number(days.value); changed(); } },
+      DAYS_BEFORE.map(d => h('option', { value: String(d), text: t('set.remind.days.' + d), selected: d === S.settings[k + 'Days'] || null })));
+    /* A time taken away (the field emptied) is not a time: the one before stays. */
+    const at = h('input', { type: 'time', name: k + 'At', value: S.settings[k + 'At'], 'aria-label': label + ' ' + t('set.remind.time'), onchange: () => { if (!isClock(at.value)) { at.value = S.settings[k + 'At']; return; } S.settings[k + 'At'] = at.value; changed(); } });
+    return h('div', { class: 'remind' }, h('label', { class: 'switch' }, box, h('span', { text: label })), h('div', { class: 'when' }, days, at));
   };
   native.reminders.permission().then(st => { S.reminders.state = st; say(); });
   return h('div', { class: 'card', id: 'set-remind' }, h('h2', { text: t('set.remind') }), h('p', { text: t('set.remind.lead') }),
-    toggle('eve', t('set.remind.eve')), toggle('morning', t('set.remind.morning')), note);
+    one('eve', t('set.remind.eve')), one('morning', t('set.remind.morning')), note);
 }
 /* The reader's own copy of everything: written here, put wherever the reader chooses; and read back. */
 async function writeBackup() {

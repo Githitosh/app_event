@@ -95,6 +95,9 @@ test('read back in: nothing here is lost, what is missing is added, the newer wi
 
 test('the settings the device may hold', () => {
   assert.deepEqual(settingsFrom({ lang: 'en', pictures: true, morning: 'yes', eve: true }), { lang: 'en', eve: true });
+  /* When a reminder comes: one of the days offered and a time of day, or it is left out. */
+  assert.deepEqual(settingsFrom({ eveDays: 3, eveAt: '07:15', morningDays: 0, morningAt: '23:59' }), { eveDays: 3, eveAt: '07:15', morningDays: 0, morningAt: '23:59' });
+  assert.deepEqual(settingsFrom({ eveDays: 5, eveAt: '7:15', morningDays: '1', morningAt: '24:00' }), {});
   assert.deepEqual(settingsFrom(null), {});
   assert.deepEqual(settingsFrom([1]), {});
 });

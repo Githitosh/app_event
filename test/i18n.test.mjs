@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { WORDS, words, kindWord, prefWord, KIND_NAMES, PREF_NAMES } from '../src/lib/i18n.mjs';
 import { PREFS } from '../src/lib/places.mjs';
+import { DAYS_BEFORE } from '../src/lib/reminders.mjs';
 import { PAGES } from '../src/app/legal.mjs';
 
 test('Japanese and English have the same words, of the same kind', () => {
@@ -26,6 +27,8 @@ test('every word a screen asks for is there', async () => {
   for (const k of asked) assert.ok(k in WORDS.ja || /\.$/.test(k), 'missing: ' + k);
   /* The words made of a stem and an ending (t('state.' + x), t('why.' + x), t('cal.holidays.' + region)) */
   for (const k of ['state.unread', 'state.locked', 'state.notfound', 'why.notfound', 'why.busy', 'why.offline', 'why.other', 'cal.holidays.jp', 'cal.holidays.us', 'cal.holidays.none']) assert.ok(k in WORDS.ja, k);
+  /* The days a reminder can come before an event: a word for each (t('set.remind.days.' + n)). */
+  for (const n of DAYS_BEFORE) assert.ok('set.remind.days.' + n in WORDS.ja, 'set.remind.days.' + n);
 });
 
 test('the values take their places; a missing word shows as its key', () => {

@@ -5,7 +5,7 @@
 
    A section is { h, p: [paragraph | [list items]] }. Plain text only: it is shown with textContent. */
 
-export const UPDATED = '2026-11-30';
+export const UPDATED = '2026-12-01';
 export const CONTACT = 'https://github.com/Githitosh/app_event/issues';
 export const HOSTS = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
 
@@ -19,7 +19,7 @@ const terms = {
         '本アプリは無料で、現状のまま提供されます。会員登録やログインはありません。',
       ] },
       { h: '2. データの保存場所', p: [
-        'お気に入りのアカウント、読み取った予定、手で直した内容、メモ、設定は、すべて利用者の端末の中だけに保存されます。開発者はサーバーを持たず、これらの情報を受け取ることも、見ることもできません。',
+        'お気に入りのアカウント、読み取った予定、手で直した内容、メモ、設定は、この端末に保存されます。',
         '本アプリを削除すると、端末の中のデータは消えます。残しておきたい場合は、設定の「バックアップを書き出す」でファイルにして、ご自分で保管してください。バックアップのファイルや、Googleカレンダーなどに追加した予定は、利用者が置いた場所に残り、その管理は利用者ご自身が行います。',
       ] },
       { h: '3. 外部サービスの利用', p: [
@@ -52,7 +52,8 @@ const terms = {
       ] },
       { h: '8. 免責事項', p: [
         '本アプリは現状のまま提供され、正確さ、完全さ、特定の目的への適合、継続して使えることを保証しません。',
-        '本アプリを使ったこと、または使えなかったことによる損害（予定の読み違いによるイベントへの不参加、チケット代・交通費などの出費、データの消失を含みます）について、開発者は、法令で認められる範囲で責任を負いません。ただし、開発者の故意または重大な過失による場合は、この限りではありません。',
+        '開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いません。まったく責任を負いません。',
+        '本アプリを使ったこと、または使えなかったことによって生じた、いかなる損害・不利益・トラブル（予定の読み違いによるイベントへの不参加、チケット代・交通費などの出費、データの消失、外部サービスの停止や変更によるものを含みますが、これらに限りません）についても同じです。本アプリは、利用者ご自身の判断と責任でお使いください。',
       ] },
       { h: '9. 商標など', p: [
         'X、Twitter、Google、Google カレンダー、その他の名称は、それぞれの権利者の商標または登録商標です。本アプリは、X Corp.、Google LLC、FxTwitter、vxTwitter のいずれとも提携しておらず、これらの承認や後援を受けたものではありません。',
@@ -73,7 +74,7 @@ const terms = {
         'The App is free and is provided as it is. There is no registration and no sign-in.',
       ] },
       { h: '2. Where your data is kept', p: [
-        'Your favorite accounts, the events that were read, your corrections, your notes and your settings are all kept on your device only. The developer has no server and can neither receive nor see any of it.',
+        'Your favorite accounts, the events that were read, your corrections, your notes and your settings are kept on this device.',
         'Deleting the App erases the data on the device. To keep it, write a backup file from Settings and store it yourself. Backup files, and events you added to Google Calendar or elsewhere, stay where you put them and are yours to look after.',
       ] },
       { h: '3. Outside services', p: [
@@ -106,7 +107,8 @@ const terms = {
       ] },
       { h: '8. Disclaimer', p: [
         'The App is provided as it is, with no warranty of accuracy, completeness, fitness for a particular purpose or continued availability.',
-        'To the extent the law allows, the developer is not liable for any loss arising from the use of the App or from not being able to use it (including missing an event because it was misread, the cost of tickets or travel, and loss of data). This does not apply where the loss is caused by the developer\'s wilful misconduct or gross negligence.',
+        'The developer bears no responsibility whatsoever for anything in connection with the App. None at all.',
+        'The same holds for any loss, disadvantage or trouble of any kind arising from the use of the App or from not being able to use it (including, without limitation, missing an event because it was misread, the cost of tickets or travel, loss of data, and outside services stopping or changing). You use the App on your own judgment and at your own risk.',
       ] },
       { h: '9. Trademarks', p: [
         'X, Twitter, Google, Google Calendar and other names are trademarks or registered trademarks of their owners. The App is not affiliated with, endorsed by or sponsored by X Corp., Google LLC, FxTwitter or vxTwitter.',
@@ -123,7 +125,7 @@ const terms = {
 const privacy = {
   ja: {
     title: 'プライバシーポリシー',
-    intro: 'アプリ「イベント予定帳」（以下「本アプリ」）は、利用者の個人情報を集めません。開発者はサーバーを持たず、利用者の情報を受け取りません。',
+    intro: 'アプリ「イベント予定帳」（以下「本アプリ」）での情報の扱いを説明します。本アプリが扱う情報は、この端末に保存されます。',
     sections: [
       { h: '1. 集めない情報', p: [
         [
@@ -133,7 +135,7 @@ const privacy = {
         ],
       ] },
       { h: '2. 端末の中に保存する情報', p: [
-        '次の情報は、利用者の端末の中（本アプリ専用の保存領域）だけに保存されます。開発者や第三者には送信されません。',
+        '次の情報は、この端末（本アプリ専用の保存領域）に保存されます。',
         [
           'お気に入りに登録した X のアカウント名と表示名',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
@@ -143,7 +145,7 @@ const privacy = {
         '端末自体のバックアップ（iCloud や Google のバックアップ）を使っている場合、端末の設定に従って、これらがそのバックアップに含まれることがあります。これは利用者と Apple または Google との間の機能で、開発者は関与しません。',
       ] },
       { h: '3. 外部への通信', p: [
-        '本アプリが通信する相手は、次の3つだけです。通信は端末から直接行われ、開発者を経由しません。',
+        '本アプリが通信する相手は、次の3つです。通信は端末から直接行われます。',
         [
           'api.fxtwitter.com、api.vxtwitter.com：利用者が指定したアカウントの公開投稿を読むとき（アカウントを入力したとき、更新したとき）',
           'pbs.twimg.com：投稿に付いている画像の中の文字を読み取るとき（画像は表示しません）',
@@ -152,14 +154,14 @@ const privacy = {
         '機内モードなど通信できないときは、端末に保存済みの予定を表示します。',
       ] },
       { h: '4. 画像の文字の読み取り', p: [
-        '画像の中の文字は、本アプリに同梱した読み取りエンジンが、端末の中で読み取ります。画像を外部の読み取りサービスに送ることはありません。',
+        '画像の中の文字は、本アプリに同梱した読み取りエンジンが、端末の中で読み取ります。',
       ] },
       { h: '5. Googleカレンダーとカレンダーファイル', p: [
         '「Googleカレンダーに追加」を押すと、その予定の内容（題名、日時、場所、出演者、メモ（投稿の文章、または利用者が書き直したもの）、元の投稿へのリンク）を入れたリンクで、Google のページ（またはアプリ）が開きます。利用者がそこで保存すると、予定は利用者の Google アカウントに保存され、Google のプライバシーポリシーが適用されます。本アプリは Google にログインせず、利用者の Google カレンダーを読むこともありません。',
         'カレンダーファイル（.ics）は端末の中で作られ、利用者が選んだアプリや保存先に渡されます。',
       ] },
       { h: '6. 通知', p: [
-        'リマインダーは、端末が自分で出す通知（ローカル通知）です。通知のためのサーバーはなく、端末を識別する情報（プッシュ通知のトークンなど）も取得しません。通知の許可は、利用者がリマインダーをオンにしたときにだけ求めます。',
+        'リマインダーは、端末が自分で出す通知（ローカル通知）です。お知らせする日と時刻は、設定で選べます。通知の許可は、利用者がリマインダーをオンにしたときにだけ求めます。',
       ] },
       { h: '7. バックアップのファイル', p: [
         'バックアップのファイルは、利用者が「バックアップを書き出す」を押したときにだけ端末の中で作られ、利用者が選んだ場所に保存されます。中身は上の「2」の情報です。',
@@ -178,7 +180,7 @@ const privacy = {
   },
   en: {
     title: 'Privacy Policy',
-    intro: 'The app "Event Book" (イベント予定帳; the "App") collects no personal information. The developer has no server and receives nothing about you.',
+    intro: 'This policy says how the app "Event Book" (イベント予定帳; the "App") handles information. What the App handles is kept on this device.',
     sections: [
       { h: '1. What is not collected', p: [
         [
@@ -188,7 +190,7 @@ const privacy = {
         ],
       ] },
       { h: '2. What is kept on your device', p: [
-        "The following is kept on your device only (in the App's own storage). It is not sent to the developer or to anyone else.",
+        "The following is kept on this device (in the App's own storage).",
         [
           'The names of the X accounts you keep as favorites',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
@@ -198,7 +200,7 @@ const privacy = {
         "If you use your device's own backup (iCloud or Google backup), this data may be included in that backup according to your device's settings. That is a matter between you and Apple or Google; the developer has no part in it.",
       ] },
       { h: '3. Connections to the outside', p: [
-        'The App connects to these three hosts only. The connections are made directly from your device and do not pass through the developer.',
+        'The App connects to these three hosts. The connections are made directly from your device.',
         [
           'api.fxtwitter.com and api.vxtwitter.com: when the public posts of an account you named are read (when you enter an account, or refresh)',
           'pbs.twimg.com: when the words in the pictures attached to posts are read (the pictures are not shown)',
@@ -207,14 +209,14 @@ const privacy = {
         'Without a connection (in flight mode, for one), the App shows the events already kept on your device.',
       ] },
       { h: '4. Reading the words in pictures', p: [
-        'The words in a picture are read on your device by an engine that is part of the App. A picture is never sent to an outside service to be read.',
+        'The words in a picture are read on your device by an engine that is part of the App.',
       ] },
       { h: '5. Google Calendar and calendar files', p: [
         'When you press "Add to Google Calendar", Google\'s page (or app) opens through a link that carries the event (its title, day and time, place, performers, its memo (the post\'s words, or what you wrote in their place) and the link to the original post). If you save it there, the event is kept in your Google account under Google\'s privacy policy. The App does not sign in to Google and never reads your Google Calendar.',
         'A calendar file (.ics) is made on your device and handed to the app or place you choose.',
       ] },
       { h: '6. Reminders', p: [
-        'Reminders are local notifications given by your device itself. There is no notification server and no device identifier (such as a push token) is obtained. Permission for notifications is asked only when you turn reminders on.',
+        'Reminders are local notifications given by your device itself. You choose the day and the time of each in Settings. Permission for notifications is asked only when you turn reminders on.',
       ] },
       { h: '7. Backup files', p: [
         'A backup file is made on your device only when you press "Write a backup", and is saved where you choose. It holds the data listed under 2 above.',
@@ -235,14 +237,14 @@ const privacy = {
 
 const how = {
   ja: {
-    title: 'しくみと、通信する相手',
+    title: 'アプリ',
     intro: 'このアプリは、アプリ本体に画面とプログラムをすべて入れてあります。ウェブサイトを表示しているのではないので、機内モードでも起動し、保存済みの予定を見たり、直したりできます。',
     sections: [
       { h: '通信しなくてもできること', p: [[
         '保存済みの予定を見る（今日・カレンダー・さがす）',
         '予定を手で直す、メモを書き直す、表示しないようにする（どれも元に戻せます）',
         'カレンダーファイル（.ics）やバックアップを書き出す・読み込む',
-        'リマインダーの通知を受け取る',
+        'リマインダーの通知を受け取る（お知らせする日と時刻は、設定で選べます）',
         'ことば・カレンダーの切り替え（日本の祝日・アメリカの祝日は、端末の中で計算しています）',
       ]] },
       { h: '通信が必要なこと', p: [[
@@ -266,14 +268,14 @@ const how = {
     ],
   },
   en: {
-    title: 'How it works, and what it connects to',
+    title: 'App',
     intro: 'Every screen and all the code of this app are inside the app itself. It is not showing a website, so it starts in flight mode, and what is kept can be seen and corrected there.',
     sections: [
       { h: 'What works without a connection', p: [[
         'Seeing the events that are kept (Today, Calendar, Search)',
         'Correcting an event by hand, rewriting its memo, hiding it (each can be undone)',
         'Writing and reading calendar files (.ics) and backups',
-        'Getting reminders',
+        'Getting reminders (you choose the day and the time in Settings)',
         'Changing the language and the calendar (the holidays of Japan and of the United States are worked out on the device)',
       ]] },
       { h: 'What needs a connection', p: [[

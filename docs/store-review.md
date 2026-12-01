@@ -51,10 +51,10 @@ Google Play では「アプリのコンテンツ → アプリのアクセス権
 6. 「設定」で English に切り替えると、表示とカレンダー（週の始まり・祝日）が変わります。
 
 ■ データとプライバシー
-会員登録・ログイン・広告・アクセス解析・トラッキングはありません。開発者のサーバーは
-なく、データはすべて端末の中に保存されます。通信先は、投稿を読むための
-api.fxtwitter.com / api.vxtwitter.com と、投稿の画像の文字を読むための pbs.twimg.com の3つだけ
-です（アプリ内の「設定 → しくみと、通信する相手」「プライバシーポリシー」に記載）。
+会員登録・ログイン・広告・アクセス解析・トラッキングはありません。データは端末に
+保存されます。通信先は、投稿を読むための
+api.fxtwitter.com / api.vxtwitter.com と、投稿の画像の文字を読むための pbs.twimg.com の3つ
+です（アプリ内の「設定 → アプリ」「プライバシーポリシー」に記載）。
 
 ■ 通知
 リマインダーはローカル通知です。許可は、利用者が「設定 → 通知」をオンにしたときだけ
@@ -94,10 +94,10 @@ HOW TO TRY IT (no sign-in)
    public holidays of the United States / Japan).
 
 DATA AND PRIVACY
-No account, no sign-in, no ads, no analytics, no tracking. The developer has no server;
-all data stays on the device. The app connects only to api.fxtwitter.com and
+No account, no sign-in, no ads, no analytics, no tracking. Data is kept on the device.
+The app connects to api.fxtwitter.com and
 api.vxtwitter.com (to read posts) and pbs.twimg.com (to read the words in the posts' pictures). See
-Settings > "How it works, and what it connects to" and "Privacy Policy" in the app.
+Settings > "App" and "Privacy Policy" in the app.
 
 NOTIFICATIONS
 Reminders are local notifications. Permission is requested only when the user turns
@@ -140,18 +140,18 @@ Xアカウントを入れるだけで、その投稿からライブ・舞台・�
 
 ● 画像の告知も読み取る
 日付や会場が画像（フライヤー、月間スケジュール）にだけ書かれた告知は、画像の
-文字を端末の中で読み取ります。画像を外部に送ることはありません。
+文字を端末の中で読み取ります。
 
 ● カレンダーと通知
-Googleカレンダーに追加、カレンダーファイル（.ics）の書き出し、前日・当日の
-お知らせ（通知）に対応。
+Googleカレンダーに追加、カレンダーファイル（.ics）の書き出し、お知らせ（通知）に
+対応。お知らせする日（当日〜1週間前）と時刻は、設定で選べます。
 
 ● 日本語／English
 English を選ぶと、アメリカのカレンダー（日曜始まり・連邦の祝日）になります。
 
-● あなたのデータは端末の中だけ
+● データは端末に保存
 会員登録・ログイン・広告・トラッキングはありません。お気に入りも予定も、
-サーバーには送りません。バックアップはファイルで、あなたの好きな場所へ。
+この端末に保存されます。バックアップはファイルで、あなたの好きな場所へ。
 
 ご注意：予定は投稿から自動で読み取った推定です。お出かけ前に元の投稿をご確認
 ください。本アプリは X Corp.、Google とは関係ありません。
@@ -188,18 +188,17 @@ any correction can be undone.
 
 • Reads pictures too
 Announcements whose day and place are only in a picture are read on your device.
-No picture is sent anywhere to be read.
 
 • Calendar and reminders
-Add to Google Calendar, export calendar files (.ics), get a reminder the evening
-before or on the morning of the day.
+Add to Google Calendar, export calendar files (.ics), get reminders. You choose the
+day (from the day itself to a week before) and the time of each reminder.
 
 • English / 日本語
 With English the calendar is that of the United States; with Japanese, Japan's.
 
-• Your data stays on your device
-No account, no sign-in, no ads, no tracking. Nothing is sent to a server. A backup
-is a file you keep wherever you like.
+• Your data is kept on your device
+No account, no sign-in, no ads, no tracking. Your favorites and events are kept on
+this device. A backup is a file you keep wherever you like.
 
 Note: events are estimates read automatically from posts, most of which are written
 in Japanese. Please check the original post before you go. This app is not affiliated

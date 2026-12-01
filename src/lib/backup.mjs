@@ -12,6 +12,7 @@
 
 import { packList, unpackList } from './packed.mjs';
 import { PREFS } from './places.mjs';
+import { DAYS_BEFORE, isClock } from './reminders.mjs';
 
 export const FORMAT = 'eventbook-backup';
 export const VERSION = 1;
@@ -28,12 +29,14 @@ const picture = v => (/^https:\/\/pbs\.twimg\.com\/media\/[A-Za-z0-9_-]{6,40}[?.
 
 export const SETTINGS = {
   lang: ['ja', 'en'], weekStart: ['auto', 'sun', 'mon'], holidays: ['auto', 'jp', 'us', 'none'],
-  eve: [false, true], morning: [false, true],
+  /* The two reminders: on or off, how many days before the event's day, and the time of day. */
+  eve: [false, true], eveDays: DAYS_BEFORE, eveAt: isClock,
+  morning: [false, true], morningDays: DAYS_BEFORE, morningAt: isClock,
 };
 /* The settings a file or the device may hold: what is not one of the choices is left out. */
 export function settingsFrom(v) {
   const out = {};
-  if (isObj(v)) for (const [k, choices] of Object.entries(SETTINGS)) if (choices.includes(v[k])) out[k] = v[k];
+  if (isObj(v)) for (const [k, choices] of Object.entries(SETTINGS)) if (typeof choices === 'function' ? choices(v[k]) : choices.includes(v[k])) out[k] = v[k];
   return out;
 }
 

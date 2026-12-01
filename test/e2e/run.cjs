@@ -79,6 +79,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.goto(base);
     await page.waitForSelector('.welcome h1');
     assert.equal(await text('.welcome h1'), 'イベント予定帳へようこそ');
+    /* Where things are kept is said plainly, and no more than that (the owner's wording, 2026-12-01). */
+    assert.match(await text('.welcome'), /この端末に保存されます。/);
+    assert.doesNotMatch(await text('.welcome'), /サーバー|送信/);
     assert.equal(await page.locator('.tabs').isVisible(), false);
     await shot('01-welcome');
     await page.click('.welcome-lang button[data-value="en"]');
@@ -88,6 +91,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.welcome a[href="#/terms"]');
     assert.equal(await text('.legal h1'), '利用規約');
     assert.match(await text('.legal'), /api\.fxtwitter\.com/);
+    assert.match(await text('.legal'), /8\. 免責事項[\s\S]*開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いません。まったく責任を負いません。/);
+    assert.doesNotMatch(await text('.legal'), /サーバー|送信/);
     await page.click('.back');
     await go('#/favs');                                   // any address is the first screen until then
     assert.equal(await page.locator('.welcome').count(), 1);
@@ -345,6 +350,49 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('details.ev').count(), 1);
   });
 
+  await step('the settings: the day and the time of each reminder are chosen and kept; the words the owner asked for', async () => {
+    await go('#/settings');
+    assert.doesNotMatch(await text('#main'), /サーバー|送信/);
+    assert.match(await text('#main'), /この端末に保存されます。/);
+    assert.equal(await text('#ics-all'), 'カレンダー書き出し（.ics）');
+    assert.equal(await text('#set-about a[href="#/how"]'), 'アプリ ›');
+    assert.deepEqual(await page.locator('#set-remind .switch span').allInnerTexts(), ['お知らせ 1', 'お知らせ 2']);
+    const chosen = async () => [await page.inputValue('#set-remind select[name="eveDays"]'), await page.inputValue('#set-remind input[name="eveAt"]'), await page.inputValue('#set-remind select[name="morningDays"]'), await page.inputValue('#set-remind input[name="morningAt"]')];
+    assert.deepEqual(await chosen(), ['1', '20:00', '0', '08:00']);                       // as the app starts: the evening before, and the morning of the day
+    assert.deepEqual(await page.locator('#set-remind select[name="eveDays"] option').allInnerTexts(), ['当日', '前日', '2日前', '3日前', '1週間前']);
+    await page.selectOption('#set-remind select[name="eveDays"]', '3');
+    await page.fill('#set-remind input[name="eveAt"]', '07:15');
+    await page.selectOption('#set-remind select[name="morningDays"]', '7');
+    await page.fill('#set-remind input[name="morningAt"]', '21:40');
+    await page.locator('#set-remind input[name="morningAt"]').blur();
+    await shot('10-reminders');
+    await page.click('#set-lang button[data-value="en"]');
+    assert.deepEqual(await chosen(), ['3', '07:15', '7', '21:40']);
+    assert.deepEqual(await page.locator('#set-remind .switch span').allInnerTexts(), ['Reminder 1', 'Reminder 2']);
+    assert.deepEqual(await page.locator('#set-remind select[name="eveDays"] option').allInnerTexts(), ['On the day', 'The day before', '2 days before', '3 days before', 'A week before']);
+    assert.equal(await text('#ics-all'), 'Calendar export (.ics)');
+    assert.equal(await text('#set-about a[href="#/how"]'), 'App ›');
+    assert.doesNotMatch(await text('#main'), /server|sent/i);
+    await page.click('#set-about a[href="#/how"]');
+    assert.equal(await text('.legal h1'), 'App');
+    await go('#/terms');
+    assert.match(await text('.legal'), /The developer bears no responsibility whatsoever for anything in connection with the App\. None at all\./);
+    await go('#/settings');
+    await page.click('#set-lang button[data-value="ja"]');
+    await page.click('#set-about a[href="#/how"]');
+    assert.equal(await text('.legal h1'), 'アプリ');
+    /* Kept on the device: there after the app was closed and opened. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.legal h1');
+    await go('#/settings');
+    assert.deepEqual(await chosen(), ['3', '07:15', '7', '21:40']);
+    /* A time taken away is not a time: the one before stays. */
+    await page.fill('#set-remind input[name="eveAt"]', '');
+    await page.locator('#set-remind input[name="eveAt"]').blur();
+    assert.equal(await page.inputValue('#set-remind input[name="eveAt"]'), '07:15');
+  });
+
   await step('an event is put away and corrections are made: each is taken back apart, in the settings', async () => {
     /* Corrected first, then put away: the correction stays under it. */
     await go('#/search?q=' + encodeURIComponent('ほしぞらの夜'));
@@ -355,7 +403,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForSelector('details.ev[open] .tags .hand');
     await page.click('.edit .open');
     await page.click('.edit .hide');
-    await shot('10-confirm');
+    await shot('11-confirm');
     await page.click('dialog.ask-box button[value="yes"]');
     await page.waitForSelector('.empty');
     await go('#/edits');
@@ -364,7 +412,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('.idol.hidden .name').allInnerTexts(), ['ほしぞらの夜']);
     assert.match(await text('.idol.hidden .handle'), /12月23日\(水\)・編集済み/);
     assert.equal(await text('.idol.hidden button'), 'また表示する');
-    await shot('11-edits');
+    await shot('12-edits');
     /* Shown again: its correction is still there, and is now among the corrected. */
     await page.click('.idol.hidden button');
     assert.equal(await page.locator('.idol.hidden').count(), 0);
@@ -395,7 +443,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
   let backup = '';
   await step('a backup is written; everything is erased; the backup brings it back', async () => {
     await go('#/settings');
-    if (process.env.SHOTS) { await page.screenshot({ path: `${process.env.SHOTS}/12-settings.png`, fullPage: true }); await go('#/'); await shot('13-home'); await go('#/privacy'); await shot('14-privacy'); await go('#/settings'); }
+    if (process.env.SHOTS) { await page.screenshot({ path: `${process.env.SHOTS}/13-settings.png`, fullPage: true }); await go('#/'); await shot('14-home'); await go('#/privacy'); await shot('15-privacy'); await go('#/settings'); }
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#backup-out')]);
     assert.equal(download.suggestedFilename(), 'eventbook-backup-2026-12-01.json');
     backup = await download.path();

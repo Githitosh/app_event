@@ -9,7 +9,8 @@
        there after the app was stopped and started again
      - it starts and works in flight mode, and says that it is offline
      - a backup is read in, an event corrected (its memo follows), the language changed
-     - reminders are handed to Android; the engine that reads pictures runs (WebAssembly, a worker, the
+     - reminders are handed to Android, for the day and the time chosen in the settings; the engine that
+       reads pictures runs (WebAssembly, a worker, the
        data from inside the app); a calendar file reaches Android's share sheet; the back button
 
    Nobody outside is asked: the phone is in flight mode from before the first account is known to the
@@ -80,6 +81,8 @@ const text = sel => page(s => { const el = document.querySelector(s); return el 
 const count = sel => page(s => document.querySelectorAll(s).length, sel);
 const click = sel => page(s => { const el = document.querySelector(s); if (!el) throw new Error('nothing to press: ' + s); el.click(); }, sel);
 const go = hash => page(h => { location.hash = h; }, hash);
+/* A choice made in a list, or a time set: the field tells the page when it is done (change). */
+const choose = (sel, value) => page((s, v) => { const el = document.querySelector(s); if (!el) throw new Error('no field: ' + s); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, sel, value);
 const fill = (sel, value) => page((s, v) => { const el = document.querySelector(s); if (!el) throw new Error('no field: ' + s); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, sel, value);
 async function waitFor(sel, wanted = null, ms = 30e3) {
   for (const until = Date.now() + ms; ;) {
@@ -269,7 +272,7 @@ try {
     assert.equal(await waitFor('.cal-head .cal-wd'), '月');
   });
 
-  await step('reminders are handed to Android (local notifications)', async () => {
+  await step('reminders are handed to Android (local notifications), for the day and the time chosen', async () => {
     await go('#/settings');
     await waitFor('#set-remind input[name="eve"]');
     console.log('\n   permission:', await native('LocalNotifications', 'checkPermissions'));
@@ -277,12 +280,32 @@ try {
     await waitFor('#set-remind .note', /件の通知を予約/, 30e3);
     /* The app is still in front: Android's settings were not opened (they would be, for an exact alarm). */
     assert.ok(front().includes(PKG), 'the app is not in front: ' + front());
-    const waiting = (await native('LocalNotifications', 'getPending')).notifications;
-    console.log('\n  ', waiting.map(n => `${n.title} | ${n.body} | ${n.schedule && n.schedule.at}`));
-    assert.equal(waiting.length, 2);                              // the two events, the evening before each
-    assert.ok(waiting.some(n => /直した題名/.test(n.title)));
+    const pending = async () => (await native('LocalNotifications', 'getPending')).notifications;
+    const times = list => list.map(n => new Date(n.schedule && n.schedule.at).getTime()).sort((a, b) => a - b);
+    const japan = (d, time) => Date.parse(`${d}T${time}:00+09:00`);
+    const said = list => list.map(n => `${n.title} | ${n.body} | ${n.schedule && n.schedule.at}`);
+    let waiting = await pending();
+    console.log('\n  ', said(waiting));
+    /* As the app starts with: the evening before, at 20:00 in Japan. The two events (a run is reminded of
+       on its first day). */
+    assert.deepEqual(times(waiting), [japan(day(1), '20:00'), japan(day(4), '20:00')]);
+    assert.ok(waiting.some(n => /^明日：直した題名/.test(n.title)));
+    /* Another day and time are chosen: Android is asked again, for those. */
+    await choose('#set-remind select[name="eveDays"]', '0');
+    await choose('#set-remind input[name="eveAt"]', '07:30');
+    const wanted = JSON.stringify([japan(D1, '07:30'), japan(D2, '07:30')]);
+    for (const until = Date.now() + 20e3; ;) {
+      waiting = await pending();
+      if (JSON.stringify(times(waiting)) === wanted) break;
+      if (Date.now() > until) throw new Error('the reminders were not moved: ' + said(waiting).join(' / '));
+      await sleep(500);
+    }
+    console.log('  ', said(waiting));
+    assert.ok(waiting.some(n => /^今日：直した題名/.test(n.title)));
+    await page(() => document.getElementById('set-remind').scrollIntoView({ block: 'center' }));
+    await shot('06-reminders');
     await click('#set-remind input[name="eve"]');                 // turned off again: Android is told
-    for (const until = Date.now() + 20e3; (await native('LocalNotifications', 'getPending')).notifications.length;) { if (Date.now() > until) throw new Error('the reminders were not taken back'); await sleep(500); }
+    for (const until = Date.now() + 20e3; (await pending()).length;) { if (Date.now() > until) throw new Error('the reminders were not taken back'); await sleep(500); }
   });
 
   await step('the engine that reads pictures runs in the web view (WebAssembly, a worker, the data inside the app)', async () => {

@@ -53,14 +53,15 @@ const sleep = t => new Promise(r => setTimeout(r, t));
               list = [{ found, src }] (lib/merge.mjs), state = '' | 'unread' | 'locked' | 'notfound'
    edits      what the reader corrected or put away by hand, by announcement (lib/merge.mjs applyEdit)
    seen       what was read in the pictures of a post, by the post's id: { v, at, items } (a picture is read once)
-   settings   lang 'ja' | 'en', weekStart, holidays, eve, morning (lib/backup.mjs SETTINGS)
+   settings   lang 'ja' | 'en', weekStart, holidays, and the two reminders: eve, morning (on or off), each
+              with its days before the event (…Days) and its time of day (…At) (lib/backup.mjs SETTINGS)
    agreed     the day the reader agreed to the terms ('' before): nothing is read from outside until then
    gcal       sent:  { [announcement key]: { at, sig } }  handed to Google Calendar, and as what
               later: { [announcement key]: at }           asked for while offline, to hand over later */
 export const S = {
   accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
-  settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', eve: false, morning: false },
+  settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00' },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
 };
@@ -348,17 +349,23 @@ export const stateWord = state => (['unread', 'locked', 'notfound'].includes(sta
 /* ---------- reminders ----------
    The phone is asked to remind of the events the app knows, the nearest first. Asked again whenever the
    events change, a moment later, so that many changes in a row ask once. */
-let remindTimer = 0, remindSig = null;
+let remindTimer = 0, remindSig = null, reminding = Promise.resolve();
 export function remindSoon() { clearTimeout(remindTimer); remindTimer = setTimeout(() => { remind().catch(() => {}); }, 1500); }
-export async function remind() {
+/* One asking at a time: a day and then a time chosen in a row are two askings, and the later one must be
+   the one the phone is left with. */
+export function remind() { reminding = reminding.catch(() => {}).then(remindNow); return reminding; }
+async function remindNow() {
   if (DEMO) return;
   const state = await native.reminders.permission();
   S.reminders.state = state;
-  const on = state === 'granted' && (S.settings.eve || S.settings.morning);
-  const list = on ? plan(S.events, { eve: S.settings.eve ? '20:00' : '', morning: S.settings.morning ? '08:00' : '', most: REMINDERS }).map(r => {
+  /* The reminders the reader turned on, each on the day and at the time the reader chose. */
+  const when = ['eve', 'morning'].filter(k => S.settings[k]).map(k => ({ kind: k, days: S.settings[k + 'Days'], time: S.settings[k + 'At'] }));
+  const on = state === 'granted' && when.length;
+  const list = on ? plan(S.events, { when, most: REMINDERS }).map(r => {
     const e = r.event, time = e.start || e.open;
-    const body = [time ? `${W.clock(time)} ${t(e.start ? 'ev.start' : 'ev.doors')}` : W.mdw(e.date), e.venue].filter(Boolean).join(' ・ ');
-    return { id: r.id, at: r.at, title: t(r.kind === 'eve' ? 'remind.eve' : 'remind.morning', titleOf(e)), body, route: '#/calendar?d=' + e.date };
+    /* The day is said when the event is not today or tomorrow, or has no time to say. */
+    const body = [r.days > 1 || !time ? W.mdw(e.date) : '', time ? `${W.clock(time)} ${t(e.start ? 'ev.start' : 'ev.doors')}` : '', e.venue].filter(Boolean).join(' ・ ');
+    return { id: r.id, at: r.at, title: t(r.days === 0 ? 'remind.today' : r.days === 1 ? 'remind.tomorrow' : 'remind.inDays', titleOf(e), r.days), body, route: '#/calendar?d=' + e.date };
   }) : [];
   const sig = JSON.stringify(list);
   if (sig === remindSig) return;

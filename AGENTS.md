@@ -56,7 +56,9 @@ tracking. Do not add any.
   iPhone may clear those. `test/policy.test.mjs` holds this too.
 - A backup is a file the reader writes and puts where they like (`src/lib/backup.mjs`). A file read back
   in is looked at piece by piece: only what has the right shape comes in.
-- Reminders are local notifications, made by the phone. No push service.
+- Reminders are local notifications, made by the phone. No push service. There are two, and the reader
+  chooses when each comes, in the settings (the owner asked for it, 2026-12-01): how many days before
+  the event's day (the day itself to a week before, `src/lib/reminders.mjs` DAYS_BEFORE) and at what time.
 
 ## Google Calendar
 
@@ -115,7 +117,20 @@ as the web page stores it (`src/lib/packed.mjs`: each post's words once).
 ## Two languages, two calendars
 
 Every word the app shows is in `src/lib/i18n.mjs`, in Japanese and in English; `test/i18n.test.mjs` holds
-the two to the same words. Japanese is the first language. With Japanese the calendar is Japan's, with
+the two to the same words.
+
+The owner's wording (2026-12-01), in both languages, in the app, its terms and its store texts:
+
+- Where things are kept is said plainly and no more: 「この端末に保存されます」 ("kept on this device").
+  The app does not say 「どこにも送信されません」 or 「サーバーには送りません」 ("sent nowhere", "not
+  sent to a server"), nor words to that effect. (That there is no server is still the rule above: it is
+  only not said to the reader as a promise.)
+- The disclaimer of the terms (`src/app/legal.mjs`, 8) says that the developer bears no responsibility
+  whatsoever for anything, none at all (「いかなることに対しても、一切の責任を負いません。まったく責任を
+  負いません。」). Do not soften it, or add exceptions, without asking.
+- The page that tells how the app works is called 「アプリ」 ("App"), and the button that writes the
+  calendar file 「カレンダー書き出し（.ics）」 ("Calendar export (.ics)").
+ Japanese is the first language. With Japanese the calendar is Japan's, with
 English the United States' (`src/lib/dates.mjs`), unless the reader chose otherwise. The terms and the
 privacy policy (`src/app/legal.mjs`) are in both languages too; `docs/terms.html` and `docs/privacy.html`
 are written from them by `node scripts/legal-pages.mjs`: run it when the text changes.
