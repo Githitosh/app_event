@@ -203,7 +203,10 @@ size): it is drawn into a round frame in the box, moved with a finger and enlarg
 with the slider 「拡大」 under it (`fitPhoto` in `src/lib/own.mjs`: up to five times, never past the
 photo's edge). While there is a photo the colours are put away. What the frame holds when the box is
 saved is drawn 128 dots wide and written as a JPEG in a data: address (photoCut); only that small
-picture is kept, so a photo is fitted when it is chosen, not afterwards. It is kept apart from the favourites (`S.pics`, the piece `pics`: with the bulky pieces,
+picture is kept, so a photo is fitted when it is chosen, not afterwards. The chooser is asked for
+through a field of its own each time 「写真を選ぶ」 is pressed, so that it begins afresh (the owner,
+2026-12-01: on an iPhone, opened again, it stayed with the photo chosen before); what the chooser
+itself shows is the phone's own screen, which the app cannot change. It is kept apart from the favourites (`S.pics`, the piece `pics`: with the bulky pieces,
 a file in the app's own folder in the app), goes into a backup, and is shown as the round's own ground
 (`round` in `src/app/views.mjs`), where nothing but such an address can stand (`photoOf`). No picture
 element is put on a screen and no picture is fetched from anywhere: `test/policy.test.mjs` holds this.

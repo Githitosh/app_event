@@ -718,8 +718,14 @@ async function editName(a) {
     fresh = got; fingers.clear(); held = null;
     draw(); look(null);
   };
-  /* The device's own chooser: the file chosen is handed to the page, and to nobody else. */
-  const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const f = file.files && file.files[0]; file.value = ''; if (f) take(f); } });
+  /* The device's own chooser: the file chosen is handed to the page, and to nobody else. Each time it
+     is opened it is asked for through a field of its own, so that it begins afresh: on an iPhone a
+     chooser opened again through the same field could come back to the photo chosen before, and not to
+     the photos to choose from (the owner, 2026-12-01). What the chooser shows is the phone's own
+     screen: the page can open it, and no more. */
+  const field = () => { const f = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const got = f.files && f.files[0]; f.value = ''; if (got) take(got); } }); return f; };
+  let file = field();
+  const pick = () => { const next = field(); file.replaceWith(next); file = next; file.click(); };
   const drop = h('button', { class: 'btn small ghost drop', type: 'button', text: t('favs.photo.drop'), onclick: () => { photo = ''; fresh = null; bad.hidden = true; draw(); } });
   /* The box as it stands: the round picture as it will be, or the frame a photo is being fitted in.
      While there is a photo, the colours are put away: nothing of them would show. */
@@ -733,7 +739,7 @@ async function editName(a) {
   draw();
   const more = [hues,
     h('div', { class: 'photo', role: 'group', 'aria-label': t('favs.photo') }, h('span', { text: t('favs.photo') }), fit, face,
-      h('button', { class: 'btn small ghost pick', type: 'button', text: t('favs.photo.pick'), onclick: () => file.click() }), drop, file, bad)];
+      h('button', { class: 'btn small ghost pick', type: 'button', text: t('favs.photo.pick'), onclick: pick }), drop, file, bad)];
   /* A picture pasted while the box is open is taken as one chosen. */
   const pasted = ev => { const f = [...((ev.clipboardData || {}).files || [])].find(x => /^image\//.test(x.type)); if (f) { ev.preventDefault(); take(f); } };
   document.addEventListener('paste', pasted);

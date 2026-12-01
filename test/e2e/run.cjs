@@ -922,6 +922,26 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(seen, [128, 128, 'red', 'green', 'green', 'green', 'blue']);              // the middle square: a quarter red, half green, a quarter blue
     assert.deepEqual([await page.locator(row + ' .av.photo').count(), await text(row + ' .av'), await page.locator('img').count(), await page.locator(other + ' .av.photo').count()], [1, '', 0, 0]);
     await shot('10k-photo-favourites');
+    /* The button opens the device's own chooser, through a field of its own each time (the owner,
+       2026-12-01: on an iPhone the chooser, opened again, stayed with the photo chosen before): chosen,
+       put away, and chosen again, the chooser is asked afresh, and the photo chosen is in the frame. */
+    await page.click(row + ' .rename');
+    await page.waitForSelector('dialog.name-box[open]');
+    const asked = [];
+    for (const turn of [1, 2, 3]) {
+      await page.evaluate(n => { document.querySelector('dialog.name-box input[type="file"]').dataset.was = String(n); }, turn);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('dialog.name-box .photo .pick')]);
+      asked.push([chooser.isMultiple(), await page.evaluate(() => [document.querySelectorAll('dialog.name-box input[type="file"]').length, document.querySelector('dialog.name-box input[type="file"]').dataset.was || 'new'])]);
+      if (turn === 2) continue;                                                                    // (the chooser left without a photo: nothing changes, and it opens again)
+      await chooser.setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png });
+      await page.waitForSelector(stage);
+      if (turn === 1) { await page.click('dialog.name-box .photo .drop'); assert.equal(await page.locator('dialog.name-box .photo .fit').isVisible(), false); }
+    }
+    assert.deepEqual(asked, [[false, [1, 'new']], [false, [1, 'new']], [false, [1, 'new']]]);
+    assert.deepEqual(await held(), ['red', 'green', 'green', 'blue']);
+    await page.click('dialog.name-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await photoIn(row + ' .av'), kept);                                               // left without saving: the picture kept is as it was
     /* A photo just chosen is fitted into the round frame before it is kept (the owner asked for it,
        2026-12-01: its place and its size). Two fingers moved apart enlarge it (here the browser is told
        of fingers as a phone tells of them); so does the slider. Enlarged twice, the frame holds the
