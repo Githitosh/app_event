@@ -306,12 +306,14 @@ function bulkBox() {
     h('summary', null, h('span', { text: t('bulk.title') }), icon(CHEV, 'chev')), body);
 }
 
-/* The button under the calendar, and the fields it opens: a new event for the day chosen. */
-function ownAdder() {
+/* The button under the calendar, and the fields it opens: a new event for the day chosen. Today's
+   screen has the same button under the day's events (the owner asked for it there, 2026-12-01): `day`
+   answers the day chosen on the screen the button stands on, when it is pressed. */
+function ownAdder(day = () => S.calDay) {
   const box = h('div', { class: 'adder' });
   const closed = () => box.replaceChildren(h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost add-own', type: 'button', text: t('own.add'), onclick: open })));
   const open = () => {
-    const f = ownFields({ date: S.calDay >= S.today ? S.calDay : S.today });
+    const f = ownFields({ date: day() >= S.today ? day() : S.today });
     f.form.append(h('div', { class: 'links' },
       h('button', { class: 'btn small save', type: 'button', text: t('own.save'), onclick: () => {
         const v = f.value();
@@ -502,6 +504,9 @@ export function home() {
       askBox('')),
     later ? h('a', { class: 'banner', href: '#/later', text: t('home.later', later) }) : null,
     days, head, list,
+    /* Under the last of the day's events: an event written in by hand, for the day chosen in the strip
+       (the same button and fields as under the calendar). */
+    DEMO ? null : ownAdder(() => S.day),
     all.length ? h('a', { class: 'more', href: '#/weekend', text: t('home.weekend', weekend) }) : null,
     all.length ? h('a', { class: 'more', href: '#/search', text: t('home.all', all.length) }) : null,
     areas.size || away.length ? [h('div', { class: 'sec' }, h('h2', { text: t('home.areas') }), h('span', { class: 'n', text: t('home.areas.note') })),

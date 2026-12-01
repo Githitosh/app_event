@@ -718,6 +718,28 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForFunction(() => ![...document.querySelectorAll('.idol')].some(x => x.textContent.includes('友だちとライブ')));
     await go('#/calendar');
     assert.equal(await page.locator('.cal-day[data-day="2026-12-27"] .c').count(), 0);                 // gone, not put away
+    /* Today's screen has the same button, under the last of the day's events (the owner asked for it
+       there, 2026-12-01): the event is written in for the day chosen in the strip, and is there at once. */
+    await go('#/');
+    await page.click('.days .day[data-day="2026-12-06"]');
+    assert.deepEqual(await page.evaluate(() => { const m = document.getElementById('main'), a = m.querySelector('.adder'), F = Node.DOCUMENT_POSITION_FOLLOWING;
+      return [m.querySelectorAll('.adder').length, a.previousElementSibling === m.querySelector('.days').nextElementSibling.nextElementSibling, !!(a.compareDocumentPosition(m.querySelector('.more')) & F), a.textContent]; }), [1, true, true, '＋ 予定を追加']);
+    await page.click('#main .adder .add-own');
+    assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-06');
+    assert.deepEqual(await page.locator('.ownbox .f > span').allInnerTexts(), ['題名', '日付', '終了日（期間のとき）', '開場', '開演', '会場', '都道府県', 'アカウント（お気に入りから選ぶ）', 'メモ']);
+    await page.fill('.ownbox input[name="title"]', '今日の画面から');
+    await page.click('.ownbox .save');
+    await page.waitForFunction(() => (document.querySelector('.days .day[data-day="2026-12-06"] .c') || {}).textContent === '1件');
+    assert.deepEqual([await page.locator('.days .day.on').getAttribute('data-day'), await page.locator('#main details.ev h3').allInnerTexts(), await page.locator('#main .ownbox').count()], ['2026-12-06', ['今日の画面から'], 0]);
+    await shot('10e-today-add');
+    /* (taken away again: put away with the Delete key, then deleted for good in the list of events changed by hand) */
+    await page.focus('#main details.ev summary');
+    await page.keyboard.press('Delete');
+    await page.waitForFunction(() => (document.querySelector('.days .day[data-day="2026-12-06"] .c') || {}).textContent === '–');
+    await go('#/edits');
+    await page.click('.idol.hidden:has-text("今日の画面から") .drop');
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForFunction(() => ![...document.querySelectorAll('.idol')].some(x => x.textContent.includes('今日の画面から')));
   });
 
   await step("the calendar's foot: a period's events go to Google Calendar at once, as one calendar file; each has its own link too", async () => {
