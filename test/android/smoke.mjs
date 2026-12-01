@@ -176,7 +176,8 @@ try {
   await step('flight mode: the app says it is offline', async () => {
     sh('cmd connectivity airplane-mode enable');
     await waitFor('#status', /オフライン/, 40e3);
-    assert.equal((await native('Network', 'getStatus')).connected, false);
+    /* Android may tell the page a moment before the plugin hears of it: in the end both say so. */
+    for (const until = Date.now() + 20e3; (await native('Network', 'getStatus')).connected;) { if (Date.now() > until) throw new Error('flight mode is on, and Android still says it is connected'); await sleep(500); }
   });
 
   await step('a backup is read in (offline): the favourites and their events are there', async () => {
