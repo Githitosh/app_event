@@ -323,7 +323,7 @@ function ownAdder() {
       } }),
       h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
     box.replaceChildren(h('div', { class: 'box ownbox' }, h('div', { class: 'dayhead' }, h('h3', { text: t('own.new') })),
-      h('div', { class: 'edit' }, h('p', { class: 'note', text: t('own.lead') }), f.form)));
+      h('div', { class: 'edit' }, f.form)));
     f.title.focus();
   };
   closed();
@@ -431,7 +431,7 @@ export const empty = (title, text, ...more) => h('div', { class: 'empty' }, h('b
 export function nothingYet() {
   if (!S.accounts.length) return empty(t('empty.noAccounts'), t('empty.noAccounts.text'),
     h('a', { class: 'btn', href: '#/add', text: t('empty.noAccounts.go') }), DEMO ? null : h('a', { class: 'alt', href: '?demo=1', text: t('empty.sample') }));
-  if (!S.events.length) return empty(run ? t('empty.reading') : t('empty.none'), run ? t('empty.reading.text') : t('empty.none.text'),
+  if (!S.events.length) return empty(run ? t('empty.reading') : t('empty.none'), run ? t('empty.reading.text') : null,
     run ? null : h('a', { class: 'btn', href: '#/add', text: t('empty.none.go') }));
   return null;
 }
@@ -508,8 +508,7 @@ export function home() {
       /* The sample keeps nothing, so nothing is put out of sight there: its areas stay links to the search. */
       h('div', { class: 'chips areas' }, [...areas].sort((a, b) => b[1] - a[1]).map(([p, n]) => (DEMO
         ? h('a', { class: 'chip', href: '#/search?area=' + encodeURIComponent(p) }, prefShown(p), h('span', { class: 'n num', text: String(n) })) : areaChip(p, n, false))),
-        DEMO ? null : away.map(p => areaChip(p, 0, true))),
-      away.length && !DEMO ? h('p', { class: 'note', text: t('home.areas.hidden') }) : null] : null,
+        DEMO ? null : away.map(p => areaChip(p, 0, true)))] : null,
     /* The numbers and the favourites come last (the owner, 2026-12-01): above the events they pushed the
        events off the screen as the favourites grew. */
     S.accounts.length ? h('div', { class: 'homefoot' },
@@ -517,8 +516,7 @@ export function home() {
         h('span', null, icon(STAR), h('b', { text: String(S.accounts.length) }), t('home.favs', MAX)),
         h('span', null, icon(CAL), h('b', { text: month.length.toLocaleString('en-US') }), t('home.month')),
         h('span', null, icon(PIN), h('b', { text: venues.size.toLocaleString('en-US') }), t('home.venues'))),
-      h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }), S.accounts.map(favChip)),
-      S.accounts.some(a => a.hidden) ? h('p', { class: 'note', text: t('home.hidden.note') }) : null) : null,
+      h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }), S.accounts.map(favChip))) : null,
     /* The last thing on the screen (the owner asked for it here, 2026-12-01, out of the settings): the
        way to the events changed by hand, and the button that brings back at once what was put away
        (by a slide, mostly). */
@@ -658,8 +656,7 @@ export function favs() {
     if (r === 'copied') toast(t('share.copied')); else if (r === 'failed') toast(t('share.failed'));
   };
   return [
-    h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num' }, String(S.accounts.length), h('small', { text: ' / ' + MAX }))),
-      h('p', { class: 'lead', text: t('favs.lead') })),
+    h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num' }, String(S.accounts.length), h('small', { text: ' / ' + MAX })))),
     h('div', { class: S.accounts.length ? 'box' : null, style: 'margin-top:16px' }, S.accounts.length ? S.accounts.map(row) : nothingYet()),
     h('div', { class: 'rowbtns' },
       h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),

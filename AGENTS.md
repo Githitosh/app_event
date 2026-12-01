@@ -179,6 +179,11 @@ shows what was done. A passing message is only for what could not be done (a fie
 that cannot be read, no connection for Google's page, a share that failed) and for a list copied where
 nothing else shows it (`toast` in `src/app/views.mjs` and the settings). Do not add one for a success.
 
+The same day the owner had five explaining lines taken out of the screens: under the areas and under the
+favourites on today's screen (what "hide" and "mute" do), in the form of an event of the reader's own,
+in the box that says no events were found, and at the head of the favourites' screen. Do not put
+explaining lines back, or add new ones, without asking.
+
 The settings' parts (the language, the calendar, reminders, the data, about the app) are boxes that are
 opened to be used (the owner asked for it, 2026-12-01): closed at first, each with its name on its bar.
 Which are open is kept while the app is open, so that a part stays open when the screen is drawn again

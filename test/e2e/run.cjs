@@ -476,7 +476,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* out of sight: the name in white on grey, not struck through (the owner, 2026-12-01) */
     assert.deepEqual(await page.locator('.homefoot .chip.fav.off a').evaluate(a => { const s = getComputedStyle(a); return [s.textDecorationLine, s.color, s.backgroundColor]; }), ['none', 'rgb(255, 255, 255)', 'rgb(175, 184, 193)']);
     assert.deepEqual(await chips(), ['ほしぞらパレット 2 ミュート', '森野さんぷる 表示']);
-    assert.match(await text('.homefoot .note'), /「ミュート」にしたお気に入りの予定は/);
+    assert.equal(await page.locator('.homefoot .note').count(), 0);                               // no explaining line under the favourites (the owner, 2026-12-01)
     await page.evaluate(() => document.querySelector('.homefoot').scrollIntoView({ block: 'end' }));
     await shot('10-favourite-hidden');
     assert.deepEqual(await glance(), ['1件', '新宿BLAZE 2F', 'ほしぞらパレット']);            // what two announced stays, under the other's name
@@ -484,6 +484,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('.cal-day[data-day="2026-12-15"] .c').count(), 0);          // the play's run is out of sight
     await go('#/favs');
     assert.deepEqual(await page.locator('.idol .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);   // it is still a favourite
+    assert.deepEqual(await page.locator('.hero > *').evaluateAll(l => l.map(x => x.tagName)), ['H1']);            // the favourites' screen has its name and no explaining line
     assert.match(await text('.idol:has-text("森野さんぷる") .handle'), /ミュート中/);
     /* On the favourites' screen too, one press of the button beside a favourite brings its events back
        or puts them out of sight (the owner asked for it, 2026-12-01). */
@@ -524,7 +525,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(new URL(page.url()).hash.replace(/^#\/?/, ''), '');                              // it went nowhere
     assert.deepEqual([await areas(), await counted()], [['東京 表示'], 0]);
     assert.deepEqual(await page.locator('.chips.areas .chip.off .name').evaluate(a => { const s = getComputedStyle(a); return [s.color, s.backgroundColor]; }), ['rgb(255, 255, 255)', 'rgb(175, 184, 193)']);
-    assert.match(await text('.chips.areas + .note'), /「非表示」にしたエリアの予定は、一覧・カレンダー・通知に出ません/);
+    assert.equal(await page.locator('.chips.areas + .note').count(), 0);                          // nor under the areas
     await page.evaluate(() => document.querySelector('.chips.areas').scrollIntoView({ block: 'center' }));
     await shot('10c-area-hidden');
     await go('#/calendar');
@@ -613,6 +614,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.adder .add-own');
     assert.equal(await text('.ownbox .dayhead h3'), '予定を追加');
     assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-26');             // the day chosen on the calendar
+    assert.equal(await page.locator('.ownbox .note').count(), 0);                                 // the fields, and no explaining line above them
     /* Whose it is: nobody's, or one of the favourites. */
     assert.deepEqual(await page.locator('.ownbox select[name="account"] option').allInnerTexts(), ['（選ばない）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）']);
     /* Nothing is added without a name. */
