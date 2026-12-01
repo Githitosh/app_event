@@ -496,8 +496,13 @@ export function favs() {
     return h('div', { class: 'idol fav' },
       h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, name, 'big'),
         h('div', { class: 't' }, h('div', { class: 'name', text: name }),
-          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never'))) + (a.hidden ? '・' + t('favs.hidden') : '') })),
-        h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0))),
+          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never'))) + (a.hidden ? '・' + t('favs.hidden') : '') }))),
+      /* Its events are put out of sight, or brought back, with one press here too: the same button as
+         on today's screen (the owner asked for it, 2026-12-01). */
+      h('div', { class: 'side' },
+        h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0)),
+        DEMO ? null : h('button', { class: 'sight', type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'home.hide'),
+          onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } })),
       DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.rename'), 'aria-label': t('favs.rename.label', name), onclick: () => editName(a) }, icon(PEN)),
       h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
   };

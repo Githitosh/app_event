@@ -26,8 +26,9 @@
   --accent: #B3DCFA; --accent-ink: #1F2328; --accent-text: #2B8BD6; --soft: #E8F5FF; --go: #FFEDA8; --neutral: rgba(129, 139, 152, .16);
   --sat: #2B8BD6; --sun: #D1242F; --ok: #1A7F37; --warn: #9A6700;
   --r: 12px; --r-s: 10px;
-  /* The grey of what is put out of sight (white letters stand on it) */
-  --off: #6E7781;
+  /* The grey of what is put out of sight (white letters stand on it): a light one, so that it does not
+     stand out (the owner, 2026-12-01) */
+  --off: #AFB8C1;
   /* The room the phone keeps for itself at the top and the foot (the clock, the home bar). Capacitor
      tells an older Android web view by the first names; the others know env(). */
   --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -42,6 +43,7 @@ html:lang(en) { --c-sat: var(--sub); --c-sun: var(--sub); }
     --bg: #0D1117; --card: #0D1117; --subtle: #151B23; --ink: #F0F6FC; --sub: #9198A1; --line: #3D444D;
     --accent: #B3DCFA; --accent-ink: #0D1117; --accent-text: #8AC8FF; --go: #FFEDA8; --soft: #12233A; --neutral: rgba(101, 108, 118, .32);
     --sat: #8AC8FF; --sun: #FF7B72; --ok: #3FB950; --warn: #D29922;
+    --off: #484F58;
   }
 }
 * { box-sizing: border-box; }
@@ -382,6 +384,11 @@ dialog.name-box .links { flex-wrap: wrap; }
 .idol.fav { gap: 4px; }
 .idol.fav .rm { flex: none; width: 40px; }
 .idol.fav .rm svg { width: 20px; height: 20px; }
+/* Beside a favourite: how many events, and under it the button that puts them out of sight or brings
+   them back with one press (the owner asked for it here too, 2026-12-01). */
+.idol.fav .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: 4px; }
+.idol.fav .side .cnt { margin-left: 0; }
+.idol.fav .sight { min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--subtle); color: var(--accent-text); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .btn.danger-fill { background: var(--sun); color: #fff; border-color: transparent; }
 .toast { position: fixed; left: 16px; right: 16px; bottom: calc(86px + var(--foot)); z-index: 20; max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: var(--r-s); background: var(--ink); color: var(--bg); font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .2s; }
 .toast.on { opacity: 1; transform: none; }

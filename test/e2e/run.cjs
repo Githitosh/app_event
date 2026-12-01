@@ -408,7 +408,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.homefoot .chip.fav:has-text("森野さんぷる") button');
     await page.waitForSelector('.homefoot .chip.fav.off');
     /* out of sight: the name in white on grey, not struck through (the owner, 2026-12-01) */
-    assert.deepEqual(await page.locator('.homefoot .chip.fav.off a').evaluate(a => { const s = getComputedStyle(a); return [s.textDecorationLine, s.color, s.backgroundColor]; }), ['none', 'rgb(255, 255, 255)', 'rgb(110, 119, 129)']);
+    assert.deepEqual(await page.locator('.homefoot .chip.fav.off a').evaluate(a => { const s = getComputedStyle(a); return [s.textDecorationLine, s.color, s.backgroundColor]; }), ['none', 'rgb(255, 255, 255)', 'rgb(175, 184, 193)']);
     assert.deepEqual(await chips(), ['ほしぞらパレット 2 非表示', '森野さんぷる 表示']);
     assert.match(await text('.homefoot .note'), /「非表示」にしたお気に入りの予定は/);
     await page.evaluate(() => document.querySelector('.homefoot').scrollIntoView({ block: 'end' }));
@@ -419,6 +419,21 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await go('#/favs');
     assert.deepEqual(await page.locator('.idol .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);   // it is still a favourite
     assert.match(await text('.idol:has-text("森野さんぷる") .handle'), /予定を非表示中/);
+    /* On the favourites' screen too, one press of the button beside a favourite brings its events back
+       or puts them out of sight (the owner asked for it, 2026-12-01). */
+    const sights = () => page.locator('.idol.fav .sight').allInnerTexts();
+    const said = () => text('.idol:has-text("森野さんぷる") .handle');
+    assert.deepEqual(await sights(), ['非表示', '表示']);
+    assert.equal(await text('.idol.fav:has-text("森野さんぷる") .cnt'), '0件');
+    await page.click('.idol.fav:has-text("森野さんぷる") .sight');
+    await page.waitForFunction(() => [...document.querySelectorAll('.idol.fav .sight')].every(b => b.textContent === '非表示'));
+    assert.doesNotMatch(await said(), /予定を非表示中/);
+    assert.notEqual(await text('.idol.fav:has-text("森野さんぷる") .cnt'), '0件');
+    await page.click('.idol.fav:has-text("森野さんぷる") .sight');
+    await page.waitForFunction(() => [...document.querySelectorAll('.idol.fav .sight')].some(b => b.textContent === '表示'));
+    assert.deepEqual(await sights(), ['非表示', '表示']);
+    assert.match(await said(), /予定を非表示中/);
+    await shot('10b-favourites-button');
     /* Kept on the device; brought back with the same button. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.reload();

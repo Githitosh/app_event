@@ -111,7 +111,10 @@ them back (the owner asked for it, 2026-12-01; `hidden` on the account, `rebuild
 `src/app/core.mjs`). A favourite out of sight stays a favourite and is still read; its events are left
 out of every list, of the calendar and of the reminders. This is another thing than an event put away
 by hand (`edits`), and is taken back by its own button. In that list a favourite out of sight has its
-name in white on grey; it is not struck through (the owner, 2026-12-01).
+name in white on grey; it is not struck through (the owner, 2026-12-01). The grey is a light one
+(`--off`): the darker one stood out too much (the owner, the same day). The favourites' screen has the
+same button beside each favourite, under its number of events (the owner asked for it, 2026-12-01):
+one press puts its events out of sight or brings them back, with no question asked.
 
 A favourite's name can be rewritten by the reader, emoji and all (the owner asked for it, 2026-12-01):
 on the favourites' screen (the pen beside each) and on the account's own screen. The name written
