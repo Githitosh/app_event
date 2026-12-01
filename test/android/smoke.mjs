@@ -237,9 +237,25 @@ try {
     assert.equal(await rightOfMiddle(), 'blue');
     /* A finger put on the frame and moved to the right: the photo follows it (the red half comes over),
        and the page behind does not move. */
-    const at = await page(sel => { const el = document.querySelector(sel); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2) * devicePixelRatio, y: (r.top + r.height / 2) * devicePixelRatio, by: 70 * devicePixelRatio }; }, STAGE);
-    sh(`input swipe ${Math.round(at.x - at.by / 2)} ${Math.round(at.y)} ${Math.round(at.x + at.by / 2)} ${Math.round(at.y)} 500`);
-    for (const until = Date.now() + 15e3; await rightOfMiddle() !== 'red';) { if (Date.now() > until) throw new Error('the photo did not follow the finger: ' + await rightOfMiddle()); await sleep(300); }
+    /* (A finger reaches the app only while the app is in front. On a slow emulator Android now and then
+       puts a box of its own over it, saying that its launcher does not answer: that box is closed and
+       the app brought back before the finger is put down, and the finger is put down again when the
+       photo did not move. In the end the photo must have followed it.) */
+    for (let tries = 1; ; tries++) {
+      if (!front().includes(PKG)) {
+        sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
+        sh(`am start -n ${PKG}/.MainActivity`);
+        await eventually(() => front().includes(PKG), 20e3);
+        await sleep(1000);
+      }
+      const at = await page(sel => { const el = document.querySelector(sel); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2) * devicePixelRatio, y: (r.top + r.height / 2) * devicePixelRatio, by: 70 * devicePixelRatio }; }, STAGE);
+      sh(`input swipe ${Math.round(at.x - at.by / 2)} ${Math.round(at.y)} ${Math.round(at.x + at.by / 2)} ${Math.round(at.y)} 500`);
+      let moved = false;
+      for (const until = Date.now() + 6e3; !(moved = await rightOfMiddle() === 'red') && Date.now() < until;) await sleep(300);
+      if (moved) break;
+      if (tries >= 4) throw new Error(`the photo did not follow the finger: ${await rightOfMiddle()} (in front: ${front().replace(/\s+/g, ' ')})`);
+      console.log(`\n   (the finger did not reach the app, try ${tries}; in front: ${front().replace(/\s+/g, ' ')})`);
+    }
     await shot('03-photo-fitted');
     await click('dialog.name-box .save');
     for (const until = Date.now() + 20e3; await count('.idol.fav .av.photo') !== 1;) { if (Date.now() > until) throw new Error('the photo is not the round picture'); await sleep(300); }
