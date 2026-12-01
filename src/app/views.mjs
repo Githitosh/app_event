@@ -229,11 +229,14 @@ function ownEditor(e, google) {
   if (DEMO || !o) return null;
   const box = h('div', { class: 'edit' });
   const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
-  /* No button deletes it: its box is slid sideways (slideAway; the owner's choice, 2026-12-01). The
-     opened event says so, under its buttons. */
+  /* Put away as any event is (the owner, 2026-12-01: put away, not deleted), by the button beside the
+     editing's, with a question first, or by sliding its box. It is brought back, or deleted for good, in
+     the settings' list of events put away. */
+  const away = async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) putAway(e); };
   const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google,
-    h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') })),
-    h('p', { class: 'note slide', text: t('own.slide') })); };
+    h('span', { class: 'pair' },
+      h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
+      h('button', { class: 'btn small ghost hide', type: 'button', 'aria-label': t('edit.hide'), text: t('edit.hideShort'), onclick: away })))); };
   const open = () => {
     const f = ownFields(o);
     f.form.append(h('div', { class: 'links' },
@@ -336,20 +339,26 @@ export function eventBox(e, d) {
       h('h3', null, dayWords(d)), dayTags(d),
       post ? h('a', { class: 'xlink', href: post, target: '_blank', rel: 'noopener', text: t('ev.seePost') }) : null),
     eventCard(e));
-  return e.own ? slideAway(box, e) : box;
+  return slideAway(box, e);
 }
-/* An event of the reader's own is deleted by sliding its box sideways (the owner asked for it,
-   2026-12-01: no button for it). The box follows the finger, or the mouse. Let go past a third of its
-   width, it asks first, as the button did, and the event is gone; let go sooner, or answered "no", it
-   comes back. Up and down, the page scrolls as ever (touch-action: pan-y), and a press without a slide
-   opens the event as before. With the keys, Delete on the event's row asks the same. Under the box, as
-   it moves, stands the word for what the slide does. */
+/* An event is put away by sliding its box sideways (the owner asked for it, 2026-12-01: quickly, one
+   after another, and as putting away, not as deleting). The box follows the finger, or the mouse. Let
+   go past a third of its width, the event is put away at once, with no question: it is brought back in
+   the settings, and the passing message says so. Let go sooner, it comes back. Up and down, the page
+   scrolls as ever (touch-action: pan-y), and a press without a slide opens the event as before. With
+   the keys, Delete on the event's row does the same. Under the box, as it moves, stands the word for
+   what the slide does. An event of the reader's own is put away like any other. */
+function putAway(e) {
+  const keys = keysOf(e);
+  if (!keys.length) return;
+  const had = S.edits[keys[0]] || {};
+  for (const k of keys) S.edits[k] = { ...had, hidden: true, at: Date.now() };
+  rebuild(); save(); hooks.route(true);
+  toast(t('ev.hidden'));
+}
 function slideAway(box, e) {
-  const o = ownOf(e.own);
-  if (DEMO || !o) return box;
-  const wrap = h('div', { class: 'swipe' }, h('div', { class: 'under', 'aria-hidden': 'true' }, h('span', { text: t('own.deleteShort') }), h('span', { text: t('own.deleteShort') })), box);
-  const ask = () => confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true);
-  const gone = () => { removeOwn(o.id); hooks.route(true); toast(t('own.deleted')); };
+  if (DEMO || !keysOf(e).length) return box;
+  const wrap = h('div', { class: 'swipe' }, h('div', { class: 'under', 'aria-hidden': 'true' }, h('span', { text: t('edit.hideShort') }), h('span', { text: t('edit.hideShort') })), box);
   const far = () => Math.min(160, box.offsetWidth / 3);
   const place = (x, eased) => {
     box.style.transition = eased ? 'transform .18s ease' : 'none';
@@ -359,9 +368,12 @@ function slideAway(box, e) {
   };
   let from = null, dx = 0, sliding = false;
   box.addEventListener('pointerdown', ev => {
-    if ((ev.pointerType === 'mouse' && ev.button !== 0) || ev.target.closest('input, textarea, select, button, a')) return;
+    /* Anywhere on the box, its links and buttons too (half of the day's bar is a link): only a field
+       being written in is left alone. A link that is slid is not followed, and is not dragged away. */
+    if ((ev.pointerType === 'mouse' && ev.button !== 0) || ev.target.closest('input, textarea, select')) return;
     from = { x: ev.clientX, y: ev.clientY, id: ev.pointerId }; dx = 0; sliding = false;
   });
+  box.addEventListener('dragstart', ev => ev.preventDefault());
   box.addEventListener('pointermove', ev => {
     if (!from || ev.pointerId !== from.id) return;
     const x = ev.clientX - from.x, y = ev.clientY - from.y;
@@ -372,7 +384,7 @@ function slideAway(box, e) {
     }
     dx = x; place(dx);
   });
-  const end = async ev => {
+  const end = ev => {
     if (!from || ev.pointerId !== from.id) return;
     const was = sliding, x = dx;
     from = null; sliding = false;
@@ -380,13 +392,12 @@ function slideAway(box, e) {
     /* A slide is not a press: the event does not open or close at its end. */
     box.dataset.slid = '1'; setTimeout(() => { delete box.dataset.slid; }, 400);
     if (ev.type === 'pointercancel' || Math.abs(x) < far()) return place(0, true);
-    place(Math.sign(x) * box.offsetWidth, true);
-    if (await ask()) gone(); else place(0, true);
+    putAway(e);
   };
   box.addEventListener('pointerup', end);
   box.addEventListener('pointercancel', end);
   box.addEventListener('click', ev => { if (box.dataset.slid) { ev.preventDefault(); ev.stopPropagation(); delete box.dataset.slid; } }, true);
-  box.addEventListener('keydown', async ev => { if (ev.key === 'Delete' && ev.target.matches && ev.target.matches('summary')) { ev.preventDefault(); if (await ask()) gone(); } });
+  box.addEventListener('keydown', ev => { if (ev.key === 'Delete' && ev.target.matches && ev.target.matches('summary')) { ev.preventDefault(); putAway(e); } });
   return wrap;
 }
 /* The events of one chosen day (today's strip of days, the calendar). The day is said once (the owner's
@@ -447,7 +458,7 @@ export function home() {
     const name = shownName(a);
     return h('span', { class: 'chip fav' + (a.hidden ? ' off' : '') },
       h('a', { href: '#/account/' + encodeURIComponent(a.h) }, name, a.hidden ? null : h('span', { class: 'n num', text: String(shows.get(key(a.h)) || 0) })),
-      DEMO ? null : h('button', { type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'home.hide'),
+      DEMO ? null : h('button', { type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'favs.mute'),
         onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } }));
   };
   const areas = new Map();
@@ -625,7 +636,7 @@ export function favs() {
          on today's screen (the owner asked for it, 2026-12-01). */
       h('div', { class: 'side' },
         h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0)),
-        DEMO ? null : h('button', { class: 'sight', type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'home.hide'),
+        DEMO ? null : h('button', { class: 'sight', type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'favs.mute'),
           onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } })),
       DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.rename'), 'aria-label': t('favs.rename.label', name), onclick: () => editName(a) }, icon(PEN)),
       h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));

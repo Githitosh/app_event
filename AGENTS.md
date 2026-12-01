@@ -96,11 +96,17 @@ leaves the row as it was read and does not mark the row as corrected. Only what 
 kept as a correction. What was corrected and what was put away are taken back apart (in the opened
 event, and in the settings' list of changed events): a correction made before an event was put away
 stays under it. The button that puts an event away stands beside the one that opens the editing, not
-among its fields (the owner asked for it there, 2026-12-01): 「非表示」, with a question first. An event
-of the reader's own has no button for deleting it: its box is slid sideways (the owner asked for it, the
-same day; `slideAway` in `src/app/views.mjs`). Let go past a third of its width, it asks first, as the button
-did; sooner, or answered "no", it comes back. The opened event says so; with the keys, Delete on its
-row asks the same. Do not put a delete button back without asking.
+among its fields (the owner asked for it there, 2026-12-01): 「非表示」, with a question first.
+
+An event is also put away by sliding its box sideways (the owner asked for it, 2026-12-01: quickly, one
+after another, and as putting away, not as deleting; `slideAway` and `putAway` in `src/app/views.mjs`). Let
+go past a third of its width, the event is put away at once, with no question; the passing message says
+where it is brought back (the settings' list of events put away). Let go sooner, it comes back; a slide
+is not a press, and may begin on the link or a button of the box; with the keys, Delete on the event's
+row does the same. An event of the reader's own is put away like any other, by the button or the slide,
+under the key its marks are kept under (`edits`; `rebuild` in `src/app/core.mjs` leaves it out). No button on
+an event deletes it: an own event put away is deleted for good in the settings' list, with a question
+first. Do not put a delete button back on the events without asking.
 
 The day is said once (the owner, 2026-12-01). Where the events of one chosen day are listed (today's
 strip of days, the calendar), there is no line with the day above the boxes: each event's own bar says
@@ -124,7 +130,8 @@ the strip it does not say "today". It says 「今日のイベント」, 「明�
 also when today's screen is the one already open.
 
 Every favourite is in that last list, each with a button that puts its events out of sight or brings
-them back (the owner asked for it, 2026-12-01; `hidden` on the account, `rebuild` in
+them back (the owner asked for it, 2026-12-01; the button says 「ミュート」 and 「表示」, "Mute" and "Show",
+the owner's words for a favourite the same day, and a favourite out of sight is said to be 「ミュート中」; `hidden` on the account, `rebuild` in
 `src/app/core.mjs`). A favourite out of sight stays a favourite and is still read; its events are left
 out of every list, of the calendar and of the reminders. This is another thing than an event put away
 by hand (`edits`), and is taken back by its own button. In that list a favourite out of sight has its
@@ -132,10 +139,11 @@ name in white on grey; it is not struck through (the owner, 2026-12-01). The gre
 (`--off`): the darker one stood out too much (the owner, the same day). The favourites' screen has the
 same button beside each favourite, under its number of events (the owner asked for it, 2026-12-01):
 one press puts its events out of sight or brings them back, with no question asked. There the word
-「非表示」 is a light grey, about the frame's (the owner, 2026-12-01: the list is to be quiet); 「表示」,
+「ミュート」 is a light grey, about the frame's (the owner, 2026-12-01: the list is to be quiet); 「表示」,
 which brings a favourite's events back, keeps the colour of a link.
 
-An area has the same button (the owner asked for it, 2026-12-01). On today's screen each area
+An area has the same button (the owner asked for it, 2026-12-01), which says 「非表示」 and 「表示」 (only
+a favourite's says "mute"). On today's screen each area
 (prefecture) of the coming events is a chip with the button that puts its events out of sight or brings
 them back; it is pressed there, and its name is no link to the search any more. An area out of sight is
 kept with the settings (`areasOut`, `rebuild` and `showArea` in `src/app/core.mjs`), stays on today's screen in
@@ -154,8 +162,9 @@ button or by leaving the name empty.
 An event can be written in by hand (the owner asked for it, 2026-12-01): under the calendar is a button
 that adds one for the day chosen, and in its fields whose it is, is chosen among the favourites (or
 left open). Such an event is the reader's own (`src/lib/own.mjs`, `S.own`): no post is behind it, it is
-not merged with the events read, it is marked 「自分で追加」, changed by rewriting and taken away by
-deleting (not "put away": there is nothing as read to go back to). It is with the others everywhere
+not merged with the events read, it is marked 「自分で追加」, and changed by rewriting. It is put away as
+any event is, and deleted for good only in the settings' list of events put away (see above; the owner,
+2026-12-01). It is with the others everywhere
 (the lists, the day at a glance, the search, Google Calendar, the calendar file, the reminders, the
 backup), and goes out of sight with its favourite. `src/lib/merge.mjs` is not touched for it: it stays
 the web's file.

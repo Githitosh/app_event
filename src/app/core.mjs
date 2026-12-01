@@ -178,7 +178,9 @@ export function rebuild() {
   /* An area put out of sight (the owner asked for it, 2026-12-01): its events are left out as a
      favourite's are, of every list, of the calendar and of the reminders. */
   const away = new Set(S.settings.areasOut || []);
-  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), S.own, S.today, out).filter(e => !away.has(e.pref));
+  /* An event of the reader's own that was put away (edits, under its own key) is left out too. */
+  const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden);
+  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), own, S.today, out).filter(e => !away.has(e.pref));
   remindSoon();
 }
 /* An area's events are put out of sight, or brought back. They are kept with the settings. */
@@ -212,7 +214,7 @@ export function removeOwn(id) {
   const o = ownOf(id);
   if (!o) return;
   S.own = S.own.filter(x => x.id !== id);
-  delete S.gcal.sent[ownKey(o)]; delete S.gcal.later[ownKey(o)];
+  delete S.gcal.sent[ownKey(o)]; delete S.gcal.later[ownKey(o)]; delete S.edits[ownKey(o)];
   rebuild(); save();
 }
 export function showAccount(hdl, on) {

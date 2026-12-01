@@ -278,13 +278,21 @@ try {
     await page(() => { [...document.querySelectorAll('#main details.ev')].find(d => d.querySelector('.tags .own')).querySelector('summary').click(); });
     assert.equal(await waitFor('details.ev[open] h3'), 'じぶんの予定');
     assert.equal(await text('details.ev[open] .who span:not(.av)'), NAME);
-    /* No button deletes it: its box is slid sideways (the browser's test slides it). Here the same
-       question is asked with the Delete key on its row, and the event is gone from the phone. */
-    assert.equal(await count('details.ev[open] .edit .hide'), 0);
+    /* It is put away as any event is, with no question, by a slide of its box (the browser's test
+       slides) or, as here, the Delete key on its row. No button on the event deletes it: in the
+       settings' list of events put away it is deleted for good, and is gone from the phone. */
+    assert.equal(await text('details.ev[open] .edit .hide'), '非表示');
     await page(() => { document.querySelector('details.ev[open] summary').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })); });
+    for (const until = Date.now() + 15e3; await count('#main details.ev') !== 1;) { if (Date.now() > until) throw new Error('the event was not put away'); await sleep(300); }
+    await go('#/edits');
+    assert.equal(await waitFor('.idol.hidden .name'), 'じぶんの予定');
+    await click('.idol.hidden .drop');
     await waitFor('dialog.ask-box');
     await click('dialog.ask-box button[value="yes"]');
-    for (const until = Date.now() + 15e3; await count('#main details.ev') !== 1;) { if (Date.now() > until) throw new Error('the event was not deleted'); await sleep(300); }
+    for (const until = Date.now() + 15e3; await count('.idol.hidden') !== 0;) { if (Date.now() > until) throw new Error('the event was not deleted'); await sleep(300); }
+    await go('#/calendar?d=' + D1);
+    await waitFor('#main details.ev');
+    assert.equal(await count('#main details.ev'), 1);
     assert.equal(await count('#main details.ev .tags .hand'), 1);
     assert.equal(await text('#main .daysum .names'), NAME);                 // the name the reader gave, emoji whole, out of the phone's storage
     await click('#main details.ev summary');

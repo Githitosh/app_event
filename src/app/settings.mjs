@@ -5,10 +5,11 @@
    Nothing on these screens needs a connection. */
 import { h, confirmBox, toast } from './dom.mjs';
 import {
-  S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, remind, keysOf, titleOf, todayIso,
+  S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, remind, keysOf, titleOf, todayIso, removeOwn,
 } from './core.mjs';
 import { calendarFile, googleFor, waiting } from './views.mjs';
 import { editKey } from '../lib/merge.mjs';
+import { ownKey } from '../lib/own.mjs';
 import { weekStartOf, regionOf } from '../lib/dates.mjs';
 import { pack, unpack, join } from '../lib/backup.mjs';
 import { DAYS_BEFORE, isClock } from '../lib/reminders.mjs';
@@ -140,20 +141,25 @@ export function edits() {
     rebuild(); save(); hooks.route(true);
   };
   const all = Object.entries(S.edits).filter(([, x]) => x).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  /* The reader's own events by the key their marks are kept under: one put away is named here, and can
+     be deleted for good here (there is no button for that on the event itself). */
+  const mine = new Map(S.own.map(o => [ownKey(o), o]));
+  const drop = async o => { if (await confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true)) { removeOwn(o.id); hooks.route(true); toast(t('own.deleted')); } };
   const rows = kind => {
     const groups = new Map();
     for (const [k, ed] of all.filter(([, x]) => (kind === 'hidden' ? x.hidden : corrected(x) && !x.hidden))) {
-      const it = read.get(k);
-      const title = ed.title || (it && it.found.title) || '', day = ed.date || (it && it.found.date) || k.split(':')[1] || '';
-      const id = JSON.stringify([title, day]);
-      if (!groups.has(id)) groups.set(id, { title, day, gone: !it, also: kind === 'hidden' && corrected(ed), keys: [] });
+      const it = read.get(k), o = mine.get(k);
+      const title = o ? o.title : ed.title || (it && it.found.title) || '', day = o ? o.date : ed.date || (it && it.found.date) || k.split(':')[1] || '';
+      const id = JSON.stringify([title, day, o ? k : '']);
+      if (!groups.has(id)) groups.set(id, { title, day, gone: !it && !o, own: o || null, also: kind === 'hidden' && corrected(ed), keys: [] });
       groups.get(id).keys.push(k);
     }
     return [...groups.values()].map(g => h('div', { class: 'idol ' + kind },
       h('div', { class: 'main' }, h('div', { class: 't' },
         h('div', { class: 'name', text: g.title || t('edits.gone') }),
-        h('div', { class: 'handle num', text: [/^\d{4}-\d{2}-\d{2}$/.test(g.day) ? W.mdw(g.day) : '', g.also ? t('edits.fixed') : '', g.gone && g.title ? t('edits.gone') : ''].filter(Boolean).join('・') }))),
-      h('button', { class: 'btn small ghost', type: 'button', text: t(kind === 'hidden' ? 'edits.show' : 'edits.revert'), onclick: () => back(kind, g.keys) })));
+        h('div', { class: 'handle num', text: [/^\d{4}-\d{2}-\d{2}$/.test(g.day) ? W.mdw(g.day) : '', g.own ? t('own.tag') : '', g.also ? t('edits.fixed') : '', g.gone && g.title ? t('edits.gone') : ''].filter(Boolean).join('・') }))),
+      h('button', { class: 'btn small ghost', type: 'button', text: t(kind === 'hidden' ? 'edits.show' : 'edits.revert'), onclick: () => back(kind, g.keys) }),
+      g.own ? h('button', { class: 'btn small ghost danger drop', type: 'button', text: t('own.deleteShort'), onclick: () => drop(g.own) }) : null));
   };
   const part = (kind, heading, allLabel, question) => {
     const list = rows(kind);
