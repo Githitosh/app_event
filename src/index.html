@@ -26,6 +26,8 @@
   --accent: #B3DCFA; --accent-ink: #1F2328; --accent-text: #2B8BD6; --soft: #E8F5FF; --go: #FFEDA8; --neutral: rgba(129, 139, 152, .16);
   --sat: #2B8BD6; --sun: #D1242F; --ok: #1A7F37; --warn: #9A6700;
   --r: 12px; --r-s: 10px;
+  /* The grey of what is put out of sight (white letters stand on it) */
+  --off: #6E7781;
   /* The room the phone keeps for itself at the top and the foot (the clock, the home bar). Capacitor
      tells an older Android web view by the first names; the others know env(). */
   --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -106,7 +108,10 @@ h1, h2, h3, p { margin: 0; }
 .chip.fav { padding: 0; gap: 0; overflow: hidden; max-width: 100%; }
 .chip.fav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; min-width: 0; padding: 0 10px 0 12px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .chip.fav button { flex: none; align-self: stretch; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--subtle); color: var(--accent-text); font-size: 13px; font-weight: 600; padding: 0 12px; min-height: 34px; }
-.chip.fav.off a { color: var(--sub); text-decoration: line-through; }
+/* A favourite put out of sight: its name in white on grey, not struck through (the owner, 2026-12-01) */
+.chip.fav.off { border-color: var(--off); }
+.chip.fav.off a { color: #fff; background: var(--off); }
+.chip.fav.off button { border-left-color: var(--off); }
 .homefoot .note { margin-top: 10px; }
 
 /* The strip of days */

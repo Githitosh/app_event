@@ -394,6 +394,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await chips(), ['ほしぞらパレット 2 非表示', '森野さんぷる 2 非表示']);
     await page.click('.homefoot .chip.fav:has-text("森野さんぷる") button');
     await page.waitForSelector('.homefoot .chip.fav.off');
+    /* out of sight: the name in white on grey, not struck through (the owner, 2026-12-01) */
+    assert.deepEqual(await page.locator('.homefoot .chip.fav.off a').evaluate(a => { const s = getComputedStyle(a); return [s.textDecorationLine, s.color, s.backgroundColor]; }), ['none', 'rgb(255, 255, 255)', 'rgb(110, 119, 129)']);
     assert.deepEqual(await chips(), ['ほしぞらパレット 2 非表示', '森野さんぷる 表示']);
     assert.match(await text('.homefoot .note'), /「非表示」にしたお気に入りの予定は/);
     await page.evaluate(() => document.querySelector('.homefoot').scrollIntoView({ block: 'end' }));
