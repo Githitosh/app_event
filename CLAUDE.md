@@ -194,6 +194,16 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   「ことば」, in the settings and wherever the terms and the notes name it (the owner, 2026-12-01).
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").
+
+How it looks is the web page's look (the owner, 2026-12-01: the app is to look as event/ does). The
+styles in `src/index.html` are the same lines as the page's `index.html`, and a change to one is made in
+the other. The letters are the device's own (the list of families in `body`): no font is loaded or
+carried, so the same lines show in the typeface of the phone or the computer they are read on. A
+button's letters are bold (700), and the button that shows an account's events has the grey frame of
+the field beside it: a frame let through in part was too faint to see on a phone. No colour is left for
+the browser to mix (`color-mix()`): the app runs in Android web views from version 100, which do not
+know it and then draw no frame or ground at all; the colours let through in part are written out as
+variables, light and dark (`test/policy.test.mjs` holds this).
  Japanese is the first language. The calendar is the reader's choice, not the language's (the owner,
 2026-12-01): weeks begin on Monday and Japan's holidays are marked until the reader chooses otherwise in
 the settings (Monday or Sunday; Japan, the United States, none: `src/lib/dates.mjs`). There is no "auto"

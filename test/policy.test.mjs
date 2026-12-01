@@ -68,3 +68,16 @@ test('what is built for the phone has no .mjs file in it, and no .gz (Android wo
   const vendor = await readdir(at('src/vendor/'), { recursive: true });
   assert.deepEqual(vendor.filter(f => /\.mjs$/.test(f)), []);
 });
+
+test('the page looks the same in an older web view: no colour is left for the browser to mix', async () => {
+  /* The app runs in Android web views from version 100 (capacitor.config.json); color-mix() came with
+     111. A frame or a ground whose colour such a web view cannot work out is not drawn at all. */
+  const html = await readFile(at('src/index.html'), 'utf8');
+  const css = /<style>([\s\S]*?)<\/style>/.exec(html)[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal(/color-mix\s*\(/.test(css), false);
+  /* The colours let through in part are written out, for the light page and for the dark one. */
+  for (const name of ['--edge', '--ring', '--link-edge', '--ok-bg', '--ok-edge', '--warn-bg', '--warn-edge', '--bar', '--bar-foot']) {
+    assert.equal(css.split(name + ':').length - 1, 2, name);
+    assert.ok(css.includes('var(' + name + ')'), name);
+  }
+});
