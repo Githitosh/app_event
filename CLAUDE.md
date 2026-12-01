@@ -133,8 +133,9 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   disclaimer, general. Their words are the app's own, not X's. The risks are named one by one (9), and
   of every one of them, as of anything else, the terms say that no responsibility is borne: a risk that
   comes with a new feature is added to that list. Among them, at the owner's word (2026-12-01): changes,
-  fixes and updates of the app, bugs and behaviour the developer did not intend, and cyberattacks; and
-  the user holds the developer responsible for nothing whatsoever to do with the app (10).
+  fixes and updates of the app, bugs and behaviour the developer did not intend, cyberattacks, and leaks
+  of personal information; and the user holds the developer responsible for nothing whatsoever to do
+  with the app (10). The privacy policy says the same of a leak (its 10) and points to the terms.
 - The page that tells how the app works is called 「アプリ」 ("App"), and the button that writes the
   calendar file 「カレンダー書き出し（.ics）」 ("Calendar export (.ics)").
  Japanese is the first language. With Japanese the calendar is Japan's, with

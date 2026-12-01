@@ -15,7 +15,8 @@ export const HOSTS = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com']
    named one by one, and for every one of them, as for anything else, the developer bears no
    responsibility whatsoever (the owner's wording: AGENTS.md). The owner also asked (2026-12-01) that
    changes, fixes and updates, bugs and behaviour the developer did not intend, and cyberattacks be
-   named, and that the user hold the developer responsible for nothing to do with the app. */
+   named, and leaks of personal information, and that the user hold the developer responsible for
+   nothing to do with the app. */
 const terms = {
   ja: {
     title: "利用規約",
@@ -84,6 +85,7 @@ const terms = {
           "通知：リマインダーの通知が、届かない、遅れる、鳴らない、思っていたのと違う日時に届くことがあります（端末の設定、省電力の機能、再起動、時刻やタイムゾーンの設定、予定の読み違いなどによります）。",
           "データの消失・破損：端末の故障・紛失・初期化、OS やアプリの更新、アプリの削除、保存領域の不足、不具合などにより、端末の中のデータが消えたり、壊れたりすることがあります。バックアップの書き出しや読み込みが失敗することもあります。",
           "他の人に見られること：端末を他の人が使った場合や、バックアップのファイル・カレンダーのファイルを置いた場所、Googleカレンダーの共有の設定によっては、内容を他の人に見られることがあります。",
+          "個人情報などの漏えい：端末の紛失・盗難、他の人による操作、不正アクセスやサイバー攻撃、不具合、外部サービス・リンク先・バックアップの置き場所・Googleカレンダーでの扱いなどにより、利用者の個人情報（お気に入りのアカウント、予定、メモに書いた内容、利用のようす、IPアドレスなど通信で伝わる情報を含みます）やその他の情報が、漏れる、流出する、第三者に知られる、悪用される、といったことがありえます。",
           "リンク先でのトラブル：チケットの販売ページ、投稿の中のリンク、Googleカレンダーなどは、それぞれの運営者のものです。リンク先での購入、申し込み、個人情報の入力、そこで生じたトラブルは、利用者とリンク先との間のことです。",
           "通信と端末への負担：読み取りには通信を使うため、通信料がかかることがあります。画像の文字の読み取りは端末の中で行うため、電池の消耗、発熱、動作が遅くなること、保存領域を使うことがあります。",
           "変更・修正・アップデート：本アプリは、予告なく変更・修正・アップデートされることがあります。それによって、動作や表示が変わる、機能がなくなる、設定や保存した内容が変わる・消える、新しい不具合が生じる、前の版に戻せない、といったことがありえます。アップデートが行われないことや、遅れることもあります。",
@@ -112,7 +114,8 @@ const terms = {
           "本アプリを使ったこと、または使えなかったこと",
           "本アプリに表示された内容（読み違い、誤り、古い情報を含みます）、およびそれを信じて行動したこと",
           "投稿者、外部サービスの運営者、リンク先の運営者、その他の第三者の行為や、その内容",
-          "データの消失・破損・漏えい、端末やほかのソフトウェアへの影響",
+          "個人情報その他の情報の漏えい・流出、それが第三者に知られること、悪用されること",
+          "データの消失・破損、端末やほかのソフトウェアへの影響",
           "通知が届かないこと、遅れること",
           "本アプリの変更、修正、アップデート（行われたこと、行われなかったこと、遅れたことを含みます）、中断、提供の終了",
           "開発者が意図していない不具合、誤った動作、誤った修正",
@@ -121,7 +124,7 @@ const terms = {
         ],
         "責任を負わない損害には、直接の損害、間接の損害、付随的な損害、特別な損害、結果として生じた損害、得られたはずの利益や機会を失ったこと、出費、データを失ったこと、精神的な苦痛など、あらゆる種類のものを含みます。",
         "これは、契約にもとづく請求、不法行為（過失を含みます）にもとづく請求、その他どのような理由による請求であっても同じです。損害が生じるおそれを、開発者が知っていた場合や、知らされていた場合であっても同じです。",
-        "利用者は、本アプリに関するあらゆることについて、開発者に対して一切の責任を問わないものとし、損害の賠償その他いかなる請求もしないものとします。",
+        "利用者は、個人情報の漏えいを含め、本アプリに関するあらゆることについて、開発者に対して一切の責任を問わないものとし、損害の賠償その他いかなる請求もしないものとします。",
         "本アプリに不満がある場合に利用者ができることは、本アプリの利用をやめることだけです。",
       ] },
       { h: "11. 利用者の責任", p: [
@@ -215,6 +218,7 @@ const terms = {
           "Reminders: a reminder may not arrive, may be late or silent, or may come at a day and time you did not expect (because of the device's settings, power saving, a restart, the clock or time zone, or a misread event).",
           "Loss of or damage to data: the data on the device may be lost or damaged through a fault, loss or reset of the device, an update of the system or of the App, deleting the App, lack of storage, or a bug. Writing or reading a backup may fail.",
           "Being seen by others: what is kept may be seen by others if they use your device, or depending on where you put backup files and calendar files and on how your Google Calendar is shared.",
+          "Leaks of personal information: through the loss or theft of the device, its use by others, unauthorized access or a cyberattack, a bug, or the way the outside services, linked sites, the place where you put a backup or Google Calendar handle things, your personal information (including your favorite accounts, your events, what you wrote in memos, how you use the App, and what a connection carries, such as your IP address) and other information may leak, be disclosed, become known to third parties or be misused.",
           "Trouble at linked sites: ticket pages, links inside posts, Google Calendar and the like belong to those who run them. Purchases, applications, personal information you enter there, and any trouble there, are between you and them.",
           "Connection and load on the device: reading uses your connection, which may cost you data charges. Pictures are read on the device, which may use battery, make the device warm or slow, and take up storage.",
           "Changes, fixes and updates: the App may be changed, fixed or updated without notice. That may change how it works or looks, take a feature away, change or erase settings or what was kept, bring new bugs, or leave no way back to the version before. An update may also not come, or come late.",
@@ -243,7 +247,8 @@ const terms = {
           "The use of the App, or not being able to use it",
           "What the App shows (including misreadings, mistakes and out-of-date information), and anything done in reliance on it",
           "The acts or the content of authors of posts, of those who run the outside services or the linked sites, or of any other third party",
-          "Loss of, damage to or disclosure of data, and effects on the device or on other software",
+          "A leak or disclosure of personal or other information, its becoming known to third parties, and its misuse",
+          "Loss of or damage to data, and effects on the device or on other software",
           "A reminder that does not arrive, or arrives late",
           "A change, a fix or an update of the App (one that was made, one that was not, one that came late), an interruption of the App, or its ending",
           "Bugs, wrong behaviour and wrong fixes that the developer did not intend",
@@ -252,7 +257,7 @@ const terms = {
         ],
         "The losses for which no responsibility is borne include losses of every kind: direct, indirect, incidental, special and consequential losses, lost profits and opportunities, expenses, lost data, and distress.",
         "This holds whatever the claim is based on, whether contract, tort (including negligence) or anything else, and even if the developer knew, or was told, that the loss might arise.",
-        "You do not hold the developer responsible for anything whatsoever to do with the App, and you make no claim against the developer, for compensation or for anything else.",
+        "You do not hold the developer responsible for anything whatsoever to do with the App, a leak of personal information included, and you make no claim against the developer, for compensation or for anything else.",
         "If you are not satisfied with the App, the one thing you can do is stop using it.",
       ] },
       { h: "11. Your responsibility", p: [
@@ -331,10 +336,13 @@ const privacy = {
       { h: '9. お子さまの利用', p: [
         '本アプリは、どなたの個人情報も集めません。13歳未満のお子さまに向けて作られたものではありません。',
       ] },
-      { h: '10. このポリシーの変更', p: [
+      { h: '10. 責任について', p: [
+        '本アプリが扱う情報（個人情報を含みます）の漏えい、流出、消失、破損、第三者による取得や悪用などについて、開発者は一切の責任を負いません。くわしくは、利用規約の「想定されるリスク」と「免責事項」をお読みください。',
+      ] },
+      { h: '11. このポリシーの変更', p: [
         'このポリシーは、アプリの更新とあわせて変更することがあります。変更後の内容は、本アプリの中に表示します。',
       ] },
-      { h: '11. 連絡先', p: ['お問い合わせ：' + CONTACT] },
+      { h: '12. 連絡先', p: ['お問い合わせ：' + CONTACT] },
     ],
   },
   en: {
@@ -386,10 +394,13 @@ const privacy = {
       { h: '9. Children', p: [
         "The App collects nobody's personal information. It is not directed at children under 13.",
       ] },
-      { h: '10. Changes to this policy', p: [
+      { h: '10. Responsibility', p: [
+        'The developer bears no responsibility whatsoever for a leak, disclosure, loss or damage of the information the App handles (personal information included), or for its being obtained or misused by third parties. See "Risks" and "Disclaimer" in the Terms of Use.',
+      ] },
+      { h: '11. Changes to this policy', p: [
         'This policy may change together with an update of the App. The changed policy is shown in the App.',
       ] },
-      { h: '11. Contact', p: ['Questions: ' + CONTACT] },
+      { h: '12. Contact', p: ['Questions: ' + CONTACT] },
     ],
   },
 };
