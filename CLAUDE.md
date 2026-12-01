@@ -126,8 +126,9 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   sent to a server"), nor words to that effect. (That there is no server is still the rule above: it is
   only not said to the reader as a promise.)
 - The disclaimer of the terms (`src/app/legal.mjs`, 10) says that the developer bears no responsibility
-  whatsoever for anything, none at all (「いかなることに対しても、一切の責任を負いません。まったく責任を
-  負いません。」). Do not soften it, or add exceptions, without asking.
+  whatsoever for anything (「開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いま
+  せん。」: said once, the owner's last word on it, 2026-12-01). Do not soften it, or add exceptions,
+  without asking.
 - The terms follow the order of X's own Terms of Service (the owner's model; the version effective
   2026-10-09 was read): who may use the app, privacy, the content, using it, the risks and the
   disclaimer, general. Their words are the app's own, not X's. The risks are named one by one (9), and

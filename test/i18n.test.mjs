@@ -61,7 +61,7 @@ test('the terms and the privacy policy are whole in both languages', () => {
   /* The owner's wording (AGENTS.md): the risks are named, and of every one of them, as of anything
      else, the terms say that no responsibility whatsoever is borne. Where things are kept is said
      plainly: nothing about servers or sending. */
-  const said = { ja: '一切の責任を負いません。まったく責任を負いません。', en: 'bears no responsibility whatsoever' };
+  const said = { ja: '一切の責任を負いません。', en: 'bears no responsibility whatsoever' };
   for (const l of ['ja', 'en']) {
     const part = n => JSON.stringify(PAGES.terms[l].sections.find(s => s.h.startsWith(n + '.')));
     assert.ok(PAGES.terms[l].sections.find(s => s.h.startsWith('9.')).p.find(Array.isArray).length >= 12, 'the risks, one by one');

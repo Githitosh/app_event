@@ -95,7 +95,7 @@ const terms = {
           "第三者とのトラブル：投稿者、主催者、会場、権利者、外部サービスの運営者、その他の人との間で、本アプリの利用に関して問題が生じることがあります。",
           "法令などの変更：法令、外部サービスの規約、アプリストアの方針の変更により、本アプリの全部または一部が使えなくなることがあります。",
         ],
-        "上に挙げたものは例であり、リスクはこれらに限りません。これらのどの場合も、また、ここに挙げていないどのような場合も、開発者は一切の責任を負いません。まったく責任を負いません。",
+        "上に挙げたものは例であり、リスクはこれらに限りません。これらのどの場合も、また、ここに挙げていないどのような場合も、開発者は一切の責任を負いません。",
       ] },
       { h: "10. 免責事項", p: [
         "本アプリと、本アプリに表示される内容は、「現状のまま」「使えるときに使えるかぎり」で提供されます。本アプリの利用と、表示された内容の利用は、すべて利用者ご自身の判断と責任で行ってください。",
@@ -108,7 +108,7 @@ const terms = {
           "外部サービスが使えること、その答えが正しいこと",
           "本アプリの利用が、第三者の権利や、外部サービスの規約に反しないこと",
         ],
-        "開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いません。まったく責任を負いません。",
+        "開発者は、本アプリに関して、いかなることに対しても、一切の責任を負いません。",
         "次のことから生じた、いかなる損害・損失・不利益・トラブルについても同じです。",
         [
           "本アプリを使ったこと、または使えなかったこと",
@@ -228,7 +228,7 @@ const terms = {
           "Trouble with third parties: issues may arise, in connection with your use of the App, with authors of posts, organizers, venues, rights holders, those who run the outside services, or anyone else.",
           "Changes in law and rules: a change in the law, in the terms of the outside services or in the policies of the app stores may make all or part of the App unusable.",
         ],
-        "These are examples; the risks are not limited to them. In every one of these cases, and in any case not named here, the developer bears no responsibility whatsoever. None at all.",
+        "These are examples; the risks are not limited to them. In every one of these cases, and in any case not named here, the developer bears no responsibility whatsoever.",
       ] },
       { h: "10. Disclaimer", p: [
         "The App, and what it shows, are provided \"as is\" and \"as available\". Your use of the App, and of what it shows, is entirely on your own judgment and at your own risk.",
@@ -241,7 +241,7 @@ const terms = {
           "That the outside services can be used, or that their answers are right",
           "That using the App does not go against the rights of others or the terms of the outside services",
         ],
-        "The developer bears no responsibility whatsoever for anything in connection with the App. None at all.",
+        "The developer bears no responsibility whatsoever for anything in connection with the App.",
         "The same holds for any loss, damage, disadvantage or trouble of any kind arising from any of the following.",
         [
           "The use of the App, or not being able to use it",
