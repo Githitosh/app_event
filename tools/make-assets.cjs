@@ -53,7 +53,9 @@ function opaquePng(rgba, w, h) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-(async () => {
+// Asked for by another tool (tools/store-listing.cjs), this gives the mark and draws nothing.
+module.exports = { svg, BLUE };
+if (require.main === module) (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const draw = (spec, raw) => page.evaluate(async ({ markup, w, h, raw }) => {

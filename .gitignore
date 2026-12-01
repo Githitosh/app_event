@@ -2,6 +2,12 @@
 node_modules/
 www/
 
+# What `npm run android:release` makes for Google Play, and a key should one ever be put beside it:
+# neither is kept in the repository.
+release/
+*.jks
+*.keystore
+
 # The phone projects' own leavings are named in ios/.gitignore and android/.gitignore.
 .DS_Store
 *.log

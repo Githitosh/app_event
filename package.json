@@ -14,6 +14,7 @@
     "android:phone": "node scripts/android.mjs --phone",
     "android:apk": "node scripts/android.mjs --no-device",
     "android:studio": "node scripts/android.mjs --studio",
+    "android:release": "node scripts/android.mjs --release",
     "ios": "node scripts/build.mjs && cap sync ios && cap open ios",
     "serve": "node scripts/build.mjs && node scripts/serve.mjs"
   },

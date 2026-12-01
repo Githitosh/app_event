@@ -3,7 +3,7 @@ name: Android
 # taken from the run's page ("Artifacts") and put on a phone: README, "Android で動かす".
 on:
   push:
-    paths: ['src/**', 'android/**', 'scripts/**', 'tools/check-apk.mjs', 'test/android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
+    paths: ['src/**', 'android/**', 'scripts/**', 'tools/check-apk.mjs', 'tools/check-aab.mjs', 'test/android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -45,6 +45,19 @@ jobs:
           name: eventbook-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      # What the owner does for Google Play, done here: `npm run android:release` makes the key on its
+      # first run and a signed app bundle with it. The key here is made for this run and thrown away with
+      # the machine (its password is no secret); the bundle it signs is looked into, and not kept: the
+      # one that is uploaded is signed with the owner's own key, on the owner's computer.
+      - name: npm run android:release, with a key made for this run
+        env:
+          EVENTBOOK_KEYSTORE: ${{ runner.temp }}/run-only-upload.jks
+          EVENTBOOK_KEYSTORE_PASSWORD: only-for-this-run
+        run: |
+          npm run android:release
+          node tools/check-aab.mjs release/eventbook-*.aab
+          # The same key is found and used again (a second release, as an update would be made).
+          npm run android:release | tail -8
   device:
     name: Run on Android ${{ matrix.api }}
     needs: apk
@@ -206,3 +219,13 @@ jobs:
       - name: The APK is there
         shell: bash
         run: ls -la android/app/build/outputs/apk/debug/app-debug.apk
+      # The release for Google Play is made on the owner's computer, which is a Windows one: the same
+      # command here, with a key made for this run (see the first job).
+      - name: npm run android:release on Windows, with a key made for this run
+        env:
+          EVENTBOOK_KEYSTORE: ${{ runner.temp }}\run-only-upload.jks
+          EVENTBOOK_KEYSTORE_PASSWORD: only-for-this-run
+        run: npm run android:release
+      - name: The app bundle is there
+        shell: bash
+        run: ls -la release/

@@ -1,0 +1,33 @@
+Enter an X account and Event Book reads the concerts, plays and events its posts announce, and keeps them as a date book on your device. Singers, actors, comedians, idols, writers: any account.
+
+• Shows at once
+Enter @name to see the coming events read from its latest posts: the day, the venue, doors and start. Open an event to read the post's words as its memo, and to go to the original post.
+
+• Your favorites together
+Keep up to 100 accounts and see their events together: today, a calendar, search. The same event announced by several accounts is shown once. Choose a day to see at a glance how many events it has, where, and whose.
+
+• Names of your own
+Give a favorite a name of your own, emoji and all. Hide the events of a favorite with one button, and bring them back the same way.
+
+• Events of your own
+Add your own events from the calendar, and choose one of your favorites as the account they belong to.
+
+• Works offline
+What was read is kept on your device and can be seen in airplane mode.
+
+• Correct it by hand
+Fix a title, a day, a time or a venue, and write your own notes into an event's memo. A corrected event is marked "Edited", and any correction can be undone.
+
+• Reads pictures too
+Announcements whose day and place are only in a picture are read on your device.
+
+• Calendar and reminders
+Add to Google Calendar, export calendar files (.ics), get reminders. You choose the day (from the day itself to a week before) and the time of each reminder, the day a week begins on, and whose public holidays the calendar marks (Japan, the United States).
+
+• English / 日本語
+Switch the language in Settings.
+
+• Your data is kept on your device
+No account, no sign-in, no ads. Your favorites and events are kept on this device. A backup is a file you keep wherever you like.
+
+Note: events are estimates read automatically from posts, most of which are written in Japanese. Always check the original post before you go or buy a ticket. This app is not affiliated with X Corp. or Google. See the Terms of Use and the Privacy Policy in the app.

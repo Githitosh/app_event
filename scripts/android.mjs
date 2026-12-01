@@ -17,10 +17,14 @@
      npm run android -- --replace       put the app on even when another build of it is there (its data goes)
      npm run android:apk                only build: android/app/build/outputs/apk/debug/app-debug.apk
      npm run android:studio             open the project in Android Studio instead
+     npm run android:release            the file that is handed to Google Play: a release (.aab) signed with
+                                        the owner's own key, in release/. The key is made on the first run
+                                        and kept outside the repository (see "a release" below)
 
    EVENTBOOK_EMULATOR_FLAGS: more words for the emulator (the tests start it with no window). */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, openSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, openSync, mkdirSync, copyFileSync, statSync } from 'node:fs';
+import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
@@ -114,6 +118,69 @@ const WAIT = {
   none: () => `USB でつないだスマホが見つかりません。次を確かめてから、もう一度実行してください。\n${CHECK}`,
 };
 
+/* ---------- a release: what is handed to Google Play ----------
+   Google Play takes an app bundle (.aab) signed with a key that is the owner's own ("upload key"). The key
+   is never in the repository and never leaves this computer: it is made here on the first run, in the
+   owner's home folder (or where EVENTBOOK_KEYSTORE says), and its password is asked for each time (or
+   taken from EVENTBOOK_KEYSTORE_PASSWORD, for a machine that cannot be asked). android/app/build.gradle
+   reads the same names. */
+const ALIAS = process.env.EVENTBOOK_KEY_ALIAS || 'eventbook';
+function ask(question, hidden) {
+  if (!process.stdin.isTTY) stop('パスワードを尋ねられない環境です。環境変数 EVENTBOOK_KEYSTORE_PASSWORD にパスワードを入れてから実行してください。');
+  return new Promise(resolve => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    /* What is typed is not shown. */
+    if (hidden) rl._writeToOutput = text => { if (text.includes(question)) process.stdout.write(question); };
+    rl.question(question, answer => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(answer); });
+  });
+}
+async function release() {
+  const tool = name => (java ? path.join(java, 'bin', exe(name)) : exe(name));
+  const store = path.resolve(process.env.EVENTBOOK_KEYSTORE || path.join(os.homedir(), 'eventbook-keys', 'eventbook-upload.jks'));
+  let pass = process.env.EVENTBOOK_KEYSTORE_PASSWORD || '';
+  const secret = { EVENTBOOK_KEYSTORE_PASSWORD: '' };
+  const keytool = args => spawnSync(tool('keytool'), args, { encoding: 'utf8', env: { ...process.env, ...env, ...secret } });
+  if (!existsSync(store)) {
+    say('署名の鍵を作ります（はじめの1回だけ）');
+    console.log(`  Google Play に出すファイルは、あなただけの鍵で署名します。鍵のファイルはここに作ります：\n    ${store}\n  この鍵とパスワードは、アプリを更新するたびに使います。**なくすと同じ鍵では更新できなくなります。**\n  鍵のファイルは別の場所（USB メモリなど）にも写し、パスワードは紙にも控えてください。他の人には渡さないでください。`);
+    if (!pass) {
+      pass = await ask('  鍵のパスワードを決めて入力してください（6文字以上。入力した文字は表示されません）：', true);
+      if (pass !== await ask('  確認のため、もう一度入力してください：', true)) stop('2回の入力が同じではありませんでした。もう一度実行してください。');
+    }
+    if (pass.length < 6 || /[^\x21-\x7e]/.test(pass)) stop('パスワードは、半角の英数字・記号で6文字以上にしてください（空白や全角の文字は使えません）。');
+    secret.EVENTBOOK_KEYSTORE_PASSWORD = pass;
+    mkdirSync(path.dirname(store), { recursive: true });
+    const made = keytool(['-genkeypair', '-keystore', store, '-storetype', 'PKCS12', '-alias', ALIAS, '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
+      '-storepass:env', 'EVENTBOOK_KEYSTORE_PASSWORD', '-keypass:env', 'EVENTBOOK_KEYSTORE_PASSWORD', '-dname', 'CN=Event Book']);
+    if (made.status || !existsSync(store)) stop('鍵を作れませんでした：\n' + `${made.stdout || ''}${made.stderr || ''}`.trim());
+    console.log('  ✔ 鍵を作りました。');
+  } else {
+    if (!pass) pass = await ask(`  鍵（${store}）のパスワードを入力してください（入力した文字は表示されません）：`, true);
+    secret.EVENTBOOK_KEYSTORE_PASSWORD = pass;
+  }
+  const seen = keytool(['-list', '-keystore', store, '-alias', ALIAS, '-storepass:env', 'EVENTBOOK_KEYSTORE_PASSWORD']);
+  if (seen.status) stop(`鍵を開けませんでした。パスワードが違うか、別の鍵のファイルです（${store}）。`);
+
+  say('Google Play に出すファイルを作っています（Gradle。はじめは数分かかります）');
+  const signing = { EVENTBOOK_KEYSTORE: store, EVENTBOOK_KEYSTORE_PASSWORD: pass, EVENTBOOK_KEY_ALIAS: ALIAS, EVENTBOOK_KEY_PASSWORD: pass };
+  const built = WIN ? run(path.join(root, 'android', 'gradlew.bat'), ['bundleRelease'], { env: { ...env, ...signing } }) : run('sh', ['gradlew', 'bundleRelease'], { cwd: path.join(root, 'android'), env: { ...env, ...signing } });
+  const bundle = path.join(root, 'android', 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab');
+  if (built || !existsSync(bundle)) stop('ビルドに失敗しました。上のメッセージを見てください。');
+  /* Signed, and by this key: Google Play takes no other. */
+  const signed = spawnSync(tool('jarsigner'), ['-verify', bundle], { encoding: 'utf8', env: { ...process.env, ...env } });
+  if (signed.status || !/jar verified/i.test(`${signed.stdout || ''}${signed.stderr || ''}`)) stop('できたファイルが署名されていません：\n' + `${signed.stdout || ''}${signed.stderr || ''}`.trim());
+  const gradleFile = readFileSync(path.join(root, 'android', 'app', 'build.gradle'), 'utf8');
+  const code = (/versionCode\s+(\d+)/.exec(gradleFile) || [])[1] || '1', version = (/versionName\s+"([^"]+)"/.exec(gradleFile) || [])[1] || '1.0.0';
+  const folder = path.join(root, 'release'), file = path.join(folder, `eventbook-${version}-${code}.aab`);
+  mkdirSync(folder, { recursive: true });
+  copyFileSync(bundle, file);
+  console.log(`\n✔ できました（版 ${version}、番号 ${code}、${(statSync(file).size / 1048576).toFixed(1)} MB）：\n    ${file}\n
+  これを Google Play Console の「新しいリリースを作成」でアップロードします。
+  掲載文・画像・質問への答えは store/google-play/ にあります（はじめに store/google-play/README.md を読んでください）。
+  ・次に更新を出すときは、android/app/build.gradle の versionCode を1つ増やしてから、もう一度このコマンドを実行します。
+  ・鍵のファイル（${store}）とパスワードは、なくさないように控えておいてください。\n`);
+}
+
 /* ---------- 2. a device ---------- */
 /* The virtual devices this computer has. When it has none and the SDK's command-line tools are there, one is made. */
 function virtualDevice() {
@@ -159,6 +226,8 @@ async function device() {
   }
   return stop(`エミュレータが起動しませんでした。Android Studio の Device Manager から一度起動できるか確かめてください（仮想化支援が要ります）。\n  エミュレータの記録：${log}`);
 }
+
+if (flag('release')) { await release(); process.exit(0); }
 
 /* ---------- 3. built, installed, started ---------- */
 const serial = flag('no-device') ? '' : await device();

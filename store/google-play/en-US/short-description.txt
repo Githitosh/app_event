@@ -1,0 +1,1 @@
+Reads the events an X account announces into a date book kept on your device.
