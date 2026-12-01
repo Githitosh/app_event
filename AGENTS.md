@@ -101,6 +101,11 @@ named come the strip of days and the day's events. The numbers (favourites, show
 favourites' chips are the last thing on the screen: above the events they pushed them out of sight as
 the favourites grew. Do not put anything that grows with the favourites above the events.
 
+The heading of today's screen is the chosen day's (the owner, 2026-12-01): with another day chosen in
+the strip it does not say "today". It says 「今日のイベント」, 「明日のイベント」, 「明後日のイベント」
+("Today's events", "Tomorrow's events", "Events in two days") and, for any later day, 「イベント予定」
+("Events") and no more. The date above it and the number beside it are the chosen day's too.
+
 Every favourite is in that last list, each with a button that puts its events out of sight or brings
 them back (the owner asked for it, 2026-12-01; `hidden` on the account, `rebuild` in
 `src/app/core.mjs`). A favourite out of sight stays a favourite and is still read; its events are left

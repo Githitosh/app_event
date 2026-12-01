@@ -328,7 +328,6 @@ const daysOfWeekend = () => { const d = dow(S.today); return d === 0 ? [S.today]
 export function home() {
   const all = S.events;
   const month = within(all, 30);
-  const today = all.filter(e => onDay(e, S.today));
   const venues = new Set(month.filter(e => e.venue).map(e => fold(e.venue)));
   const shows = new Map();
   for (const e of month) for (const a of e.acts) shows.set(key(a.h), (shows.get(key(a.h)) || 0) + 1);
@@ -346,8 +345,14 @@ export function home() {
   const days = h('div', { class: 'days', role: 'tablist', 'aria-label': t('home.days') });
   const list = h('div');
   const head = h('div', { class: 'sec' });
+  /* The heading is the chosen day's (the owner, 2026-12-01): its date, what it is called (today's,
+     tomorrow's, the day after tomorrow's events; any later day is "events" and no more) and how many
+     there are. "Today" is never said over another day. */
+  const date = h('p', { class: 'date num' }), title = h('h1');
   const show = () => {
     const on = all.filter(e => onDay(e, S.day));
+    date.textContent = W.long(S.day) + (holidayName(S.day) ? ' ・ ' + holidayName(S.day) : '');
+    title.replaceChildren(t(['home.title', 'home.title.tomorrow', 'home.title.after'][[0, 1, 2].findIndex(n => addDays(S.today, n) === S.day)] || 'home.title.later'), counter(on.length));
     dayEvents(head, list, S.day, on, () => nothingYet() || empty(t('home.dayNone'), t('home.dayNone.text')));
     for (const b of days.children) { const sel = b.dataset.day === S.day; b.classList.toggle('on', sel); b.setAttribute('aria-selected', String(sel)); }
   };
@@ -362,8 +367,7 @@ export function home() {
   const later = S.online && !DEMO ? all.filter(waiting).length : 0;
   return [
     h('section', { class: 'hero' },
-      h('p', { class: 'date num', text: W.long(S.today) + (holidayName(S.today) ? ' ・ ' + holidayName(S.today) : '') }),
-      h('h1', null, t('home.title'), counter(today.length)),
+      date, title,
       askBox('')),
     later ? h('a', { class: 'banner', href: '#/later', text: t('home.later', later) }) : null,
     days, head, list,

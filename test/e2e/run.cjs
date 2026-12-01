@@ -360,11 +360,24 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.evaluate(() => { const m = document.getElementById('main'), foot = m.lastElementChild; return [foot.className, !!foot.querySelector('.stats'), foot.querySelectorAll('.chips .chip').length, m.querySelectorAll('.hero .stats, .hero .chips').length, !!(m.querySelector('.days').compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING)]; }), ['homefoot', true, 2, 0, true]);
     assert.deepEqual(await page.locator('.hero > *').evaluateAll(l => l.map(x => x.className.split(' ')[0])), ['date', '', 'ask']);
     assert.match(await text('#main .sec:has(.dayline)'), /12月1日\(火\).*今日.*0件/s);
+    /* The heading is the chosen day's (the owner, 2026-12-01): its date, what it is called and how many.
+       Today's, tomorrow's and the day after's events by their names, any later day's "イベント予定":
+       "today" is never said over another day. */
+    const heading = async () => [await text('.hero .date'), (await text('.hero h1')).replace(/\s+/g, '')];
+    assert.deepEqual(await heading(), ['2026年12月1日(火)', '今日のイベント0件']);
     await page.click('.days .day[data-day="2026-12-05"]');
     assert.equal(await page.locator('#main .dayline').count(), 0);
     assert.deepEqual(await page.locator('#main .dayhead h3').allInnerTexts(), ['12月5日(土)']);
+    assert.deepEqual(await heading(), ['2026年12月5日(土)', 'イベント予定1件']);
+    await page.click('.days .day[data-day="2026-12-02"]');
+    assert.deepEqual(await heading(), ['2026年12月2日(水)', '明日のイベント0件']);
+    await page.click('.days .day[data-day="2026-12-03"]');
+    assert.deepEqual(await heading(), ['2026年12月3日(木)', '明後日のイベント0件']);
+    await page.click('.days .day[data-day="2026-12-04"]');
+    assert.deepEqual(await heading(), ['2026年12月4日(金)', 'イベント予定0件']);
     await page.click('.days .day[data-day="2026-12-01"]');
     assert.equal(await page.locator('#main .dayline').count(), 1);
+    assert.deepEqual(await heading(), ['2026年12月1日(火)', '今日のイベント0件']);
     await go('#/weekend');
     assert.match(await text('.hero .date'), /12月5日\(土\) ・ 12月6日\(日\)/);
     assert.equal(await page.locator('details.ev').count(), 1);
