@@ -620,6 +620,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* Nothing is added without a name. */
     await page.click('.ownbox .save');
     assert.match(await text('.toast'), /題名を入れてください/);
+    /* A passing message stands on grey, in the page's own ink: nothing here has a black ground (the owner, 2026-12-01). */
+    assert.deepEqual(await page.locator('.toast').evaluate(b => { const s = getComputedStyle(b); return [s.backgroundColor, s.color]; }), ['rgb(216, 222, 228)', 'rgb(31, 35, 40)']);
     assert.equal(await page.locator('.ownbox').count(), 1);
     await page.fill('.ownbox input[name="title"]', '友だちとライブ');
     await page.fill('.ownbox input[name="start"]', '18:30');

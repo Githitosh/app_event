@@ -35,6 +35,8 @@
   /* The grey of what is put out of sight (white letters stand on it): a light one, so that it does not
      stand out (the owner, 2026-12-01) */
   --off: #AFB8C1;
+  /* The ground of a passing message: a grey, never black (the owner, 2026-12-01). */
+  --said: #D8DEE4;
   /* The room the phone keeps for itself at the top and the foot (the clock, the home bar). Capacitor
      tells an older Android web view by the first names; the others know env(). */
   --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -53,6 +55,7 @@ html:lang(en) { --c-sat: var(--sub); --c-sun: var(--sub); }
     --ok-bg: rgba(63, 185, 80, .1); --ok-edge: rgba(63, 185, 80, .32); --warn-bg: rgba(210, 153, 34, .1); --warn-edge: rgba(210, 153, 34, .32);
     --bar: rgba(13, 17, 23, .9); --bar-foot: rgba(13, 17, 23, .94);
     --off: #484F58;
+    --said: #3D444D;
   }
 }
 * { box-sizing: border-box; }
@@ -456,7 +459,7 @@ dialog.name-box .hues .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--in
    word that brings a favourite's events back keeps the colour of a link, so that it is found again. */
 .idol.fav .sight[aria-pressed="true"] { color: var(--accent-text); }
 .btn.danger-fill { background: var(--sun); color: #fff; border-color: transparent; }
-.toast { position: fixed; left: 16px; right: 16px; bottom: calc(86px + var(--foot)); z-index: 20; max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: var(--r-s); background: var(--ink); color: var(--bg); font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .2s; }
+.toast { position: fixed; left: 16px; right: 16px; bottom: calc(86px + var(--foot)); z-index: 20; max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--said); color: var(--ink); font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s, transform .2s; }
 .toast.on { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>

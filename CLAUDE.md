@@ -195,6 +195,8 @@ over the foot of the screen, and the next press had to wait for it; no explainin
 shows what was done. A passing message is only for what could not be done (a field left empty, a file
 that cannot be read, no connection for Google's page, a share that failed) and for a list copied where
 nothing else shows it (`toast` in `src/app/views.mjs` and the settings). Do not add one for a success.
+A passing message stands on grey, in the screen's own ink (`--said` in `src/index.html`; the owner, 2026-12-01:
+nothing on the screens is to have a black ground). Do not give anything a black ground.
 
 The same day the owner had five explaining lines taken out of the screens: under the areas and under the
 favourites on today's screen (what "hide" and "mute" do), in the form of an event of the reader's own,
