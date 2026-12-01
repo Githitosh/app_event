@@ -409,6 +409,18 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.days .day[data-day="2026-12-01"]');
     assert.equal(await page.locator('#main .dayline').count(), 1);
     assert.deepEqual(await heading(), ['2026年12月1日(火)', '今日のイベント0件']);
+    /* The tab "today" goes back to today (the owner, 2026-12-01): pressed on today's screen with another
+       day chosen, and coming from another screen. */
+    const chosen = () => page.locator('.days .day.on').getAttribute('data-day');
+    await page.click('.days .day[data-day="2026-12-05"]');
+    assert.deepEqual([await chosen(), (await heading())[1]], ['2026-12-05', 'イベント予定1件']);
+    await page.click('.tabs a[data-tab="home"]');
+    assert.deepEqual([await chosen(), ...(await heading())], ['2026-12-01', '2026年12月1日(火)', '今日のイベント0件']);
+    await page.click('.days .day[data-day="2026-12-05"]');
+    await go('#/favs');
+    await page.click('.tabs a[data-tab="home"]');
+    await page.waitForSelector('.days .day.on');
+    assert.deepEqual([await chosen(), ...(await heading())], ['2026-12-01', '2026年12月1日(火)', '今日のイベント0件']);
     await go('#/weekend');
     assert.match(await text('.hero .date'), /12月5日\(土\) ・ 12月6日\(日\)/);
     assert.equal(await page.locator('details.ev').count(), 1);

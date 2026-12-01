@@ -104,7 +104,9 @@ the favourites grew. Do not put anything that grows with the favourites above th
 The heading of today's screen is the chosen day's (the owner, 2026-12-01): with another day chosen in
 the strip it does not say "today". It says 「今日のイベント」, 「明日のイベント」, 「明後日のイベント」
 ("Today's events", "Tomorrow's events", "Events in two days") and, for any later day, 「イベント予定」
-("Events") and no more. The date above it and the number beside it are the chosen day's too.
+("Events") and no more. The date above it and the number beside it are the chosen day's too. The tab
+「今日」 at the foot goes back to today (the owner, 2026-12-01): pressed, it chooses today's day again,
+also when today's screen is the one already open.
 
 Every favourite is in that last list, each with a button that puts its events out of sight or brings
 them back (the owner asked for it, 2026-12-01; `hidden` on the account, `rebuild` in

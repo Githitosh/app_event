@@ -143,6 +143,13 @@ function route(keepPlace) {
 }
 Object.assign(hooks, { status: showStatus, redraw, route, shell });
 window.addEventListener('hashchange', () => route());
+/* The tab "today" shows today (the owner, 2026-12-01): pressed, it chooses today's day again, whatever
+   day was chosen in the strip. On today's screen itself the address does not change, so the screen is
+   drawn again here, from its top. */
+document.querySelector('.tabs a[data-tab="home"]').addEventListener('click', () => {
+  S.day = S.today;
+  if (/^#?\/?$/.test(location.hash)) { route(); window.scrollTo(0, 0); }
+});
 reloadBtn.addEventListener('click', () => refresh(true));
 
 /* ---------- start ---------- */
