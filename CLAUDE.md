@@ -213,6 +213,14 @@ permission, and a permission is the owner's decision. On an iPhone the chooser m
 The privacy policy says that a photo is read only
 when the reader chooses one; the terms name the photo among what is kept, and among the risks.
 
+Under a day's number of events stand the round pictures of the favourites whose events are on it, small
+(the owner asked for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each
+favourite once, in the order of the day's events; three at most, and when there are more, two and three
+dots (`dayMarks` in `src/app/views.mjs`, `fewOf` in `src/lib/own.mjs`). The dots are drawn, at the
+pictures' middle: the letter "…" stands at the foot of its line in some typefaces. Like the day at a
+glance they are made from the events as they are shown; they say nothing to a screen reader (the day's
+own words say how many events it has).
+
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
 shows what was done. A passing message is only for what could not be done (a field left empty, a file

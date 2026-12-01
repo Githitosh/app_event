@@ -25,6 +25,7 @@
 
      photoOf(v)                 a photo as it is kept (a small JPEG written as a data: address), or ''
      fitPhoto(w, h, view)       what of a photo stands in the round frame, as it was moved and enlarged
+     fewOf(list, most)          the round pictures shown where there is little room: all, or some and "…"
      photosOf(pics, accounts)   the photos of these accounts, by their names in small letters */
 import { PREFS, prefOfPlace } from './places.mjs';
 import { showDay } from './merge.mjs';
@@ -100,6 +101,12 @@ export function fitPhoto(w, h, view) {
   const zoom = Math.min(PHOTO_ZOOM, Math.max(1, num(at.zoom, 1))), cut = Math.min(w, h) / zoom;
   const within = (v, most) => Math.min(most - cut / 2, Math.max(cut / 2, v));
   return { zoom, cut, x: within(num(at.x, w / 2), w), y: within(num(at.y, h / 2), h) };
+}
+/* Where there is room for a few round pictures only (under a day's number of events): all of them when
+   they fit; else one fewer, and "…" in the last one's place. → { shown, more } */
+export function fewOf(list, most = 3) {
+  const all = Array.isArray(list) ? list : [];
+  return all.length > most ? { shown: all.slice(0, Math.max(0, most - 1)), more: true } : { shown: all, more: false };
 }
 export function photosOf(pics, accounts) {
   const out = {};

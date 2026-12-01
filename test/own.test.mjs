@@ -1,7 +1,7 @@
 /* Events the reader writes in by hand. The events are made up. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, photoOf, photosOf, fitPhoto, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../src/lib/own.mjs';
+import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, photoOf, photosOf, fitPhoto, fewOf, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../src/lib/own.mjs';
 import { memoOf } from '../src/lib/merge.mjs';
 import { googleLink, describe, LABELS } from '../src/lib/calendar.mjs';
 import { icsOf } from '../src/lib/ics.mjs';
@@ -117,4 +117,12 @@ test('a photo is fitted into the round frame: its middle at first, moved and enl
   /* Not smaller than the frame, not larger than is of use; what is no number is as nothing was said. */
   assert.deepEqual([fitPhoto(300, 200, { zoom: 0.2 }).zoom, fitPhoto(300, 200, { zoom: 99 }).zoom, fitPhoto(300, 200, { zoom: 99 }).cut], [1, PHOTO_ZOOM, 200 / PHOTO_ZOOM]);
   assert.deepEqual(fitPhoto(300, 200, { zoom: NaN, x: 'left', y: undefined }), { zoom: 1, cut: 200, x: 150, y: 100 });
+});
+
+test('where there is room for a few round pictures: all of them, or one fewer and "…"', () => {
+  assert.deepEqual(fewOf([], 3), { shown: [], more: false });
+  assert.deepEqual(fewOf(['a', 'b', 'c'], 3), { shown: ['a', 'b', 'c'], more: false });
+  assert.deepEqual(fewOf(['a', 'b', 'c', 'd'], 3), { shown: ['a', 'b'], more: true });
+  assert.deepEqual(fewOf(['a', 'b', 'c', 'd', 'e', 'f']), { shown: ['a', 'b'], more: true });
+  assert.deepEqual([fewOf(null), fewOf('abcd'), fewOf(['a', 'b'], 1)], [{ shown: [], more: false }, { shown: [], more: false }, { shown: [], more: true }]);
 });

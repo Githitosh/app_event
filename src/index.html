@@ -261,6 +261,17 @@ h1, h2, h3, p { margin: 0; }
 .av { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
 .av.big { width: 40px; height: 40px; font-size: 18px; }
 .av.huge { width: 64px; height: 64px; font-size: 28px; }
+/* Whose events are on a day: their round pictures, small, under the day's number of events (today's
+   strip of days, the month's calendar); "…" when there are more than fit. */
+.av.tiny { width: 14px; height: 14px; font-size: 8px; }
+.marks { display: flex; align-items: center; justify-content: center; gap: 2px; height: 14px; margin-top: 4px; }
+/* (the three dots are drawn, at the pictures' middle: the letter "…" stands at the foot of its line
+   in some typefaces and in the middle in others) */
+.marks .etc { flex: none; width: 15px; height: 3px; overflow: hidden; font-size: 0; color: var(--sub); background: radial-gradient(circle closest-side, currentColor 90%, transparent) 0 0 / 5px 3px repeat-x; }
+.day.on .marks .etc { color: inherit; }
+.cal-day .marks { height: 12px; margin-top: 2px; gap: 1px; }
+.cal-day .marks .av.tiny { width: 12px; height: 12px; font-size: 7px; }
+.cal-day .marks .etc { width: 12px; height: 2.5px; background-size: 4px 2.5px; }
 /* A photo the reader chose for a favourite, on the device: the round's own ground. */
 .av.photo { background-color: var(--subtle); background-size: cover; background-position: center; }
 
@@ -384,7 +395,7 @@ html:lang(en) .ev .time b { font-size: 14px; line-height: 1.5; }
 .cal-head { background: var(--subtle); }
 .cal-wd { text-align: center; font-size: 12px; font-weight: 600; color: var(--sub); padding: 6px 0; }
 .cal-wd.sat { color: var(--c-sat); } .cal-wd.sun { color: var(--c-sun); }
-.cal-day { min-width: 0; min-height: 62px; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); padding: 5px 1px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.cal-day { min-width: 0; min-height: 77px; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); padding: 5px 1px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .cal-day:first-child { border-left: 0; }
 .cal-day .d { font-size: 15px; font-weight: 600; line-height: 26px; width: 26px; height: 26px; border-radius: 50%; }
 .cal-day.sat .d { color: var(--c-sat); } .cal-day.sun .d { color: var(--c-sun); } .cal-day.hol .d { color: var(--sun); }

@@ -21,7 +21,7 @@ import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
-import { ownKey, withOwn, HUES, photoOf, fitPhoto, PHOTO_SIDE, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../lib/own.mjs';
+import { ownKey, withOwn, HUES, photoOf, fitPhoto, fewOf, PHOTO_SIDE, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
 /* An account's round picture: the first letter of its name on a colour (one of its own, from its
@@ -39,6 +39,16 @@ function round(handle, name, size, hue, photo) {
 }
 export function avatar(handle, name, size) {
   return round(handle, name, size, hueFor(handle), photoFor(handle));
+}
+/* Whose events are on a day, as small round pictures under the day's number of events (the owner asked
+   for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each favourite once, in the
+   order of the day's events; three at most, and when there are more, two and "…". They say nothing to a
+   screen reader: the day's own words say how many events it has. */
+function dayMarks(on) {
+  const who = [];
+  for (const e of on) for (const a of e.acts) if (!who.some(x => key(x) === key(a.h))) who.push(a.h);
+  const few = fewOf(who, 3);
+  return h('span', { class: 'marks', 'aria-hidden': 'true' }, few.shown.map(x => avatar(x, nameOf(x), 'tiny')), few.more ? h('span', { class: 'etc', text: '…' }) : null);
 }
 const en = () => lang() === 'en';
 /* A day as a heading: 12月5日(土) / Sat, Dec 5 — the weekday in its own colour. */
@@ -506,10 +516,10 @@ export function home() {
     for (const b of days.children) { const sel = b.dataset.day === S.day; b.classList.toggle('on', sel); b.setAttribute('aria-selected', String(sel)); }
   };
   for (let i = 0; i < 30; i++) {
-    const d = addDays(S.today, i), n = all.filter(e => onDay(e, d)).length;
+    const d = addDays(S.today, i), on = all.filter(e => onDay(e, d)), n = on.length;
     days.append(h('button', { class: 'day num ' + wdClass(d), type: 'button', role: 'tab', 'data-day': d, title: holidayName(d) || null, onclick: () => { S.day = d; show(); } },
       h('span', { class: 'mo', text: i === 0 || d.endsWith('-01') ? W.monthName(Number(d.slice(5, 7))) : '' }),
-      h('span', { class: 'wd', text: W.wd(d) }), h('span', { class: 'd', text: String(Number(d.slice(8))) }), h('span', { class: 'c' + (n ? ' has' : ''), text: n ? t('n.short', n) : '–' })));
+      h('span', { class: 'wd', text: W.wd(d) }), h('span', { class: 'd', text: String(Number(d.slice(8))) }), h('span', { class: 'c' + (n ? ' has' : ''), text: n ? t('n.short', n) : '–' }), dayMarks(on)));
   }
   show();
   const weekend = all.filter(e => daysOfWeekend().some(x => onDay(e, x))).length;
@@ -605,7 +615,7 @@ export function calendar(params) {
   const title = h('h1', { class: 'cal-title num', 'aria-live': 'polite' });
   const grid = h('div', { class: 'cal', role: 'grid' });
   const head = h('div', { class: 'sec' }), list = h('div');
-  const count = day => (day >= S.today ? S.events.filter(e => onDay(e, day)).length : 0);
+  const eventsOn = day => (day >= S.today ? S.events.filter(e => onDay(e, day)) : []);
   const draw = () => {
     const y = Number(S.calMonth.slice(0, 4)), m = Number(S.calMonth.slice(5, 7)), sel = S.calDay;
     title.textContent = W.monthTitle(y, m);
@@ -613,12 +623,12 @@ export function calendar(params) {
     grid.replaceChildren(
       h('div', { class: 'cal-row cal-head', role: 'row' }, order.map(i => h('span', { class: 'cal-wd' + (i === 6 ? ' sat' : i === 0 ? ' sun' : ''), role: 'columnheader', 'aria-label': W.wdLong(i), text: W.wdName(i) }))),
       ...monthGrid(y, m, start).map(week => h('div', { class: 'cal-row', role: 'row' }, week.map(({ day, inMonth }) => {
-        const n = count(day), hol = holidayName(day);
+        const on = eventsOn(day), n = on.length, hol = holidayName(day);
         return h('button', {
           class: 'cal-day num ' + wdClass(day) + (inMonth ? '' : ' out') + (day === S.today ? ' today' : '') + (day === sel ? ' on' : '') + (day < S.today ? ' past' : ''),
           type: 'button', role: 'gridcell', 'data-day': day, 'aria-selected': String(day === sel), 'aria-label': [W.long(day), hol, t('cal.day', n)].filter(Boolean).join(' ・ '),
           onclick: () => { S.calDay = day; S.calMonth = day.slice(0, 7); draw(); },
-        }, h('span', { class: 'd', text: String(Number(day.slice(8))) }), h('span', { class: 'hn', text: holidayName(day, true) }), n ? h('span', { class: 'c', text: String(n) }) : null);
+        }, h('span', { class: 'd', text: String(Number(day.slice(8))) }), h('span', { class: 'hn', text: holidayName(day, true) }), n ? h('span', { class: 'c', text: String(n) }) : null, n ? dayMarks(on) : null);
       }))));
     const on = sel >= S.today ? S.events.filter(e => onDay(e, sel)) : [];
     dayEvents(head, list, sel, on, () => (sel < S.today ? empty(t('cal.none'), t('cal.past')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))));
