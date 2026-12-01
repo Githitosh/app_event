@@ -270,6 +270,25 @@ going first (`trimPast`); the reader's own events stay a year too, and when ther
 one, the one longest over makes room. A correction, an event put away and a calendar mark are kept as
 long as their event is. What was let go before this (a day after its day) is not had back.
 
+The same event told by several accounts is one event, with all of them in it (the owner, 2026-12-02: the
+members of a group, each with an account of their own, announce the group's event; kept as favourites
+they stood apart). `addEvent` in `src/lib/merge.mjs` makes one of what is on the same day at the same
+place at about the same time, as before, and now also of what is on the same day under the same name of
+its own at about the same time, when the posts do not name two different places (`ownName`: a name any
+event may have, ライブ, ワンマン, 定期公演 vol.8, 生誕祭, is no reason: a wrong joining is worse than none).
+What it does not see as one, the reader makes one by hand (the owner asked for it the same day): in an
+event's editing the other events of its day are listed, each with a box to tick (「この予定に統合」);
+ticked, they are made one with the edited event when it is saved. Its name, day, times and place stay;
+the others' accounts are in it, each with its own words in the memo. It is kept as a mark on the
+announcements made one with it (`join` in `edits`: the key of one of the event's own announcements;
+`mergeAll` lets them join after everything else has found its place). What was made one is listed in
+the editing, ticked, and in the list of events changed by hand (「統合した予定」, 「統合を解除」): unticked or
+parted, it is an event of its own again, as it was read. Corrections are kept with the event's own
+announcements only; a merged event put away is put away whole; when the event something was made one
+with is not there (put away, gone, its favourite out of sight), it stands by itself again. An event of
+the reader's own is not made one with others. There is no way yet to part what was joined by the rules
+(same place, same name): only what was made one by hand is parted.
+
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
 shows what was done. A passing message is only for what could not be done (a field left empty, a file

@@ -70,6 +70,7 @@ function cacheEntry(v) {
     state: ['unread', 'locked', 'notfound'].includes(v.state) ? v.state : '', pending: [],
   };
 }
+const KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
 /* A correction (lib/merge.mjs applyEdit): the name, day, times, place, prefecture and memo, and whether
    the event was put away. The two go together: a correction made before an event was put away stays. */
 function edit(v) {
@@ -81,9 +82,10 @@ function edit(v) {
   if (typeof v.until === 'string') out.until = day(v.until);
   for (const k of ['open', 'start']) if (typeof v[k] === 'string') out[k] = time(v[k]);
   if (v.hidden) out.hidden = true;
+  /* (made one with another event by hand: the key of an announcement of that event) */
+  if (typeof v.join === 'string' && KEYISH.test(v.join)) out.join = v.join;
   return Object.keys(out).length > 1 ? out : null;
 }
-const KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
 function marks(v, shape) {
   const out = {};
   if (isObj(v)) for (const [k, x] of Object.entries(v)) { const m = KEYISH.test(k) ? shape(x) : null; if (m) out[k] = m; }

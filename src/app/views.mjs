@@ -13,7 +13,7 @@ import {
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
-import { mergeAll, memoOf, onDay, showDay } from '../lib/merge.mjs';
+import { mergeAll, memoOf, onDay, showDay, editKey } from '../lib/merge.mjs';
 import { googleLink, LABELS, signature } from '../lib/calendar.mjs';
 import { syncMemo } from '../lib/memo.mjs';
 import { PREFS, prefOfPlace } from '../lib/places.mjs';
@@ -152,18 +152,28 @@ function editor(e, google, note) {
   if (DEMO || !keys.length) return null;
   const box = h('div', { class: 'edit' });
   const done = () => { rebuild(); save(); S.reopen = keys[0]; hooks.route(true); };
-  const put = edit => { for (const k of keys) S.edits[k] = { ...edit, at: Date.now() }; done(); };
+  /* The event's announcements: its own, and the ones made one with it by hand (their mark names the
+     event they joined; what was corrected in the event is kept with its own announcements only, so that
+     an announcement parted from it again is as it was read). A merged event put away is put away whole. */
+  const drawn = () => keys.filter(k => (S.edits[k] || {}).join), own = () => keys.filter(k => !(S.edits[k] || {}).join);
+  const put = edit => {
+    const row = Object.fromEntries(Object.entries(edit).filter(([f]) => f !== 'join'));
+    for (const k of drawn()) { const had = { ...S.edits[k] }; if (row.hidden) had.hidden = true; else delete had.hidden; S.edits[k] = had; }
+    for (const k of own()) S.edits[k] = { ...row, at: Date.now() };
+    done();
+  };
+  const clear = () => { for (const k of own()) delete S.edits[k]; done(); };
   const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
   /* Put away, with a question first: what was corrected before stays under it, and is there when the
      event is shown again. Its button stands beside the editing's, not among its fields (the owner asked
      for it, 2026-12-01). */
-  const away = async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ ...(S.edits[keys[0]] || {}), hidden: true }); };
+  const away = async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ ...(S.edits[own()[0] || keys[0]] || {}), hidden: true }); };
   /* (the two are kept together: where the row breaks on a narrow screen, "hide" is still beside "edit") */
   const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google,
     h('span', { class: 'pair' },
       h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
       h('button', { class: 'btn small ghost hide', type: 'button', 'aria-label': t('edit.hide'), text: t('edit.hideShort'), onclick: away })),
-    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: () => { for (const k of keys) delete S.edits[k]; done(); } }) : null)); };
+    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: clear }) : null)); };
   const clock = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
   const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
   /* The memo as the post gives it: a memo left as that is not kept as a correction, and follows the post. */
@@ -180,9 +190,27 @@ function editor(e, google, note) {
     venue.addEventListener('input', () => { if (!chose) pref.value = prefOfPlace(venue.value); });
     const memoField = h('textarea', { name: 'memo', rows: '6', maxlength: '2000' });
     memoField.value = note;
+    /* Events made one by hand (the owner asked for it, 2026-12-02: in the editing, events are chosen and
+       made one with this one). The other events of the day are listed, each with a box to tick: ticked,
+       it is made one with this event when the editing is saved, and its accounts are in this event. What
+       was made one with it before is listed too, ticked: unticked, it is an event of its own again. (An
+       event of the reader's own is not among them: it has no announcement to join by.) */
+    const told = new Map();
+    for (const acc of S.accounts) for (const it of listOf(acc.h)) told.set(editKey(it.found, it.src), it);
+    const tick = (label, on) => { const input = h('input', { type: 'checkbox', checked: on || null }); return { input, row: h('label', { class: 'pick' }, input, h('span', { text: label })) }; };
+    const words = (time, name, place, who) => [time ? W.clock(time) : '', name, place, who.join(t('ev.names'))].filter(Boolean).join(' ・ ');
+    const parts = new Map();
+    for (const k of drawn()) {
+      const it = told.get(k), id = it ? it.src.h.toLowerCase() + '|' + it.found.title : k;
+      if (!parts.has(id)) parts.set(id, { keys: [], ...tick(it ? words(it.found.start || it.found.open, it.found.title, it.found.venue, [nameOf(it.src.h)]) : t('edits.gone'), true) });
+      parts.get(id).keys.push(k);
+    }
+    const others = [...pastEvents(), ...S.events].filter(x => x.id !== e.id && !x.own && x.date === e.date && keysOf(x).length)
+      .map(x => ({ event: x, ...tick(words(x.start || x.open, titleOf(x), x.venue, x.acts.map(a => nameOf(a.h))), false) }));
+    const joins = parts.size || others.length ? h('div', { class: 'f wide joins' }, h('span', { text: t('edit.join') }), [...parts.values()].map(p => p.row), others.map(o => o.row)) : null;
     box.replaceChildren(h('div', { class: 'form' },
       field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.doors'), doors), field(t('edit.start'), start),
-      field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('edit.memo'), memoField, true),
+      field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('edit.memo'), memoField, true), joins,
       h('div', { class: 'links' },
         h('button', { class: 'btn small save', type: 'button', text: t('edit.save'), onclick: () => {
           /* Only what was changed here is kept as a correction, beside the corrections made before. So
@@ -190,7 +218,15 @@ function editor(e, google, note) {
              owner's choice), and is not marked as corrected. */
           const before = { title: e.title, date: e.date, until: e.until || '', open: clock(e.open), start: clock(e.start), venue: e.venue || '', pref: e.pref || '' };
           const typed = { title: title.value.trim() || e.title, date: date.value || e.date, until: until.value, open: doors.value, start: start.value, venue: venue.value.trim(), pref: pref.value };
-          const had = S.edits[keys[0]] || {}, next = {};
+          /* What was ticked is made one with this event (its announcements are marked with one of this
+             event's own); what was unticked is parted from it. Then the corrections, as before. */
+          const mine = own()[0];
+          if (mine) for (const o of others) if (o.input.checked) for (const k of keysOf(o.event)) S.edits[k] = { ...(S.edits[k] || {}), join: mine, at: Date.now() };
+          for (const p of parts.values()) if (!p.input.checked) for (const k of p.keys) {
+            const left = Object.fromEntries(Object.entries(S.edits[k] || {}).filter(([f]) => f !== 'join'));
+            if (Object.keys(left).some(f => f !== 'at')) S.edits[k] = left; else delete S.edits[k];
+          }
+          const had = S.edits[own()[0] || keys[0]] || {}, next = {};
           for (const k of CORRECTED) if (k in had) next[k] = had[k];
           const changed = {};
           for (const k of Object.keys(typed)) if (typed[k] !== before[k]) changed[k] = next[k] = typed[k];
@@ -198,7 +234,7 @@ function editor(e, google, note) {
              (lib/memo.mjs). The other way round nothing follows: the memo changes the memo only. */
           const memoNow = syncMemo(memoField.value, e, { title: e.title, venue: e.venue, date: e.date, until: e.until, open: e.open, start: e.start, ...changed });
           if (memoNow.trim() === asRead.trim()) delete next.memo; else next.memo = memoNow;
-          if (Object.keys(next).length) put(next); else { for (const k of keys) delete S.edits[k]; done(); }
+          if (Object.keys(next).length) put(next); else clear();
         } }),
         h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }))));
     shown(false);
@@ -391,8 +427,10 @@ export function eventBox(e, d) {
 function putAway(e) {
   const keys = keysOf(e);
   if (!keys.length) return;
-  const had = S.edits[keys[0]] || {};
-  for (const k of keys) S.edits[k] = { ...had, hidden: true, at: Date.now() };
+  /* (an announcement made one with the event by hand keeps its own mark: it is put away with the event) */
+  const joined = k => (S.edits[k] || {}).join;
+  const had = Object.fromEntries(Object.entries(S.edits[keys.find(k => !joined(k)) || keys[0]] || {}).filter(([f]) => f !== 'join'));
+  for (const k of keys) S.edits[k] = joined(k) ? { ...S.edits[k], hidden: true, at: Date.now() } : { ...had, hidden: true, at: Date.now() };
   rebuild(); save(); hooks.route(true);
 }
 function slideAway(box, e) {

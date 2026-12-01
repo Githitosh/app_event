@@ -29,17 +29,31 @@ export function linksOf(urls) {
   return { ticket, link };
 }
 
+/* An event's name, when it is a name of its own: 「サンプルフェス 冬の陣」, 「ほしぐみ定期公演」. A word that
+   any event may be called by (ライブ, ワンマン, 定期公演 vol.8, 生誕祭) is none: two accounts that both
+   write it need not mean the same event. → the name without what people write differently, or ''. */
+const ANY_EVENT = /ワンマン|ライブ|live|公演|定期|生誕祭|生誕|対バン|イベント|フェス|出演|情報|告知|お知らせ|解禁|決定|開催|vol|\d+|第|回|部/g;
+export const ownName = (title, auto) => { const n = auto ? '' : norm(title); return n.replace(ANY_EVENT, '').length >= 2 ? n : ''; };
+
 /* An event read from a post (`found`, from extract.mjs) joins the list. `src` says whose post it is:
    { h, post (the post's link), at (when posted), text, ticket, link }.
    The same event of the same day at the same place, announced by several accounts, is one event with
-   several acts. An account's later post about the same day fills in what the earlier one left open. */
-export function addEvent(events, found, src) {
+   several acts. An account's later post about the same day fills in what the earlier one left open.
+   So is the same event of the same day under the same name of its own, at about the same time, when the
+   posts do not name two different places (the owner asked for it, 2026-12-02: the members of a group
+   announce the group's event each from their own account, one of them with no place: one event, with
+   all of them in it).
+   `into`: the event this announcement was made one with by hand (mergeAll): it joins that one, whatever
+   it says itself, and what was corrected in it by hand is not laid over the event. */
+export function addEvent(events, found, src, into = null) {
   const key = norm(found.venue);
   /* 東京国際フォーラム and 東京国際フォーラム ホールA are one place: one name holds the other. */
   const there = v => { const k = norm(v); return k === key || (k.length >= 4 && key.length >= 4 && (k.includes(key) || key.includes(k))); };
-  let e = null;
-  if (key) e = events.find(x => x.date === found.date && x.venue && there(x.venue) && near(x.start || x.open, found.start || found.open));
+  let e = into;
+  if (!e && key) e = events.find(x => x.date === found.date && x.venue && there(x.venue) && near(x.start || x.open, found.start || found.open));
   if (!e) e = events.find(x => x.date === found.date && x.acts.some(a => same(a.h, src.h)) && (!key || !x.venue || there(x.venue)));
+  const called = ownName(found.title, found.auto);
+  if (!e && called) e = events.find(x => x.date === found.date && ownName(x.title, x.auto) === called && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
   if (!e) {
     e = {
       id: hash(found.date + '|' + (key || src.h.toLowerCase() + '|' + norm(found.title))),
@@ -58,7 +72,7 @@ export function addEvent(events, found, src) {
   let act = e.acts.find(a => same(a.h, src.h));
   if (!act) { act = { h: src.h, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [] }; e.acts.push(act); }
   /* What the reader changed by hand (applyEdits) wins over what was read, and is marked. */
-  if (found.edited) {
+  if (found.edited && !into) {
     for (const k of ['title', 'until', 'open', 'start', 'venue', 'pref', 'memo']) if (k in found.edited) e[k] = found[k];
     /* The row corrected by hand is marked as corrected. A memo written by hand is the memo's own
        matter (noted): it leaves the row as it was read. */
@@ -157,13 +171,15 @@ export const showDay = (e, today) => (e.date < today ? today : e.date);
      key     '<post id>:<the day as it was read>' */
 export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + ':' + found.date;
 const FIELDS = ['title', 'date', 'until', 'open', 'start', 'venue', 'memo'];
-const DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/;
+const DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/, KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
 /* One announcement with its correction, or null when it was put away. */
 export function applyEdit(item, edits) {
   const key = editKey(item.found, item.src), edit = edits && edits[key];
   const found = { ...item.found, key };
   if (!edit) return { found, src: item.src };
   if (edit.hidden) return null;
+  /* Made one with another event by hand (`join`: the key of an announcement of that event). */
+  if (typeof edit.join === 'string' && KEYISH.test(edit.join) && edit.join !== key) found.join = edit.join;
   const changed = {};
   for (const k of FIELDS) {
     if (!(k in edit)) continue;
@@ -201,15 +217,30 @@ export function memoOf(e, nameOf = h => '@' + h) {
 }
 
 /* Several accounts' announcements as one list of events, from `today` on (runs that have begun included),
-   with the reader's corrections. */
+   with the reader's corrections.
+   Events can be made one by hand (the owner asked for it, 2026-12-02: in the editing, events are chosen
+   and made one with the event that is edited). An announcement made one with another event
+   (edits[key].join: the key of an announcement of that event) joins it after everything else has found
+   its place; when the event it was joined to is not there (put away, gone, its favourite out of sight),
+   it is an event of its own again, as it was read. */
 export function mergeAll(lists, today, edits = {}) {
   const events = [];
+  let drawn = [];
   for (const list of lists) {
     for (const item of list || []) {
       if (!item || !item.found || !item.src) continue;
       const it = applyEdit(item, edits);
-      if (it && (it.found.until || it.found.date) >= today) addEvent(events, it.found, it.src);
+      if (!it || (it.found.until || it.found.date) < today) continue;
+      if (it.found.join) drawn.push(it); else addEvent(events, it.found, it.src);
     }
   }
+  const holds = k => events.find(e => e.acts.some(a => a.keys.includes(k)));
+  for (let moved = true; drawn.length && moved;) {
+    moved = false;
+    const still = [];
+    for (const it of drawn) { const into = holds(it.found.join); if (into) { addEvent(events, it.found, it.src, into); moved = true; } else still.push(it); }
+    drawn = still;
+  }
+  for (const it of drawn) addEvent(events, it.found, it.src);
   return events.sort((a, b) => showDay(a, today).localeCompare(showDay(b, today)) || (a.start || a.open || '99').localeCompare(b.start || b.open || '99') || a.title.localeCompare(b.title, 'ja'));
 }

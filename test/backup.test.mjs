@@ -130,6 +130,14 @@ test("an account of the reader's own is kept in a backup as one: never an accoun
   assert.deepEqual(unpack(JSON.stringify(pack({ accounts: all.accounts }))).data.accounts[1], got[0]);
 });
 
+test('an event made one with another by hand is kept so in a backup: the mark names an announcement, or is none', () => {
+  const file = { format: FORMAT, version: 1, accounts: [], edits: {
+    '12:2026-12-23': { join: '11:2026-12-23', at: 5 }, '13:2026-12-23': { join: '<script>', title: '題名', at: 5 }, '14:2026-12-23': { join: 7, at: 5 }, '15:2026-12-23': { join: '11:2026-12-23', hidden: true, at: 5 } } };
+  const got = unpack(JSON.stringify(file)).data.edits;
+  assert.deepEqual(got, { '12:2026-12-23': { at: 5, join: '11:2026-12-23' }, '13:2026-12-23': { at: 5, title: '題名' }, '15:2026-12-23': { at: 5, hidden: true, join: '11:2026-12-23' } });
+  assert.deepEqual(unpack(JSON.stringify(pack({ accounts: [], edits: got }))).data.edits, got);
+});
+
 test('a file with more announcements for an account than the app keeps brings the later ones', () => {
   const it = n => ({ found: { date: '2026-12-05', title: 'イベント' + n }, src: { h: 'many', post: 'https://x.com/many/status/' + (1000 + n), at: '2026-11-01T00:00:00.000Z', text: '告知' + n } });
   const file = { format: FORMAT, version: 1, accounts: [{ h: 'many', name: 'M' }], cache: { many: { v: 6, at: 5, tried: 5, name: 'M', state: '', list: Array.from({ length: 405 }, (x, n) => it(n)) } } };

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAccount, ReadFailed, wake, resting, portrait } from '../src/lib/readers.mjs';
-import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf, trimPast, PAST_DAYS, KEEP_MOST } from '../src/lib/merge.mjs';
+import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf, trimPast, ownName, PAST_DAYS, KEEP_MOST } from '../src/lib/merge.mjs';
 import { wholeText, MEMO_MOST } from '../src/lib/extract.mjs';
 
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
@@ -102,6 +102,54 @@ test('an account is not kept without end: when there are too many announcements,
   /* What is to come is never let go for room. */
   assert.deepEqual(trimPast(list, '2026-12-01', 1).map(x => x.found.date), ['2026-12-20', '2026-11-20', '2027-01-05']);
   assert.deepEqual([trimPast(null, '2026-12-01'), trimPast([null, {}, it('2026-12-02')], '2026-12-01').length, KEEP_MOST], [[], 1, 400]);
+});
+
+test("the members of a group announce the group's event each from their own account: one event, with all of them in it", () => {
+  const now = Date.parse('2026-11-29T03:00:00Z');
+  const p = (id, text) => ({ id, h: 'x', name: '', at: '2026-11-28T10:00:00.000Z', text, urls: [], sensitive: false });
+  const told = l => l.map(e => [e.title, e.start || e.open, e.venue, e.acts.map(a => a.h).join(' ')]);
+  /* One names the place; the others do not. The same day, the same name of its own, about the same time. */
+  const a = announcements([p('1', '12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00')], 'member_a', now);
+  const b = announcements([p('2', '12/5(土)『サンプルフェス 冬の陣』に出演します！\nSTART 18:00')], 'member_b', now);
+  const c = announcements([p('3', '12月5日(土)\n『サンプルフェス 冬の陣』\nOPEN 17:30')], 'member_c', now);
+  assert.deepEqual(told(mergeAll([a, b, c], '2026-11-29')), [['サンプルフェス 冬の陣', '18:00', '新宿BLAZE', 'member_a member_b member_c']]);
+  assert.deepEqual(told(mergeAll([b, c, a], '2026-11-29')), [['サンプルフェス 冬の陣', '18:00', '新宿BLAZE', 'member_b member_c member_a']]);   // whoever comes first
+  /* Two different places are two events, whatever they are called. */
+  const d = announcements([p('4', '12/5(土)『サンプルフェス 冬の陣』\n会場：渋谷WWW\nSTART 18:00')], 'other_d', now);
+  assert.deepEqual(told(mergeAll([a, d], '2026-11-29')).map(x => x[3]), ['member_a', 'other_d']);
+  /* Far apart in the day (an afternoon show and an evening show) are two. */
+  const noon = announcements([p('5', '12/5(土)『サンプルフェス 冬の陣』1部\nSTART 13:00')], 'member_a', now), night = announcements([p('6', '12/5(土)『サンプルフェス 冬の陣』2部\nSTART 18:00')], 'member_b', now);
+  assert.equal(mergeAll([noon, night], '2026-11-29').length, 2);
+  /* A name any event may have is no reason: two accounts' "ワンマンライブ" on one day stay two when one names no place. */
+  const x = announcements([p('7', '12/5(土) ワンマンライブ\n会場：渋谷WWW\nSTART 19:00')], 'solo_x', now), y = announcements([p('8', '12/5(土) ワンマンライブ\n開演 19:00')], 'solo_y', now);
+  assert.equal(mergeAll([x, y], '2026-11-29').length, 2);
+  assert.deepEqual(['サンプルフェス 冬の陣', 'ほしぐみ定期公演 vol.8', 'かおの話', 'ワンマンライブ', '定期公演 vol.8', '生誕祭', 'LIVE', ''].map(n => !!ownName(n, false)), [true, true, true, false, false, false, false, false]);
+  assert.equal(ownName('サンプルフェス 冬の陣', true), '');                                      // a name the app gave is none
+});
+
+test('events are made one by hand, and parted again: the announcement joins the event it was made one with', () => {
+  const now = Date.parse('2026-11-29T03:00:00Z');
+  const p = (id, text) => ({ id, h: 'x', name: '', at: '2026-11-28T10:00:00.000Z', text, urls: [], sensitive: false });
+  const told = l => l.map(e => [e.title, e.venue, e.acts.map(a => a.h).join(' '), !!e.edited]);
+  const idol = announcements([p('11', '12/23(水) ワンマンライブ「ほしぞらの夜」\n会場：渋谷WWW\n開場 18:30 / 開演 19:00')], 'idol', now);
+  const actor = announcements([p('12', '12月23日(水) クリスマス朗読会\n開演 19:00')], 'actor', now);
+  const third = announcements([p('13', '12月23日(水) おたのしみ会\n開演 19:30')], 'third', now);
+  const [k1, k2, k3] = [idol, actor, third].map(l => editKey(l[0].found, l[0].src));
+  assert.equal(mergeAll([idol, actor, third], '2026-11-29').length, 3);                         // nothing says they are one
+  /* Made one with the first: its name and place stay, the others' accounts are in it, each with its own words. */
+  const one = mergeAll([actor, third, idol], '2026-11-29', { [k2]: { join: k1, at: 1 }, [k3]: { join: k2, at: 1 } });   // (one of them by way of the other)
+  assert.deepEqual(told(one), [['ほしぞらの夜', '渋谷WWW', 'idol actor third', false]]);
+  assert.deepEqual(one[0].acts.map(a => a.keys), [[k1], [k2], [k3]]);
+  assert.match(memoOf(one[0]), /ほしぞらの夜[\s\S]*クリスマス朗読会[\s\S]*おたのしみ会/);
+  /* What was corrected in a joined announcement before is not laid over the event; the event's own correction is. */
+  assert.deepEqual(told(mergeAll([idol, actor], '2026-11-29', { [k2]: { join: k1, title: 'べつの題名', venue: 'よそ', at: 1 } })), [['ほしぞらの夜', '渋谷WWW', 'idol actor', false]]);
+  assert.deepEqual(told(mergeAll([idol, actor], '2026-11-29', { [k1]: { title: '直した題名', at: 1 }, [k2]: { join: k1, at: 1 } })), [['直した題名', '渋谷WWW', 'idol actor', true]]);
+  /* The event it was made one with is not there (put away, or its favourite out of sight): an event of its own again, as it was read. */
+  assert.deepEqual(told(mergeAll([idol, actor], '2026-11-29', { [k1]: { hidden: true, at: 1 }, [k2]: { join: k1, at: 1 } })), [['クリスマス朗読会', '', 'actor', false]]);
+  assert.deepEqual(told(mergeAll([actor], '2026-11-29', { [k2]: { join: k1, at: 1 } })), [['クリスマス朗読会', '', 'actor', false]]);
+  /* A mark that names no announcement, or its own, is no mark. */
+  for (const join of [k2, 'nonsense', 7, '']) assert.equal(mergeAll([idol, actor], '2026-11-29', { [k2]: { join, at: 1 } }).length, 2);
+  assert.deepEqual([applyEdit(actor[0], { [k2]: { join: k1, at: 1 } }).found.join, applyEdit(actor[0], { [k2]: { join: k2, at: 1 } }).found.join, applyEdit(actor[0], {}).found.join], [k1, undefined, undefined]);
 });
 
 test('vxTwitter answers when FxTwitter does not', async () => {
