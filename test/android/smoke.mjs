@@ -42,8 +42,13 @@ function connect(url) {
     const ws = new WebSocket(url), waiting = new Map();
     let id = 0;
     const send = (method, params = {}) => new Promise((res, rej) => { waiting.set(++id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+    /* A connection that goes away answers nothing more: whoever waits on it is told so, instead of
+       waiting for ever (an app that has just started may close its inspector's first connection: the
+       test once ended there, with nothing said). */
+    const gone = why => { reject(new Error(why)); for (const w of waiting.values()) w.rej(new Error(why)); waiting.clear(); };
     ws.addEventListener('open', () => resolve({ send, close: () => ws.close() }));
-    ws.addEventListener('error', e => reject(new Error('inspector: ' + (e.message || 'could not connect'))));
+    ws.addEventListener('error', e => gone('inspector: ' + (e.message || 'could not connect')));
+    ws.addEventListener('close', () => gone('inspector: the connection was closed'));
     ws.addEventListener('message', ev => {
       const m = JSON.parse(ev.data);
       if (m.id && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); if (m.error) w.rej(new Error(m.error.message)); else w.res(m.result); }
@@ -61,10 +66,16 @@ async function inspect() {
       try { adb('forward', '--remove', 'tcp:9222'); } catch (e) { /* none yet */ }
       adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
       try {
-        const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
+        const pages = await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(5000) })).json();
         const page = pages.find(p => p.type === 'page' && /^https:\/\/localhost\//.test(p.url));
-        if (page) { cdp = await connect(page.webSocketDebuggerUrl); await cdp.send('Runtime.enable'); return; }
-      } catch (e) { /* not listening yet */ }
+        /* Each answer is waited for a while and no longer: when none comes, the app is asked again. */
+        if (page) {
+          const made = await within(10e3, 'the inspector', connect(page.webSocketDebuggerUrl));
+          await within(10e3, 'the inspector', made.send('Runtime.enable'));
+          cdp = made;
+          return;
+        }
+      } catch (e) { /* not listening yet, or it closed: asked again */ }
     }
     if (Date.now() > until) throw new Error('the app did not show a page to inspect');
     await sleep(1000);
