@@ -252,7 +252,10 @@ try {
     await waitFor('.ownbox input[name="title"]');
     await fill('.ownbox input[name="title"]', 'じぶんの予定');
     await fill('.ownbox input[name="start"]', '21:00');
+    /* Whose it is, can be typed too: the field for a name stands under the choice until a favourite is chosen. */
+    assert.equal(await page(() => document.querySelector('.ownbox input[name="who"]').hidden), false);
     await choose('.ownbox select[name="account"]', 'sample_idol');
+    assert.equal(await page(() => document.querySelector('.ownbox input[name="who"]').hidden), true);
     await bringUp();
     await shot('04-own-form');
     await click('.ownbox .save');

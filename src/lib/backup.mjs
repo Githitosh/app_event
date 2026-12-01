@@ -14,7 +14,7 @@ import { packList, unpackList } from './packed.mjs';
 import { PREFS } from './places.mjs';
 import { DAYS_BEFORE, isClock } from './reminders.mjs';
 import { cleanName } from './names.mjs';
-import { ownItem, joinOwn, OWN_MOST } from './own.mjs';
+import { ownItem, joinOwn, hueOf, OWN_MOST } from './own.mjs';
 
 export const FORMAT = 'eventbook-backup';
 export const VERSION = 1;
@@ -110,8 +110,12 @@ export function unpack(text) {
   if (!(d.version >= 1) || d.version > VERSION) return { ok: false, why: 'newer' };
   const seen = new Set();
   const accounts = (Array.isArray(d.accounts) ? d.accounts : []).filter(a => isObj(a) && HANDLE.test(a.h || '') && !seen.has(a.h.toLowerCase()) && seen.add(a.h.toLowerCase()))
-    /* label: the reader's own name for it; hidden: its events are put out of sight. */
-    .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: str(a.name, 100), added: day(a.added), ...(cleanName(a.label) ? { label: cleanName(a.label) } : {}), ...(a.hidden === true ? { hidden: true } : {}) }));
+    /* label: the reader's own name for it; hidden: its events are put out of sight; own: an account of
+       the reader's own (lib/own.mjs: never read; its name is the one typed, so one without a name is
+       none); hue: the colour chosen for its round picture. */
+    .filter(a => a.own !== true || cleanName(a.name))
+    .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: a.own === true ? cleanName(a.name) : str(a.name, 100), added: day(a.added), ...(cleanName(a.label) ? { label: cleanName(a.label) } : {}), ...(a.hidden === true ? { hidden: true } : {}),
+      ...(a.own === true ? { own: true } : {}), ...(hueOf(a.hue) != null ? { hue: a.hue } : {}) }));
   const cache = {};
   if (isObj(d.cache)) for (const a of accounts) { const c = cacheEntry(d.cache[a.h.toLowerCase()]); if (c) cache[a.h.toLowerCase()] = c; }
   const cal = isObj(d.calendar) ? d.calendar : {};

@@ -23,7 +23,7 @@ import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
 import { cleanName } from '../lib/names.mjs';
 import { PREFS } from '../lib/places.mjs';
-import { ownItem, newOwn, fieldsOf, ownKey, withOwn, OWN_MOST } from '../lib/own.mjs';
+import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
 export const MAX = 100;          // favourites
@@ -52,6 +52,8 @@ const sleep = t => new Promise(r => setTimeout(r, t));
 
 /* ---------- what the app knows ----------
    accounts   the favourites, in the order they were added: [{ h, name, added }]
+              (label: the reader's name for it; hidden: its events are out of sight; own: an account of
+              the reader's own, typed where an event is written in and never read; hue: its colour)
    cache      what was read of each: { [name in small letters]: { at, tried, name, list, state } }
               list = [{ found, src }] (lib/merge.mjs), state = '' | 'unread' | 'locked' | 'notfound'
    edits      what the reader corrected or put away by hand, by announcement (lib/merge.mjs applyEdit)
@@ -118,7 +120,11 @@ export async function restore() {
   const monthAgo = addDays(S.today, -30);
   S.own = (Array.isArray(own) ? own : []).map(ownItem).filter(o => o && (o.until || o.date) >= monthAgo).slice(0, OWN_MOST);
   S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
-  for (const a of S.accounts) { const label = cleanName(a.label); if (label) a.label = label; else delete a.label; }
+  for (const a of S.accounts) {
+    const label = cleanName(a.label); if (label) a.label = label; else delete a.label;
+    if (a.own !== true) delete a.own;
+    if (hueOf(a.hue) == null) delete a.hue;
+  }
   S.edits = obj(edits); S.seen = obj(seen);
   /* (each post's words are written down once: lib/packed.mjs) */
   for (const [k, v] of Object.entries(S.seen)) { if (v && typeof v === 'object') v.items = unpackList(v.items); else delete S.seen[k]; }
@@ -165,9 +171,24 @@ export function rename(hdl, label) {
   const a = S.accounts.find(x => key(x.h) === key(hdl));
   if (!a) return '';
   const v = cleanName(label);
-  if (v && v !== a.name) a.label = v; else delete a.label;
+  /* An account of the reader's own has no other name than the one written: an empty one changes nothing. */
+  if (a.own) { if (v) a.name = v; }
+  else if (v && v !== a.name) a.label = v; else delete a.label;
   rebuild(); save();
-  return a.label || '';
+  return a.own ? a.name : a.label || '';
+}
+/* An account of the reader's own (the owner asked for it, 2026-12-01): a name typed where an event is
+   written in by hand (lib/own.mjs newAccount). It is among the favourites, so that it can be chosen from
+   then on, put out of sight, renamed and taken out as they are; but it is no account of X: nothing is
+   ever read for it (refresh, read), and it has no page on X. The colour of its round picture is the
+   reader's to choose, in the favourites. */
+export const isOwn = hdl => S.accounts.some(a => a.own && key(a.h) === key(hdl));
+export const hueFor = hdl => { const a = S.accounts.find(x => key(x.h) === key(hdl)); return a ? hueOf(a.hue) : null; };
+export function paint(hdl, hue) {
+  const a = S.accounts.find(x => key(x.h) === key(hdl));
+  if (!a) return;
+  if (hueOf(hue) == null) delete a.hue; else a.hue = hue;
+  save();
 }
 export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.isArray(c.list) ? c.list : []; };
 /* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
@@ -218,18 +239,41 @@ export function showArea(pref, on) {
    Written in by hand on the calendar's screen (the owner asked for it, 2026-12-01), with one of the
    favourites chosen as whose it is, or none. Changed by rewriting, taken away by deleting. */
 export const ownOf = id => S.own.find(o => o.id === id) || null;
+/* Whose such an event is: the favourite chosen (`h`), or the name typed in its place (`who`). A name
+   typed is the favourite's that is shown under it (or its @name); else it becomes an account of the
+   reader's own, kept among the favourites. → the @name, '' for nobody's, null when the favourites are
+   full. */
+function whose(fields) {
+  const name = cleanName(fields.who);
+  if (!name) return fields.h || '';
+  const same = s => String(s).normalize('NFKC').toLowerCase();
+  const had = S.accounts.find(a => same(shownName(a)) === same(name) || same('@' + a.h) === same(name));
+  if (had) return had.h;
+  if (S.accounts.length >= MAX) return null;
+  const a = newAccount(name, Date.now(), S.today, S.accounts.map(x => x.h));
+  if (!a) return '';
+  S.accounts.push(a);
+  return a.h;
+}
+/* → the event; 'full' (no more events of the reader's own), 'favs' (no more favourites, for the name
+   typed), or null (no event: no name or no day). */
 export function addOwn(fields) {
   if (S.own.length >= OWN_MOST) return 'full';
-  const o = newOwn(fields, Date.now(), S.today, S.own.map(x => x.id));
+  if (!fieldsOf(fields)) return null;
+  const hdl = whose(fields);
+  if (hdl == null) return 'favs';
+  const o = newOwn({ ...fields, h: hdl }, Date.now(), S.today, S.own.map(x => x.id));
   if (!o) return null;
   S.own.push(o);
   rebuild(); save();
   return o;
 }
 export function changeOwn(id, fields) {
-  const o = ownOf(id), f = fieldsOf(fields);
-  if (!o || !f) return null;
-  Object.assign(o, f, { at: Date.now() });
+  const o = ownOf(id);
+  if (!o || !fieldsOf(fields)) return null;
+  const hdl = whose(fields);
+  if (hdl == null) return 'favs';
+  Object.assign(o, fieldsOf({ ...fields, h: hdl }), { at: Date.now() });
   rebuild(); save();
   return o;
 }
@@ -254,6 +298,8 @@ export const keysOf = e => (e.own ? [e.ownKey] : e.acts.flatMap(a => a.keys || [
 /* ---------- reading ---------- */
 /* One account read now. Its events replace the ones kept; when it could not be read, what was kept stays. */
 export async function read(hdl) {
+  /* An account of the reader's own is not X's: nobody is asked about it. */
+  if (isOwn(hdl)) throw new ReadFailed('notfound');
   const now = Date.now();
   const had = S.cache[key(hdl)];
   const old = had && had.v === RULES ? had : null;
@@ -383,7 +429,8 @@ export function refresh(all) {
   if (DEMO || !S.agreed) return;
   if (!S.online) return hooks.status();
   const now = Date.now();
-  const due = S.accounts.filter(a => (all ? now - ((S.cache[key(a.h)] || {}).tried || 0) > 15e3 : stale(a, now)))
+  /* (An account of the reader's own is never read: it is no account of X.) */
+  const due = S.accounts.filter(a => !a.own && (all ? now - ((S.cache[key(a.h)] || {}).tried || 0) > 15e3 : stale(a, now)))
     .sort((a, b) => ((S.cache[key(a.h)] || {}).at || 0) - ((S.cache[key(b.h)] || {}).at || 0)).map(a => a.h);
   if (run) { for (const x of due) if (!run.todo.includes(x)) { run.todo.push(x); run.total++; } return hooks.status(); }
   if (!due.length) return hooks.status();
@@ -424,6 +471,8 @@ export function register(entry) {
   return 'added';
 }
 export function unregister(hdl) {
+  /* An account of the reader's own taken out: its events stay, as nobody's (it has no @name to show). */
+  if (isOwn(hdl)) for (const o of S.own) if (key(o.h) === key(hdl)) { o.h = ''; o.at = Date.now(); }
   S.accounts = S.accounts.filter(a => key(a.h) !== key(hdl));
   delete S.cache[key(hdl)];
   store.remove('cache/' + key(hdl));

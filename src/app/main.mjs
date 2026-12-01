@@ -39,7 +39,7 @@ function showStatus(pending) {
   const box = statusBox.firstElementChild;
   const bar = (key_, done, total) => [h('span', { class: 'num', text: t(key_, done, total) }), h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(100 * done / total)}%` }))];
   reloadBtn.classList.toggle('spin', !!run);
-  reloadBtn.hidden = DEMO || fresh() || !S.accounts.length;
+  reloadBtn.hidden = DEMO || fresh() || !S.accounts.some(a => !a.own);   // (an account of the reader's own is not read)
   statusBox.classList.toggle('warn', !run && (!!S.note || S.unsaved));
   if (run) box.replaceChildren(...bar('status.reading', run.done, run.total));
   else if (pic.busy && pic.total) box.replaceChildren(...bar('status.pictures', pic.done, pic.total));
@@ -78,7 +78,7 @@ function pullOver() {
 const scrolledInside = el => { for (; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return true; return false; };
 document.addEventListener('touchstart', ev => {
   pull = null;
-  if (DEMO || fresh() || pullHeld || !S.accounts.length || ev.touches.length !== 1 || window.scrollY > 0) return;
+  if (DEMO || fresh() || pullHeld || !S.accounts.some(a => !a.own) || ev.touches.length !== 1 || window.scrollY > 0) return;
   if (/^(?:INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') || scrolledInside(ev.target) || (ev.target.closest && ev.target.closest('dialog'))) return;
   pull = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, ours: false, by: 0 };
 }, { passive: true });

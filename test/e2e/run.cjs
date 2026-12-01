@@ -615,8 +615,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.ownbox .dayhead h3'), '予定を追加');
     assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-26');             // the day chosen on the calendar
     assert.equal(await page.locator('.ownbox .note').count(), 0);                                 // the fields, and no explaining line above them
-    /* Whose it is: nobody's, or one of the favourites. */
-    assert.deepEqual(await page.locator('.ownbox select[name="account"] option').allInnerTexts(), ['（選ばない）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）']);
+    /* Whose it is: one of the favourites, or a name typed (the next step); nothing typed, nobody's. */
+    assert.deepEqual(await page.locator('.ownbox select[name="account"] option').allInnerTexts(), ['新しく入力', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）']);
     /* Nothing is added without a name. */
     await page.click('.ownbox .save');
     assert.match(await text('.toast'), /題名を入れてください/);
@@ -726,7 +726,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       return [m.querySelectorAll('.adder').length, a.previousElementSibling === m.querySelector('.days').nextElementSibling.nextElementSibling, !!(a.compareDocumentPosition(m.querySelector('.more')) & F), a.textContent]; }), [1, true, true, '＋ 予定を追加']);
     await page.click('#main .adder .add-own');
     assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-06');
-    assert.deepEqual(await page.locator('.ownbox .f > span').allInnerTexts(), ['題名', '日付', '終了日（期間のとき）', '開場', '開演', '会場', '都道府県', 'アカウント（お気に入りから選ぶ）', 'メモ']);
+    assert.deepEqual(await page.locator('.ownbox .f > span').allInnerTexts(), ['題名', '日付', '終了日（期間のとき）', '開場', '開演', '会場', '都道府県', 'アカウント', 'メモ']);
     await page.fill('.ownbox input[name="title"]', '今日の画面から');
     await page.click('.ownbox .save');
     await page.waitForFunction(() => (document.querySelector('.days .day[data-day="2026-12-06"] .c') || {}).textContent === '1件');
@@ -740,6 +740,114 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.idol.hidden:has-text("今日の画面から") .drop');
     await page.click('dialog.ask-box button[value="yes"]');
     await page.waitForFunction(() => ![...document.querySelectorAll('.idol')].some(x => x.textContent.includes('今日の画面から')));
+  });
+
+  await step("a name typed where an event is written in is an account of the reader's own: among the favourites, chosen from then on, never read, its colour chosen there", async () => {
+    const before = net.asked.length;
+    /* Today's screen: whose the event is, is a favourite chosen or a name typed under the choice (the
+       owner asked for it, 2026-12-01, in place of "(none)"). */
+    await go('#/');
+    await page.click('.days .day[data-day="2026-12-06"]');
+    await page.click('#main .adder .add-own');
+    assert.deepEqual([await page.inputValue('.ownbox select[name="account"]'), await page.locator('.ownbox input[name="who"]').isVisible(), await page.getAttribute('.ownbox input[name="who"]', 'placeholder')], ['', true, 'アカウント名']);
+    await page.selectOption('.ownbox select[name="account"]', 'sample_idol');
+    assert.equal(await page.locator('.ownbox input[name="who"]').isVisible(), false);            // a favourite chosen: nothing to type
+    await page.selectOption('.ownbox select[name="account"]', '');
+    await page.fill('.ownbox input[name="title"]', '友だちのバンド');
+    await page.fill('.ownbox input[name="who"]', '  友だちバンド🎸 ');
+    await page.evaluate(() => document.querySelector('.ownbox select[name="pref"]').scrollIntoView());
+    await shot('10f-own-account');
+    await page.click('.ownbox .save');
+    await page.waitForFunction(() => (document.querySelector('.days .day[data-day="2026-12-06"] .c') || {}).textContent === '1件');
+    assert.deepEqual([await text('#main details.ev .who span:not(.av)'), await text('.daysum .names')], ['友だちバンド🎸', '友だちバンド🎸']);
+    /* It is among the favourites now, as the reader's own: no @name, and nothing about reading. */
+    assert.equal(await page.locator('.homefoot .chip.fav').count(), 3);
+    await go('#/favs');
+    const row = '.idol.fav:has-text("友だちバンド")';
+    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(row + ' .name'), await text(row + ' .handle'), (await text(row + ' .cnt')).replace(/\s+/g, '')], ['3/100', '友だちバンド🎸', '自分で追加', '1件']);
+    const hdl = (await page.getAttribute(row + ' a.main', 'href')).split('/').pop();
+    assert.match(hdl, /^me_[0-9a-z]{1,12}$/);
+    await shot('10g-own-account-favs');
+    /* It is no account of X. Nobody is asked about it: not when all the favourites are read again, not
+       when the name it is kept under is named. */
+    await page.click('.rowbtns button:has-text("すべて更新")');
+    await go('#/add?q=' + encodeURIComponent('@' + hdl));
+    assert.equal(await text('.result .msg.bad'), '@name か https://x.com/name の形で入れてください。');
+    await page.waitForTimeout(300);
+    assert.deepEqual(net.asked.slice(before).filter(x => x.includes(hdl)), []);
+    /* Its own screen: its name, whose it is, its events. No link to X, nothing to read again. */
+    await go('#/account/' + hdl);
+    assert.deepEqual([await text('.profile h1'), await text('.profile .handle'), await page.locator('.profile a').count(), await page.locator('#main .rowbtns .btn').allInnerTexts(), await page.locator('#main details.ev h3').allInnerTexts()],
+      ['友だちバンド🎸', '自分で追加', 0, ['名前と色を編集'], ['友だちのバンド']]);
+    /* Chosen from then on, on the calendar too. The same name typed again is the same account, not another. */
+    await go('#/calendar?d=2026-12-06');
+    await page.click('.adder .add-own');
+    assert.deepEqual(await page.locator('.ownbox select[name="account"] option').allInnerTexts(), ['新しく入力', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）', '友だちバンド🎸']);
+    await page.fill('.ownbox input[name="title"]', 'もうひとつ');
+    await page.fill('.ownbox input[name="who"]', '友だちバンド🎸');
+    await page.click('.ownbox .save');
+    await page.waitForFunction(() => (document.querySelector('.cal-day[data-day="2026-12-06"] .c') || {}).textContent === '2');
+    await page.click('#main details.ev[open] .edit .open');
+    assert.deepEqual([await page.inputValue('.edit select[name="account"]'), await page.locator('.edit input[name="who"]').isVisible()], [hdl, false]);
+    await page.click('.edit .links .ghost');
+    await go('#/favs');
+    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), (await text(row + ' .cnt')).replace(/\s+/g, '')], ['3/100', '2件']);
+    /* The colour of its round picture is the reader's to choose, with its name (the pen): a few
+       colours, one of them chosen. Nothing is kept when the box is left without saving. */
+    const first = await page.getAttribute(row + ' .av', 'style');
+    await page.click(row + ' .rename');
+    await page.waitForSelector('dialog.name-box');
+    assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues .dot').count(), await page.locator('dialog.name-box .hues .dot[aria-pressed="true"]').count(), await page.locator('dialog.name-box .reset').count()],
+      ['名前と色を編集', 12, 0, 0]);
+    await page.click('dialog.name-box .dot[data-hue="216"]');
+    await page.click('dialog.name-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.equal(await page.getAttribute(row + ' .av', 'style'), first);
+    await page.click(row + ' .rename');
+    await page.waitForSelector('dialog.name-box');
+    await page.click('dialog.name-box .dot[data-hue="216"]');
+    assert.deepEqual(await page.locator('dialog.name-box .dot[aria-pressed="true"]').evaluateAll(l => l.map(d => d.dataset.hue)), ['216']);
+    await page.fill('dialog.name-box input', '友だちバンド');
+    await shot('10h-own-account-colour');
+    await page.click('dialog.name-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    assert.deepEqual([await text(row + ' .name'), await page.getAttribute(row + ' .av', 'style')], ['友だちバンド', 'background:hsl(216 62% 46%)']);
+    /* A favourite of X has the box for its name, and no colours in it. */
+    await page.click('.idol.fav:has-text("ほしぞらパレット") .rename');
+    await page.waitForSelector('dialog.name-box');
+    assert.deepEqual([await text('dialog.name-box h2'), await page.locator('dialog.name-box .hues').count()], ['表示名を編集', 0]);
+    await page.click('dialog.name-box button[value="no"]');
+    await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
+    /* Kept on the device, the name and the colour, and its events show them. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/calendar?d=2026-12-06');
+    assert.deepEqual(await page.locator('#main details.ev .who').evaluateAll(l => l.map(w => [w.querySelector('.av').getAttribute('style'), w.querySelector('span:not(.av)').textContent])),
+      [['background:hsl(216 62% 46%)', '友だちバンド'], ['background:hsl(216 62% 46%)', '友だちバンド']]);
+    await shot('10i-own-account-events');
+    /* Taken out of the favourites as any of them is: its events stay, as nobody's. */
+    await go('#/favs');
+    await page.click(row + ' .rm:not(.rename)');
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForFunction(() => document.querySelectorAll('.idol.fav').length === 2);
+    await go('#/calendar?d=2026-12-06');
+    assert.deepEqual([(await page.locator('#main details.ev h3').allInnerTexts()).sort(), await page.locator('#main details.ev .who').count()], [['もうひとつ', '友だちのバンド'].sort(), 0]);
+    await page.click('.adder .add-own');
+    assert.deepEqual(await page.locator('.ownbox select[name="account"] option').allInnerTexts(), ['新しく入力', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）']);
+    await page.click('.ownbox .links .ghost');
+    /* (the two events taken away again: put away, then deleted for good in the list of events changed by hand) */
+    for (const left of [1, 0]) {
+      await page.focus('#main details.ev summary');
+      await page.keyboard.press('Delete');
+      await page.waitForFunction(n => document.querySelectorAll('#main details.ev').length === n, left);
+    }
+    await go('#/edits');
+    for (const name of ['もうひとつ', '友だちのバンド']) {
+      await page.click(`.idol.hidden:has-text("${name}") .drop`);
+      await page.click('dialog.ask-box button[value="yes"]');
+      await page.waitForFunction(n => ![...document.querySelectorAll('.idol')].some(x => x.textContent.includes(n)), name);
+    }
   });
 
   await step("the calendar's foot: a period's events go to Google Calendar at once, as one calendar file; each has its own link too", async () => {

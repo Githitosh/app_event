@@ -11,9 +11,17 @@
      ownKey(o)                         the name its marks are kept under (handed to a calendar, …)
      ownEvent(o)                       the event as the screens show it (the shape lib/merge.mjs gives)
      withOwn(events, own, today, out)  the events read and the reader's own, as one list in the screens'
-                                       order; `out`: the favourites put out of sight (lower case) */
+                                       order; `out`: the favourites put out of sight (lower case)
+
+   Whose such an event is, can be typed too (the owner asked for it, 2026-12-01): a name typed in place
+   of a favourite chosen becomes an account of the reader's own, kept among the favourites and chosen
+   like them from then on. It is no account of X, and nothing is ever read for it.
+
+     newAccount(name, now, today, taken)  such an account: { h, name, added, own: true }, or null
+     HUES, hueOf(v)                       the colours offered for its round picture, and a colour kept */
 import { PREFS, prefOfPlace } from './places.mjs';
 import { showDay } from './merge.mjs';
+import { cleanName } from './names.mjs';
 
 export const OWN_MOST = 300;
 const HANDLE = /^[A-Za-z0-9_]{1,15}$/, DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^\d{1,16}$/;
@@ -51,6 +59,22 @@ export function newOwn(fields, now = Date.now(), today = '', taken = []) {
   return { id: String(id), made: day(today) || f.date, ...f, at: now };
 }
 export const ownKey = o => `own${o.id}:${o.made}`;
+
+/* An account of the reader's own. It is kept with the favourites, so it has a name of their shape
+   (`me_` and a number of its own, in letters: nobody types it, and it is never shown), beside the name
+   the reader typed, which is the one shown. `own` says that it is not X's: it is never read. */
+export function newAccount(name, now = Date.now(), today = '', taken = []) {
+  const shown = cleanName(name);
+  if (!shown) return null;
+  const used = new Set((taken || []).map(x => String(x).toLowerCase()));
+  let n = Math.floor(now);
+  while (used.has('me_' + n.toString(36))) n++;
+  return { h: 'me_' + n.toString(36), name: shown, added: day(today), own: true };
+}
+/* The colour of an account's round picture, when the reader chose one: a hue (the picture's letter
+   stays white on it). The ones offered, round the circle of colours. */
+export const HUES = [0, 24, 42, 85, 140, 172, 196, 216, 244, 272, 300, 330];
+export const hueOf = v => (Number.isInteger(v) && v >= 0 && v < 360 ? v : null);
 
 export function ownEvent(o) {
   return {

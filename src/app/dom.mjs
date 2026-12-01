@@ -29,8 +29,9 @@ export const CAL = 'M6 5h12a2.5 2.5 0 0 1 2.5 2.5v10A2.5 2.5 0 0 1 18 20H6a2.5 2
 /* A question with two answers, in the app's own language (the phone's own boxes speak the phone's).
    → true when the reader agrees. */
 /* A name asked for in a box. Resolves to what was written; to '' when the reader asks for the name that
-   was there before any of theirs (reset); to null when the box was closed without a word. */
-export function nameBox({ title, lead, value, save, cancel, reset }) {
+   was there before any of theirs (reset); to null when the box was closed without a word. `more`: what
+   else is chosen in the box, under the name (the colours of an account of the reader's own). */
+export function nameBox({ title, lead, value, save, cancel, reset, more }) {
   const probe = document.createElement('dialog');
   if (typeof probe.showModal !== 'function') return Promise.resolve(window.prompt(title + '\n' + lead, value));
   return new Promise(done => {
@@ -40,7 +41,7 @@ export function nameBox({ title, lead, value, save, cancel, reset }) {
     /* Enter saves, but not the Enter that chooses a word while Japanese is being typed. */
     field.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); close(field.value); } });
     const box = h('dialog', { class: 'ask-box name-box' },
-      h('h2', { text: title }), h('p', { text: lead }), field,
+      h('h2', { text: title }), h('p', { text: lead }), field, more || null,
       h('div', { class: 'links' },
         reset ? h('button', { class: 'btn small ghost reset', type: 'button', text: reset, onclick: () => close('') }) : null,
         h('button', { class: 'btn small ghost', type: 'button', value: 'no', text: cancel, onclick: () => close(null) }),

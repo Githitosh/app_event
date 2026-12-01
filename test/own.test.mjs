@@ -1,7 +1,7 @@
 /* Events the reader writes in by hand. The events are made up. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, OWN_MOST } from '../src/lib/own.mjs';
+import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, newAccount, HUES, hueOf, OWN_MOST } from '../src/lib/own.mjs';
 import { memoOf } from '../src/lib/merge.mjs';
 import { googleLink, describe, LABELS } from '../src/lib/calendar.mjs';
 import { icsOf } from '../src/lib/ics.mjs';
@@ -63,4 +63,24 @@ test('a backup brings its own events: each once, the later writing of it', () =>
   assert.deepEqual(joinOwn([a], [later, b]).map(o => o.title), ['書き直した', 'べつの予定']);
   assert.deepEqual(joinOwn([later], [a]).map(o => o.title), ['書き直した']);
   assert.equal(joinOwn(Array.from({ length: OWN_MOST + 20 }, (x, i) => newOwn(typed(), 1000 + i, '2026-12-01', [])), []).length, OWN_MOST);
+});
+
+test("a name typed becomes an account of the reader's own: a name of the favourites' shape, never one taken", () => {
+  const a = newAccount('  🌟 友だち\nバンド  ', 1764558000000, '2026-12-01', []);
+  assert.deepEqual([a.name, a.added, a.own], ['🌟 友だち バンド', '2026-12-01', true]);
+  assert.match(a.h, /^me_[0-9a-z]{1,12}$/);
+  assert.match(a.h, /^[A-Za-z0-9_]{1,15}$/);                                  // kept, backed up and chosen as any favourite is
+  /* Two made in the same moment are two accounts (the names taken are told apart whatever their case). */
+  const b = newAccount('べつの名前', 1764558000000, '2026-12-01', [a.h.toUpperCase()]);
+  assert.notEqual(b.h, a.h);
+  assert.equal([...newAccount('あ'.repeat(90), 5, '2026-12-01').name].length, 40);
+  /* No name is no account. */
+  assert.deepEqual([newAccount('   '), newAccount(''), newAccount(null), newAccount(7)], [null, null, null, null]);
+  /* An event of the reader's own is kept under it like under any favourite. */
+  assert.equal(fieldsOf(typed({ h: a.h })).h, a.h);
+});
+
+test('the colours offered for its round picture are hues, each once; only a hue is kept as a colour', () => {
+  assert.ok(HUES.length >= 8 && HUES.every((x, i) => hueOf(x) === x && HUES.indexOf(x) === i));
+  assert.deepEqual([hueOf(0), hueOf(359), hueOf(360), hueOf(-1), hueOf(12.5), hueOf('120'), hueOf(null), hueOf(undefined)], [0, 359, null, null, null, null, null, null]);
 });

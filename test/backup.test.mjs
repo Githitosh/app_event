@@ -111,6 +111,25 @@ test("the reader's own name for a favourite is kept in a backup, emoji and all",
   assert.equal([...got[3].label].length, 40);
 });
 
+test("an account of the reader's own is kept in a backup as one: never an account of X, its colour a hue", () => {
+  const file = { format: FORMAT, version: 1, accounts: [
+    { h: 'me_abc123', name: '  友だち\nバンド ', added: '2026-12-01', own: true, hue: 216, hidden: true },
+    { h: 'of_x', name: 'X の人', own: 'yes', hue: 400 },
+    { h: 'me_noname', name: '   ', own: true },
+    { h: 'tinted', name: 'T', hue: 0 },
+  ] };
+  const got = unpack(JSON.stringify(file)).data.accounts;
+  assert.deepEqual(got, [
+    { h: 'me_abc123', name: '友だち バンド', added: '2026-12-01', hidden: true, own: true, hue: 216 },
+    { h: 'of_x', name: 'X の人', added: '' },                                                     // only `true` makes an account the reader's own
+    { h: 'tinted', name: 'T', added: '', hue: 0 },
+  ]);
+  /* It comes back with the favourites, and is written out again as it is. */
+  const all = join({ accounts: [{ h: 'here', name: 'H', added: '2026-11-30' }] }, { accounts: got });
+  assert.deepEqual(all.accounts.map(a => [a.h, !!a.own, a.hue]), [['here', false, undefined], ['me_abc123', true, 216], ['of_x', false, undefined], ['tinted', false, 0]]);
+  assert.deepEqual(unpack(JSON.stringify(pack({ accounts: all.accounts }))).data.accounts[1], got[0]);
+});
+
 test("the reader's own events go into a backup and come back, looked at piece by piece", () => {
   const mine = { id: '1733000000000', made: '2026-12-01', date: '2026-12-12', until: '', open: '18:00', start: '18:30', title: '友だちのライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列', h: 'sample_idol', at: 5 };
   const file = pack({ accounts: [], own: [mine] }, 0);

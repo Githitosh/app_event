@@ -174,6 +174,22 @@ any event is, and deleted for good only in the list of events changed by hand (s
 backup), and goes out of sight with its favourite. `src/lib/merge.mjs` is not touched for it: it stays
 the web's file.
 
+Whose such an event is, can be typed too (the owner asked for it, 2026-12-01, in place of 「（選ばない）」,
+on today's screen and on the calendar's). The field 「アカウント」 is the choice among the favourites,
+whose first line is 「新しく入力」, with a field for a name under it; left empty, the event is nobody's.
+A name typed becomes an account of the reader's own (`src/lib/own.mjs` newAccount, `whose` in
+`src/app/core.mjs`): it is kept among the favourites (it counts among the hundred), is chosen like them
+from then on, and is put out of sight, renamed and taken out as they are. It is no account of X. It is
+kept under a name of the favourites' shape that nobody types (`me_…`, with `own: true`), and nothing is
+ever read for it: `refresh` and `read` in `src/app/core.mjs` leave it out, and it must never reach
+`src/lib/readers.mjs`. It has no @name on the screens and no link to X, and is left out of the list of
+favourites that is shared. A name typed that a favourite is shown under already (or its @name) is that
+favourite, not a new account; a name typed here is never taken for an account of X to be read (that
+is what 「@追加」 is for). In the favourites it says 「自分で追加」, and its pen opens its name and the
+colour of its round picture (`hue`, one of `HUES`: the owner asked that the colour of these accounts be
+the reader's to choose there), kept when the box is saved. Taken out of the favourites, its events
+stay, as nobody's.
+
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
 shows what was done. A passing message is only for what could not be done (a field left empty, a file

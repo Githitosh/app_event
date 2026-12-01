@@ -10,7 +10,7 @@ Keep up to 100 accounts and see their events together: today, a calendar, search
 Give a favorite a name of your own, emoji and all. Hide the events of a favorite with one button, and bring them back the same way.
 
 • Events of your own
-Add your own events from the calendar, and choose one of your favorites as the account they belong to.
+Add your own events from the calendar, and choose one of your favorites as the account they belong to, or type a new name: it is kept among your favorites to choose next time, in a color you pick.
 
 • Works offline
 What was read is kept on your device and can be seen in airplane mode.

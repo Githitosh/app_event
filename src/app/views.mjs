@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -21,13 +21,16 @@ import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
-import { ownKey, OWN_MOST } from '../lib/own.mjs';
+import { ownKey, withOwn, HUES, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
-/* A colour of its own for each account, from its name: no picture is fetched from X. */
+/* A colour of its own for each account, from its name: no picture is fetched from X. (An account of
+   the reader's own has the colour the reader chose for it in the favourites, when one was chosen.) */
 export function avatar(handle, name, size) {
   let n = 2166136261;
   for (const c of key(handle)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
+  const chosen = hueFor(handle);
+  if (chosen != null) n = chosen;
   /* The first letter as the eye sees it: a name the reader wrote may begin with an emoji of several parts. */
   const first = firstLetter(name || handle);
   return h('span', { class: 'av' + (size ? ' ' + size : ''), style: `background:hsl(${n % 360} 62% 46%)`, 'aria-hidden': 'true', text: first.toUpperCase() });
@@ -200,23 +203,29 @@ function ownFields(o) {
   let chose = (o.pref || '') !== prefOfPlace(o.venue || '');
   const pref = h('select', { name: 'pref', onchange: () => { chose = true; } }, h('option', { value: '', text: t('edit.prefNone') }), PREFS.map(p => h('option', { value: p, text: prefShown(p), selected: p === o.pref || null })));
   venue.addEventListener('input', () => { if (!chose) pref.value = prefOfPlace(venue.value); });
-  /* Whose event it is: one of the favourites, or nobody's. (An account that is a favourite no longer
-     stays chosen under its @name.) */
-  const who = h('select', { name: 'account' }, h('option', { value: '', text: t('own.account.none') }),
-    S.accounts.map(a => h('option', { value: a.h, text: shownName(a) + '（@' + a.h + '）', selected: key(a.h) === key(o.h || '') || null })),
+  /* Whose event it is: one of the favourites, or a name typed here (the owner asked for it, 2026-12-01,
+     in place of "(none)"). A name typed is kept among the favourites as an account of the reader's own
+     (core.mjs addOwn), and is chosen like them from then on; left empty, the event is nobody's. (An
+     account that is a favourite no longer stays chosen under its @name.) */
+  const typed = h('input', { class: 'who-new', type: 'text', name: 'who', maxlength: '400', placeholder: t('own.account.name'), 'aria-label': t('own.account.name'), autocomplete: 'off', enterkeyhint: 'done' });
+  const who = h('select', { name: 'account', 'aria-label': t('own.account'), onchange: () => { typed.hidden = !!who.value; if (!who.value) typed.focus(); } },
+    h('option', { value: '', text: t('own.account.new') }),
+    S.accounts.map(a => h('option', { value: a.h, text: a.own ? shownName(a) : shownName(a) + '（@' + a.h + '）', selected: key(a.h) === key(o.h || '') || null })),
     o.h && !has(o.h) ? h('option', { value: o.h, text: '@' + o.h, selected: true }) : null);
+  typed.hidden = !!who.value;
   const memo = h('textarea', { name: 'memo', rows: '4', maxlength: '2000' });
   memo.value = o.memo || '';
   const form = h('div', { class: 'form' },
     field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.doors'), doors), field(t('edit.start'), start),
-    field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('own.account'), who, true), field(t('edit.memo'), memo, true));
+    field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true),
+    h('div', { class: 'f wide' }, h('span', { text: t('own.account') }), who, typed), field(t('edit.memo'), memo, true));
   /* What was written, or null (and a word why) when it is no event yet: no name, no day, or a day gone by
      (an event that is over is not shown anywhere). */
   const value = () => {
     if (!title.value.trim()) { toast(t('own.needTitle')); title.focus(); return null; }
     if (!date.value) { toast(t('own.needDate')); date.focus(); return null; }
     if ((until.value > date.value ? until.value : date.value) < S.today) { toast(t('own.past')); date.focus(); return null; }
-    return { title: title.value, date: date.value, until: until.value, open: doors.value, start: start.value, venue: venue.value, pref: pref.value, memo: memo.value, h: who.value };
+    return { title: title.value, date: date.value, until: until.value, open: doors.value, start: start.value, venue: venue.value, pref: pref.value, memo: memo.value, h: who.value, who: who.value ? '' : typed.value };
   };
   return { form, value, title };
 }
@@ -247,8 +256,9 @@ function ownEditor(e, google) {
         const v = f.value();
         if (!v) return;
         const now = changeOwn(o.id, v);
+        if (now === 'favs') return toast(t('add.full', MAX));
         if (!now) return toast(t('own.needDate'));
-        followOwn(now); hooks.route(true);
+        followOwn(now); hooks.route(true); hooks.status();
       } }),
       h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
     box.replaceChildren(f.form);
@@ -320,8 +330,9 @@ function ownAdder(day = () => S.calDay) {
         if (!v) return;
         const o = addOwn(v);
         if (o === 'full') return toast(t('own.full', OWN_MOST));
+        if (o === 'favs') return toast(t('add.full', MAX));
         if (!o) return toast(t('own.needDate'));
-        followOwn(o); hooks.route(true);
+        followOwn(o); hooks.route(true); hooks.status();
       } }),
       h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
     box.replaceChildren(h('div', { class: 'box ownbox' }, h('div', { class: 'dayhead' }, h('h3', { text: t('own.new') })),
@@ -628,6 +639,19 @@ export function calendar(params) {
    the favourites' screen (the pen beside each) and on the account's own. The name written is the one
    shown everywhere; X's own name is kept beside it and can be had back. */
 async function editName(a) {
+  /* An account of the reader's own: its name, and the colour of its round picture (the owner asked for
+     it, 2026-12-01), chosen among a few. Nothing is kept until the box is saved. */
+  if (a.own) {
+    let hue = hueFor(a.h);
+    const dots = HUES.map((x, i) => h('button', { class: 'dot', type: 'button', style: `background:hsl(${x} 62% 46%)`, 'data-hue': String(x), 'aria-label': t('favs.color') + ' ' + (i + 1), 'aria-pressed': String(x === hue),
+      onclick: () => { hue = x; dots.forEach((d, j) => d.setAttribute('aria-pressed', String(j === i))); } }));
+    const name = await nameBox({ title: t('favs.edit'), lead: t('favs.rename.lead', NAME_MOST), value: shownName(a), save: t('edit.save'), cancel: t('edit.cancel'),
+      more: h('div', { class: 'hues', role: 'group', 'aria-label': t('favs.color') }, h('span', { text: t('favs.color') }), dots) });
+    if (name == null) return;
+    rename(a.h, name); paint(a.h, hue);
+    hooks.route(true); hooks.status();
+    return;
+  }
   const v = await nameBox({ title: t('favs.rename.title'), lead: t('favs.rename.lead', NAME_MOST) + (a.name ? '\n' + t('favs.rename.given', a.name) : ''), value: shownName(a),
     save: t('edit.save'), cancel: t('edit.cancel'), reset: a.label ? t('favs.rename.reset') : '' });
   if (v == null) return;
@@ -637,6 +661,7 @@ async function editName(a) {
 }
 
 export function favs() {
+  const ofX = S.accounts.filter(a => !a.own);
   const count = new Map();
   for (const e of S.events) for (const a of e.acts) count.set(key(a.h), (count.get(key(a.h)) || 0) + 1);
   const row = a => {
@@ -646,18 +671,20 @@ export function favs() {
     return h('div', { class: 'idol fav' },
       h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, name, 'big'),
         h('div', { class: 't' }, h('div', { class: 'name', text: name }),
-          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never'))) + (a.hidden ? '・' + t('favs.hidden') : '') }))),
+          /* (An account of the reader's own has no @name and is never read: it says whose it is.) */
+          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: (a.own ? t('own.tag') : '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never')))) + (a.hidden ? '・' + t('favs.hidden') : '') }))),
       /* Its events are put out of sight, or brought back, with one press here too: the same button as
          on today's screen (the owner asked for it, 2026-12-01). */
       h('div', { class: 'side' },
         h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0)),
         DEMO ? null : h('button', { class: 'sight', type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'favs.mute'),
           onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } })),
-      DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.rename'), 'aria-label': t('favs.rename.label', name), onclick: () => editName(a) }, icon(PEN)),
+      DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t(a.own ? 'favs.edit' : 'favs.rename'), 'aria-label': t(a.own ? 'favs.edit.label' : 'favs.rename.label', name), onclick: () => editName(a) }, icon(PEN)),
       h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
   };
   const share = async () => {
-    const r = await native.shareText({ title: t('app.name'), text: t('favs.shareText', S.accounts.length, S.accounts.map(a => '@' + a.h).join(' ')) });
+    /* (The accounts of X only: one of the reader's own has no @name anybody else could add.) */
+    const r = await native.shareText({ title: t('app.name'), text: t('favs.shareText', ofX.length, ofX.map(a => '@' + a.h).join(' ')) });
     if (r === 'copied') toast(t('share.copied')); else if (r === 'failed') toast(t('share.failed'));
   };
   return [
@@ -665,14 +692,27 @@ export function favs() {
     h('div', { class: S.accounts.length ? 'box' : null, style: 'margin-top:16px' }, S.accounts.length ? S.accounts.map(row) : nothingYet()),
     h('div', { class: 'rowbtns' },
       h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
-      S.accounts.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
-      S.accounts.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null),
+      ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
+      ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null),
   ];
 }
 
 export function account(hdl) {
   const a = S.accounts.find(x => key(x.h) === key(hdl));
   if (!a) { location.replace('#/add?q=' + encodeURIComponent(hdl)); return []; }
+  /* An account of the reader's own: its name, the events written in for it, and the box for its name and
+     colour. It has no page on X and nothing to read again. */
+  if (a.own) {
+    const mine = withOwn([], S.own.filter(o => key(o.h) === key(a.h) && !(S.edits[ownKey(o)] || {}).hidden), S.today);
+    return [
+      h('a', { class: 'back', href: '#/favs', text: t('account.back') }),
+      h('section', { class: 'profile' }, avatar(a.h, shownName(a), 'huge'),
+        h('div', { style: 'min-width:0;flex:1' }, h('h1', { text: shownName(a) }), h('div', { class: 'handle', text: t('own.tag') }))),
+      h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost small rename', type: 'button', text: t('favs.edit'), onclick: () => editName(a) })),
+      h('div', { class: 'sec' }, h('h2', { text: t('account.upcoming') }), h('span', { class: 'n num', text: t('n.events', mine.length) })),
+      byDay(mine),
+    ];
+  }
   const c = S.cache[key(a.h)] || {};
   const list = mergeAll([listOf(a.h)], S.today, S.edits);
   const msg = h('p', { class: 'msg' + (stateWord(c.state) ? ' bad' : ''), text: stateWord(c.state) || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : '') });
@@ -695,7 +735,8 @@ export function account(hdl) {
 /* Naming an account: its events at once, and a button that keeps it. */
 export function add(params) {
   const q = params.get('q') || '';
-  const names = namesIn(q);
+  /* (The name an account of the reader's own is kept under is no account of X: it is not read.) */
+  const names = namesIn(q).filter(x => !isOwn(x));
   const out = h('div', { class: 'result' });
   const room = () => MAX - S.accounts.length;
   const addMany = (list, box) => {
