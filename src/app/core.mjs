@@ -22,6 +22,7 @@ import { settingsFrom } from '../lib/backup.mjs';
 import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
 import { cleanName } from '../lib/names.mjs';
+import { ownItem, newOwn, fieldsOf, ownKey, withOwn, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
 export const MAX = 100;          // favourites
@@ -62,6 +63,7 @@ const sleep = t => new Promise(r => setTimeout(r, t));
 export const S = {
   accounts: [], cache: {}, events: [], today: todayIso(), day: '', look: null, note: '', reopen: '',
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
+  own: [],          // the events the reader wrote in by hand (lib/own.mjs)
   settings: { lang: 'ja', weekStart: 'auto', holidays: 'auto', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00' },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
@@ -109,7 +111,10 @@ export async function restore() {
   S.agreed = typeof agreed === 'string' ? agreed : '';
   setLang(S.settings.lang);
   if (DEMO) { Object.assign(S, sample()); return; }
-  const [accounts, edits, gcal, seen] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {})]);
+  const [accounts, edits, gcal, seen, own] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {}), store.get('own', [])]);
+  /* The reader's own events; one that ended a month ago is let go, as the events read are. */
+  const monthAgo = addDays(S.today, -30);
+  S.own = (Array.isArray(own) ? own : []).map(ownItem).filter(o => o && (o.until || o.date) >= monthAgo).slice(0, OWN_MOST);
   S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
   for (const a of S.accounts) { const label = cleanName(a.label); if (label) a.label = label; else delete a.label; }
   S.edits = obj(edits); S.seen = obj(seen);
@@ -134,6 +139,7 @@ export function save() {
   for (const part of [S.gcal.sent, S.gcal.later]) for (const [k, v] of Object.entries(part)) if (old(v)) delete part[k];
   store.set('edits', S.edits);
   store.set('gcal', S.gcal);
+  store.set('own', S.own);
 }
 /* Answers when what was handed over is on the device (before the app goes to the back). */
 export const saved = () => store.flush();
@@ -166,8 +172,35 @@ export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.is
    still read, but its events are left out of every list, of the calendar and of the reminders, until it
    is shown again. An event that another favourite announced too stays, under that one's name. */
 export function rebuild() {
-  S.events = mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits);
+  const out = new Set(S.accounts.filter(a => a.hidden).map(a => key(a.h)));
+  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), S.own, S.today, out);
   remindSoon();
+}
+/* ---------- the reader's own events (lib/own.mjs) ----------
+   Written in by hand on the calendar's screen (the owner asked for it, 2026-12-01), with one of the
+   favourites chosen as whose it is, or none. Changed by rewriting, taken away by deleting. */
+export const ownOf = id => S.own.find(o => o.id === id) || null;
+export function addOwn(fields) {
+  if (S.own.length >= OWN_MOST) return 'full';
+  const o = newOwn(fields, Date.now(), S.today, S.own.map(x => x.id));
+  if (!o) return null;
+  S.own.push(o);
+  rebuild(); save();
+  return o;
+}
+export function changeOwn(id, fields) {
+  const o = ownOf(id), f = fieldsOf(fields);
+  if (!o || !f) return null;
+  Object.assign(o, f, { at: Date.now() });
+  rebuild(); save();
+  return o;
+}
+export function removeOwn(id) {
+  const o = ownOf(id);
+  if (!o) return;
+  S.own = S.own.filter(x => x.id !== id);
+  delete S.gcal.sent[ownKey(o)]; delete S.gcal.later[ownKey(o)];
+  rebuild(); save();
 }
 export function showAccount(hdl, on) {
   const a = S.accounts.find(x => key(x.h) === key(hdl));
@@ -177,7 +210,8 @@ export function showAccount(hdl, on) {
 }
 export const within = (list, days) => { const end = addDays(S.today, days); return list.filter(e => showDay(e, S.today) < end); };
 /* The announcements an event was read from: what a correction and a calendar mark belong to. */
-export const keysOf = e => e.acts.flatMap(a => a.keys || []);
+/* The names an event's marks are kept under: those of the announcements it was read from, or its own. */
+export const keysOf = e => (e.own ? [e.ownKey] : e.acts.flatMap(a => a.keys || []));
 
 /* ---------- reading ---------- */
 /* One account read now. Its events replace the ones kept; when it could not be read, what was kept stays. */

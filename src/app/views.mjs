@@ -10,6 +10,7 @@ import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nam
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
   key, has, nameOf, shownName, givenName, rename, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, namesIn, why, stateWord, run,
+  ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
 import { mergeAll, memoOf, onDay, showDay } from '../lib/merge.mjs';
@@ -20,6 +21,7 @@ import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
+import { ownKey, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
 /* A colour of its own for each account, from its name: no picture is fetched from X. */
@@ -89,6 +91,7 @@ export function eventCard(e, opened) {
   /* The app's own: was it handed to a calendar, has it changed since, is it waiting to be handed over. */
   const sent = sentOf(e), later = !sent && waiting(e);
   const tags = [
+    e.own ? h('span', { class: 'own', text: t('own.tag') }) : null,
     e.kind && e.kind !== 'ライブ' && e.kind !== 'イベント' && !e.title.includes(e.kind) ? h('span', { text: kindOf(e) }) : null,
     e.until ? h('span', { class: 'num', text: W.span(e.date, e.until) }) : null,
     e.price === '入場無料' ? h('span', { class: 'free', text: t('ev.free') }) : null,
@@ -105,7 +108,7 @@ export function eventCard(e, opened) {
         tags.length ? h('div', { class: 'tags' }, tags) : null,
         h('h3', { text: titleOf(e) }),
         e.venue ? h('p', { class: 'place' }, icon(PIN), h('span', { text: e.venue + (e.pref ? '・' + prefShown(e.pref) : '') })) : null,
-        h('p', { class: 'who' }, e.acts.slice(0, 4).map(a => avatar(a.h, nameOf(a.h))), h('span', { text: names.slice(0, 2).join(t('ev.names')) + (names.length > 2 ? t('ev.others', names.length - 2) : '') }))),
+        e.acts.length ? h('p', { class: 'who' }, e.acts.slice(0, 4).map(a => avatar(a.h, nameOf(a.h))), h('span', { text: names.slice(0, 2).join(t('ev.names')) + (names.length > 2 ? t('ev.others', names.length - 2) : '') })) : null),
       icon(CHEV, 'chev')),
     h('div', { class: 'body' },
       note ? h('div', { class: 'memo' }, h('div', { class: 'label' }, t('edit.memo'), e.noted ? h('span', { class: 'hand', text: t('ev.edited') }) : null), h('div', { class: 'text' }, linked(note))) : null,
@@ -117,6 +120,7 @@ export function eventCard(e, opened) {
    (lib/memo.mjs). Nothing follows the memo: the memo rewritten changes the memo only. */
 const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'venue', 'pref', 'memo'];
 function editor(e, google, note) {
+  if (e.own) return ownEditor(e, google);
   const keys = keysOf(e);
   if (DEMO || !keys.length) return null;
   const box = h('div', { class: 'edit' });
@@ -171,6 +175,98 @@ function editor(e, google, note) {
   closed();
   return box;
 }
+/* ---------- the reader's own events ----------
+   An event written in by hand (the owner asked for it, 2026-12-01): on the calendar's screen a new one,
+   in the event itself the rewriting of it. Whose it is, is chosen among the favourites, or left open.
+   There is no post behind it and nothing "as read": it is changed by rewriting and taken away by
+   deleting (lib/own.mjs). */
+function ownFields(o) {
+  const clock = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
+  const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
+  const title = h('input', { type: 'text', name: 'title', value: o.title || '', maxlength: '80', enterkeyhint: 'done' });
+  const date = h('input', { type: 'date', name: 'date', value: o.date || S.today }), until = h('input', { type: 'date', name: 'until', value: o.until || '' });
+  const doors = h('input', { type: 'time', name: 'open', value: clock(o.open) }), start = h('input', { type: 'time', name: 'start', value: clock(o.start) });
+  const venue = h('input', { type: 'text', name: 'venue', value: o.venue || '', maxlength: '60', enterkeyhint: 'done' });
+  /* The prefecture follows the place as it is typed, until it is chosen by hand. */
+  let chose = (o.pref || '') !== prefOfPlace(o.venue || '');
+  const pref = h('select', { name: 'pref', onchange: () => { chose = true; } }, h('option', { value: '', text: t('edit.prefNone') }), PREFS.map(p => h('option', { value: p, text: prefShown(p), selected: p === o.pref || null })));
+  venue.addEventListener('input', () => { if (!chose) pref.value = prefOfPlace(venue.value); });
+  /* Whose event it is: one of the favourites, or nobody's. (An account that is a favourite no longer
+     stays chosen under its @name.) */
+  const who = h('select', { name: 'account' }, h('option', { value: '', text: t('own.account.none') }),
+    S.accounts.map(a => h('option', { value: a.h, text: shownName(a) + '（@' + a.h + '）', selected: key(a.h) === key(o.h || '') || null })),
+    o.h && !has(o.h) ? h('option', { value: o.h, text: '@' + o.h, selected: true }) : null);
+  const memo = h('textarea', { name: 'memo', rows: '4', maxlength: '2000' });
+  memo.value = o.memo || '';
+  const form = h('div', { class: 'form' },
+    field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.doors'), doors), field(t('edit.start'), start),
+    field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('own.account'), who, true), field(t('edit.memo'), memo, true));
+  /* What was written, or null (and a word why) when it is no event yet: no name, no day, or a day gone by
+     (an event that is over is not shown anywhere). */
+  const value = () => {
+    if (!title.value.trim()) { toast(t('own.needTitle')); title.focus(); return null; }
+    if (!date.value) { toast(t('own.needDate')); date.focus(); return null; }
+    if ((until.value > date.value ? until.value : date.value) < S.today) { toast(t('own.past')); date.focus(); return null; }
+    return { title: title.value, date: date.value, until: until.value, open: doors.value, start: start.value, venue: venue.value, pref: pref.value, memo: memo.value, h: who.value };
+  };
+  return { form, value, title };
+}
+/* The screens go to the event's day, so that what was written is seen at once. */
+function followOwn(o) {
+  const day = o.date < S.today ? S.today : o.date;
+  S.calDay = day; S.calMonth = day.slice(0, 7);
+  if (day < addDays(S.today, 30)) S.day = day;
+  S.reopen = ownKey(o);
+}
+function ownEditor(e, google) {
+  const o = ownOf(e.own);
+  if (DEMO || !o) return null;
+  const box = h('div', { class: 'edit' });
+  const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
+  const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google, h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }))); };
+  const open = () => {
+    const f = ownFields(o);
+    f.form.append(h('div', { class: 'links' },
+      h('button', { class: 'btn small save', type: 'button', text: t('edit.save'), onclick: () => {
+        const v = f.value();
+        if (!v) return;
+        const now = changeOwn(o.id, v);
+        if (!now) return toast(t('own.needDate'));
+        followOwn(now); hooks.route(true); toast(t('edit.saved'));
+      } }),
+      h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed }),
+      h('button', { class: 'btn small ghost danger hide', type: 'button', text: t('own.delete'), onclick: async () => { if (await confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true)) { removeOwn(o.id); hooks.route(true); toast(t('own.deleted')); } } })));
+    box.replaceChildren(f.form);
+    shown(false);
+    f.title.focus();
+  };
+  closed();
+  return box;
+}
+/* The button under the calendar, and the fields it opens: a new event for the day chosen. */
+function ownAdder() {
+  const box = h('div', { class: 'adder' });
+  const closed = () => box.replaceChildren(h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost add-own', type: 'button', text: t('own.add'), onclick: open })));
+  const open = () => {
+    const f = ownFields({ date: S.calDay >= S.today ? S.calDay : S.today });
+    f.form.append(h('div', { class: 'links' },
+      h('button', { class: 'btn small save', type: 'button', text: t('own.save'), onclick: () => {
+        const v = f.value();
+        if (!v) return;
+        const o = addOwn(v);
+        if (o === 'full') return toast(t('own.full', OWN_MOST));
+        if (!o) return toast(t('own.needDate'));
+        followOwn(o); hooks.route(true); toast(t('own.added'));
+      } }),
+      h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
+    box.replaceChildren(h('div', { class: 'box ownbox' }, h('div', { class: 'dayhead' }, h('h3', { text: t('own.new') })),
+      h('div', { class: 'edit' }, h('p', { class: 'note', text: t('own.lead') }), f.form)));
+    f.title.focus();
+  };
+  closed();
+  return box;
+}
+
 /* An event in its box: its day as the heading, and beside the day the link to its post on X (the owner's
    choice: beside the day, a line above the event's row); under them the event's row. Each event has a box
    of its own, so that every link is beside its own day, also when several events are on one day.
@@ -331,7 +427,9 @@ export function search(params) {
    chose otherwise in the settings. The holidays are worked out on the device (lib/holidays.mjs). */
 export function calendar(params) {
   const asked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') || '') ? params.get('d') : '';
-  if (asked) { S.calDay = asked; S.calMonth = asked.slice(0, 7); }
+  /* A day asked for in the address is gone to once; after that the day chosen on the screen is the day
+     (the address would otherwise take the calendar back to its day whenever the screen is drawn again). */
+  if (asked) { S.calDay = asked; S.calMonth = asked.slice(0, 7); history.replaceState(null, '', '#/calendar'); }
   if (!S.calDay) S.calDay = S.today;
   if (!S.calMonth) S.calMonth = S.calDay.slice(0, 7);
   const start = weekStart(), order = weekOrder(start);
@@ -366,6 +464,7 @@ export function calendar(params) {
       h('button', { class: 'pill today', type: 'button', text: t('cal.today'), onclick: () => { S.calDay = S.today; S.calMonth = S.today.slice(0, 7); draw(); } })),
     grid,
     t('cal.holidays.' + region()) ? h('p', { class: 'note cal-note', text: t('cal.holidays.' + region()) }) : null,
+    DEMO ? null : ownAdder(),
     head, list,
   ];
 }

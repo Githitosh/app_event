@@ -115,6 +115,15 @@ cut in two) is the one shown everywhere: whatever shows a favourite's name asks 
 the posts, never written over the reader's), an event is still found by it, and it is had back with a
 button or by leaving the name empty.
 
+An event can be written in by hand (the owner asked for it, 2026-12-01): under the calendar is a button
+that adds one for the day chosen, and in its fields whose it is, is chosen among the favourites (or
+left open). Such an event is the reader's own (`src/lib/own.mjs`, `S.own`): no post is behind it, it is
+not merged with the events read, it is marked 「自分で追加」, changed by rewriting and taken away by
+deleting (not "put away": there is nothing as read to go back to). It is with the others everywhere
+(the lists, the day at a glance, the search, Google Calendar, the calendar file, the reminders, the
+backup), and goes out of sight with its favourite. `src/lib/merge.mjs` is not touched for it: it stays
+the web's file.
+
 What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
 the marks that an event was handed to a calendar (and has changed since, or waits to be handed over),

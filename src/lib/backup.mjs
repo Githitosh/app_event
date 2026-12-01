@@ -14,6 +14,7 @@ import { packList, unpackList } from './packed.mjs';
 import { PREFS } from './places.mjs';
 import { DAYS_BEFORE, isClock } from './reminders.mjs';
 import { cleanName } from './names.mjs';
+import { ownItem, joinOwn, OWN_MOST } from './own.mjs';
 
 export const FORMAT = 'eventbook-backup';
 export const VERSION = 1;
@@ -95,6 +96,8 @@ export function pack(state, now = Date.now(), appVersion = '') {
   return {
     format: FORMAT, version: VERSION, exportedAt: new Date(now).toISOString(), app: appVersion,
     accounts: state.accounts || [], edits: state.edits || {}, settings: settingsFrom(state.settings), calendar: state.gcal || { sent: {}, later: {} }, cache,
+    /* The events the reader wrote in by hand (lib/own.mjs). */
+    own: state.own || [],
   };
 }
 
@@ -114,6 +117,7 @@ export function unpack(text) {
     ok: true,
     data: {
       accounts, cache, edits: marks(d.edits, edit), settings: settingsFrom(d.settings),
+      own: (Array.isArray(d.own) ? d.own : []).map(ownItem).filter(Boolean).slice(0, OWN_MOST),
       gcal: { sent: marks(cal.sent, x => (isObj(x) && num(x.at) ? { at: x.at, sig: str(x.sig, 400) } : null)), later: marks(cal.later, x => (num(x) ? x : null)) },
     },
   };
@@ -141,5 +145,5 @@ export function join(mine, theirs) {
     sent: newer((mine.gcal || {}).sent || {}, (theirs.gcal || {}).sent, v => (v && v.at) || 0),
     later: newer((mine.gcal || {}).later || {}, (theirs.gcal || {}).later, v => v || 0),
   };
-  return { accounts, cache, edits, gcal, added, corrections: Object.keys(edits).length - Object.keys(mine.edits || {}).length };
+  return { accounts, cache, edits, gcal, own: joinOwn(mine.own, theirs.own), added, corrections: Object.keys(edits).length - Object.keys(mine.edits || {}).length };
 }

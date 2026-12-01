@@ -1,0 +1,66 @@
+/* Events the reader writes in by hand. The events are made up. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fieldsOf, ownItem, newOwn, ownKey, ownEvent, withOwn, joinOwn, OWN_MOST } from '../src/lib/own.mjs';
+import { memoOf } from '../src/lib/merge.mjs';
+import { googleLink, describe, LABELS } from '../src/lib/calendar.mjs';
+import { icsOf } from '../src/lib/ics.mjs';
+
+const typed = (more = {}) => ({ title: ' 友だちの ライブ ', date: '2026-12-12', until: '', open: '18:00', start: '18:30', venue: '東京ドーム', memo: 'B列 12番\n19時に入口', h: 'sample_idol', ...more });
+
+test('what was written is put in order; no name or no day is no event', () => {
+  assert.deepEqual(fieldsOf(typed()), { date: '2026-12-12', until: '', open: '18:00', start: '18:30', title: '友だちの ライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列 12番\n19時に入口', h: 'sample_idol' });
+  assert.equal(fieldsOf(typed({ title: '   ' })), null);
+  assert.equal(fieldsOf(typed({ date: '2026-13-40' })), null);
+  assert.equal(fieldsOf(typed({ date: '' })), null);
+  assert.equal(fieldsOf(null), null);
+  const odd = fieldsOf(typed({ until: '2026-12-01', open: '25:00', start: 'soon', h: 'not a name', pref: '大阪府', venue: 'x'.repeat(200), memo: 7 }));
+  assert.deepEqual([odd.until, odd.open, odd.start, odd.h, odd.pref, odd.venue.length, odd.memo], ['', '', '', '', '大阪府', 60, '']);
+  assert.equal(fieldsOf(typed({ until: '2026-12-14' })).until, '2026-12-14');               // a run of several days
+  assert.equal(fieldsOf(typed({ pref: '' })).pref, '');                                     // none chosen, on purpose
+  assert.equal(fieldsOf(typed({ venue: 'どこか' })).pref, '');                              // a place nobody knows: no guess
+});
+
+test('a new event has a number of its own; what a file may hold is looked at piece by piece', () => {
+  const a = newOwn(typed(), 1733000000000, '2026-12-01', []), b = newOwn(typed(), 1733000000000, '2026-12-01', [a.id]);
+  assert.deepEqual([a.id, b.id, a.made, a.at], ['1733000000000', '1733000000001', '2026-12-01', 1733000000000]);
+  assert.equal(ownKey(a), 'own1733000000000:2026-12-01');
+  assert.match(ownKey(a), /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/);                          // as the marks of a backup are kept
+  assert.deepEqual(ownItem(JSON.parse(JSON.stringify(a))), a);
+  assert.equal(ownItem({ ...a, id: 'abc' }), null);
+  assert.equal(ownItem({ ...a, title: '' }), null);
+  assert.equal(ownItem('x'), null);
+  assert.equal(newOwn({ title: 'x' }), null);
+});
+
+test('as the screens show it: no post, the memo the reader wrote, the favourite it belongs to', () => {
+  const o = newOwn(typed(), 1733000000000, '2026-12-01', []), e = ownEvent(o);
+  assert.deepEqual([e.id, e.own, e.ownKey, e.title, e.date, e.start, e.venue, e.pref, e.acts.map(a => a.h + '|' + a.post)], ['own1733000000000', o.id, ownKey(o), '友だちの ライブ', '2026-12-12', '18:30', '東京ドーム', '東京都', ['sample_idol|']]);
+  assert.equal(memoOf(e), 'B列 12番\n19時に入口');
+  assert.deepEqual(ownEvent(newOwn(typed({ h: '' }), 1, '2026-12-01', [])).acts, []);
+  /* Handed to a calendar: the memo first, whose it is, the times; not "read from a post". */
+  const said = describe(e, () => 'ほしぞら', memoOf(e), LABELS.ja);
+  assert.equal(said, 'B列 12番\n19時に入口\n\n出演：ほしぞら\n開場 18:00 ／ 開演 18:30');
+  assert.doesNotMatch(describe(e, () => 'ほしぞら', memoOf(e), LABELS.en), /Read from/);
+  assert.match(describe({ ...e, own: undefined }, () => 'ほしぞら', '', LABELS.ja), /読み取った情報です/);
+  const link = new URL(googleLink(e, () => 'ほしぞら', memoOf(e), LABELS.ja));
+  assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['友だちの ライブ', '20261212T093000Z/20261212T113000Z', '東京ドーム　東京都']);
+  assert.match(icsOf([e], { now: 0 }), /UID:own1733000000000-20261212@[\s\S]*SUMMARY:友だちの ライブ[\s\S]*LOCATION:東京ドーム/);
+});
+
+test('with the events read, in the order of the screens; over, or of a favourite out of sight, it is left out', () => {
+  const read = [{ id: 'r1', date: '2026-12-12', until: '', open: '', start: '20:00', title: '読み取った予定', acts: [] }, { id: 'r2', date: '2026-12-05', until: '', open: '', start: '', title: '先の予定', acts: [] }];
+  const own = [newOwn(typed(), 1, '2026-12-01', []), newOwn(typed({ title: '終わった予定', date: '2026-11-20' }), 2, '2026-11-01', []), newOwn(typed({ title: '期間の予定', date: '2026-11-28', until: '2026-12-03', start: '', open: '', h: 'sample_actor' }), 3, '2026-11-01', [])];
+  assert.deepEqual(withOwn(read, own, '2026-12-01').map(e => e.title), ['期間の予定', '先の予定', '友だちの ライブ', '読み取った予定']);
+  assert.deepEqual(withOwn(read, own, '2026-12-01', new Set(['sample_actor'])).map(e => e.title), ['先の予定', '友だちの ライブ', '読み取った予定']);
+  assert.deepEqual(withOwn(read, [], '2026-12-01').map(e => e.id), ['r2', 'r1']);
+  assert.deepEqual(withOwn([], null, '2026-12-01'), []);
+});
+
+test('a backup brings its own events: each once, the later writing of it', () => {
+  const a = newOwn(typed(), 10, '2026-12-01', []), b = newOwn(typed({ title: 'べつの予定' }), 20, '2026-12-01', []);
+  const later = { ...a, title: '書き直した', at: 99 };
+  assert.deepEqual(joinOwn([a], [later, b]).map(o => o.title), ['書き直した', 'べつの予定']);
+  assert.deepEqual(joinOwn([later], [a]).map(o => o.title), ['書き直した']);
+  assert.equal(joinOwn(Array.from({ length: OWN_MOST + 20 }, (x, i) => newOwn(typed(), 1000 + i, '2026-12-01', [])), []).length, OWN_MOST);
+});

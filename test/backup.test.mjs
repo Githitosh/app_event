@@ -105,6 +105,18 @@ test("the reader's own name for a favourite is kept in a backup, emoji and all",
   assert.equal([...got[3].label].length, 40);
 });
 
+test("the reader's own events go into a backup and come back, looked at piece by piece", () => {
+  const mine = { id: '1733000000000', made: '2026-12-01', date: '2026-12-12', until: '', open: '18:00', start: '18:30', title: '友だちのライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列', h: 'sample_idol', at: 5 };
+  const file = pack({ accounts: [], own: [mine] }, 0);
+  assert.deepEqual(file.own, [mine]);
+  assert.deepEqual(unpack(JSON.stringify(file)).data.own, [mine]);
+  const odd = { ...file, own: [mine, { ...mine, id: 'x' }, { title: 'no day' }, 'words', null] };
+  assert.deepEqual(unpack(JSON.stringify(odd)).data.own.map(o => o.id), ['1733000000000']);
+  assert.deepEqual(unpack(JSON.stringify({ format: FORMAT, version: 1 })).data.own, []);           // an older backup has none
+  /* Joined with what is here: each once, the later writing of it. */
+  assert.deepEqual(join({ own: [mine] }, { own: [{ ...mine, title: '書き直した', at: 9 }, { ...mine, id: '2', title: 'べつの予定' }] }).own.map(o => o.title), ['書き直した', 'べつの予定']);
+});
+
 test('the settings the device may hold', () => {
   assert.deepEqual(settingsFrom({ lang: 'en', pictures: true, morning: 'yes', eve: true }), { lang: 'en', eve: true });
   /* When a reminder comes: one of the days offered and a time of day, or it is left out. */

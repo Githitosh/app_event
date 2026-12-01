@@ -234,6 +234,21 @@ try {
     await shot('04-edited');
   });
 
+  await step("an event of the reader's own is added on the calendar, with a favourite chosen as whose it is", async () => {
+    await go('#/calendar?d=' + D1);
+    await waitFor('.adder .add-own');
+    await click('.adder .add-own');
+    await waitFor('.ownbox input[name="title"]');
+    await fill('.ownbox input[name="title"]', 'じぶんの予定');
+    await fill('.ownbox input[name="start"]', '21:00');
+    await choose('.ownbox select[name="account"]', 'sample_idol');
+    await bringUp();
+    await shot('04-own-form');
+    await click('.ownbox .save');
+    assert.equal(await waitFor('details.ev[open] .tags .own'), '自分で追加');
+    assert.deepEqual([await text('#main .daysum .count'), await count('#main details.ev')], ['2件', 2]);
+  });
+
   await step('the app is stopped and started again, still in flight mode: everything is there', async () => {
     await stop();
     const kept = sh(`run-as ${PKG} sh -c 'ls files/eventbook files/eventbook/cache'`);
@@ -241,11 +256,22 @@ try {
     assert.match(kept, /sample_idol\.json/);
     assert.match(kept, /sample_actor\.json/);
     assert.match(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\.accounts[\s\S]*sample_idol/);
+    assert.match(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`), /eventbook\.own/);
     await start();
     await waitFor('.hero h1', /今日のイベント/);                  // not the first screen: the agreement was kept
     await waitFor('#status', /オフライン/, 40e3);
     await go('#/calendar?d=' + D1);
     assert.equal(await waitFor('#main details.ev h3'), '直した題名');
+    /* The reader's own event came back out of the phone's storage. Deleted here, it is gone. */
+    assert.equal(await count('#main details.ev'), 2);
+    await page(() => { [...document.querySelectorAll('#main details.ev')].find(d => d.querySelector('.tags .own')).querySelector('summary').click(); });
+    assert.equal(await waitFor('details.ev[open] h3'), 'じぶんの予定');
+    assert.equal(await text('details.ev[open] .who span:not(.av)'), NAME);
+    await click('details.ev[open] .edit .open');
+    await click('details.ev[open] .edit .hide');
+    await waitFor('dialog.ask-box');
+    await click('dialog.ask-box button[value="yes"]');
+    for (const until = Date.now() + 15e3; await count('#main details.ev') !== 1;) { if (Date.now() > until) throw new Error('the event was not deleted'); await sleep(300); }
     assert.equal(await count('#main details.ev .tags .hand'), 1);
     assert.equal(await text('#main .daysum .names'), NAME);                 // the name the reader gave, emoji whole, out of the phone's storage
     await click('#main details.ev summary');

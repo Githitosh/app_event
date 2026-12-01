@@ -31,7 +31,7 @@ const terms = {
         "本アプリを利用できるのは、13歳以上の方です。未成年の方は、保護者（法定代理人）の同意を得たうえで利用してください。保護者の方が未成年の方に利用させる場合は、保護者の方が本規約に同意したものとみなします。",
       ] },
       { h: "3. データの保存場所とプライバシー", p: [
-        "お気に入りのアカウント、読み取った予定、手で直した内容、メモ、設定は、この端末に保存されます。",
+        "お気に入りのアカウント、読み取った予定、手で直した内容、自分で追加した予定、メモ、設定は、この端末に保存されます。",
         "本アプリを削除すると、端末の中のデータは消えます。残しておきたい場合は、設定の「バックアップを書き出す」でファイルにして、ご自分で保管してください。バックアップのファイルや、Googleカレンダーなどに追加した予定は、利用者が置いた場所に残り、その管理は利用者ご自身が行います。",
         "情報の扱いについては、プライバシーポリシーもあわせてお読みください。",
       ] },
@@ -75,6 +75,7 @@ const terms = {
       { h: "9. 想定されるリスク", p: [
         "本アプリの利用には、次のようなリスクがあります。これらを理解し、受け入れたうえでお使いください。",
         [
+          "自分で追加・編集した内容の誤り：自分で追加した予定や、手で直した内容、付けた表示名は、利用者が入力したとおりに表示・通知されます。入力の誤りは、本アプリでは確かめません。",
           "読み違い・読み落とし：日付、曜日、時間、会場、都道府県、料金、出演者、題名などが誤って読み取られること、読み取られないことがあります。別の日や、同じような名前の別の会場と取り違えることもあります。",
           "画像の読み取りの誤り：画像の中の文字は端末の中で機械的に読み取るため、文字や数字を取り違えることがあります。",
           "情報が古いこと：投稿のあとの変更・延期・中止・会場の変更・売り切れは、反映されないことがあります。削除された投稿の予定が残ることもあります。",
@@ -164,7 +165,7 @@ const terms = {
         "You must be at least 13 years old to use the App. If you are a minor, use it with the consent of your parent or guardian. A parent or guardian who lets a minor use the App is taken to have agreed to these Terms.",
       ] },
       { h: "3. Where your data is kept, and privacy", p: [
-        "Your favorite accounts, the events that were read, your corrections, your notes and your settings are kept on this device.",
+        "Your favorite accounts, the events that were read, your corrections, the events you added yourself, your notes and your settings are kept on this device.",
         "Deleting the App erases the data on the device. To keep it, write a backup file from Settings and store it yourself. Backup files, and events you added to Google Calendar or elsewhere, stay where you put them and are yours to look after.",
         "Please also read the Privacy Policy, which says how information is handled.",
       ] },
@@ -208,6 +209,7 @@ const terms = {
       { h: "9. Risks", p: [
         "Using the App carries risks such as the following. Use it only if you understand and accept them.",
         [
+          "Mistakes in what you wrote yourself: an event you added, a correction you made and a name you gave are shown, and reminded of, exactly as you entered them. The App does not check them.",
           "Misreading and missing: the day, the day of the week, the time, the place, the prefecture, the price, the performers or the title may be read wrongly, or not read at all. An event may be taken for another day, or for another place with a similar name.",
           "Misreading of pictures: the words in a picture are read by a machine on your device, which may take one letter or number for another.",
           "Out-of-date information: a change, a postponement, a cancellation, a change of place or a sell-out after the post may not be reflected. An event from a post that was deleted may stay.",
@@ -303,7 +305,7 @@ const privacy = {
         [
           'お気に入りに登録した X のアカウント名と表示名（利用者が付けた表示名、予定を非表示にする設定を含みます）',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
-          '手で直した内容、メモ、表示しないようにした予定',
+          '手で直した内容、メモ、表示しないようにした予定、自分で追加した予定',
           '設定（ことば、カレンダー、通知）、Googleカレンダーに追加した印',
         ],
         '端末自体のバックアップ（iCloud や Google のバックアップ）を使っている場合、端末の設定に従って、これらがそのバックアップに含まれることがあります。これは利用者と Apple または Google との間の機能で、開発者は関与しません。',
@@ -361,7 +363,7 @@ const privacy = {
         [
           'The names of the X accounts you keep as favorites (including a name you gave one, and whether you hid its events)',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
-          'Your corrections, your notes and the events you hid',
+          'Your corrections, your notes, the events you hid and the events you added yourself',
           'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',
         ],
         "If you use your device's own backup (iCloud or Google backup), this data may be included in that backup according to your device's settings. That is a matter between you and Apple or Google; the developer has no part in it.",

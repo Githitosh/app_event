@@ -483,6 +483,81 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.idol.fav .name'), 'ほしぞらパレット');
   });
 
+  await step("the calendar: an event of the reader's own is added, with a favourite chosen as whose it is; rewritten; deleted", async () => {
+    await go('#/calendar?d=2026-12-26');
+    assert.equal(await page.locator('.cal-day[data-day="2026-12-26"] .c').count(), 0);
+    assert.equal(await text('.adder .add-own'), '＋ 予定を追加');
+    await page.click('.adder .add-own');
+    assert.equal(await text('.ownbox .dayhead h3'), '予定を追加');
+    assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-26');             // the day chosen on the calendar
+    /* Whose it is: nobody's, or one of the favourites. */
+    assert.deepEqual(await page.locator('.ownbox select[name="account"] option').allInnerTexts(), ['（選ばない）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）']);
+    /* Nothing is added without a name. */
+    await page.click('.ownbox .save');
+    assert.match(await text('.toast'), /題名を入れてください/);
+    assert.equal(await page.locator('.ownbox').count(), 1);
+    await page.fill('.ownbox input[name="title"]', '友だちとライブ');
+    await page.fill('.ownbox input[name="start"]', '18:30');
+    await page.fill('.ownbox input[name="venue"]', '東京ドーム');
+    assert.equal(await page.inputValue('.ownbox select[name="pref"]'), '東京都');                 // the prefecture follows the place
+    await page.selectOption('.ownbox select[name="account"]', 'sample_idol');
+    await page.fill('.ownbox textarea[name="memo"]', '19時に入口\nB列 12番');
+    await page.evaluate(() => document.querySelector('.ownbox').scrollIntoView());
+    await shot('10-own-form');
+    await page.click('.ownbox .save');
+    await page.waitForSelector('details.ev[open] .tags .own');
+    assert.equal(await page.locator('.ownbox').count(), 0);
+    assert.equal(await text('.cal-day[data-day="2026-12-26"] .c'), '1');
+    assert.deepEqual([await text('.daysum .count'), await text('.daysum .places'), await text('.daysum .names')], ['1件', '東京ドーム', 'ほしぞらパレット']);
+    assert.deepEqual([await text('details.ev[open] .tags .own'), await text('details.ev[open] h3'), await text('details.ev[open] .time b'), await text('details.ev[open] .place'), await text('details.ev[open] .who span:not(.av)')],
+      ['自分で追加', '友だちとライブ', '18:30', '東京ドーム・東京', 'ほしぞらパレット']);
+    assert.equal(await text('details.ev[open] .memo .text'), '19時に入口\nB列 12番');
+    assert.equal(await page.locator('#main .box .dayhead .xlink').count(), 0);                    // no post behind it
+    assert.deepEqual(await page.locator('details.ev[open] .edit .links > *').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集']);
+    const link = new URL(await page.locator('details.ev[open] .gcal').getAttribute('href'));
+    assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location'), link.searchParams.get('details')],
+      ['友だちとライブ', '20261226T093000Z/20261226T113000Z', '東京ドーム　東京都', '19時に入口\nB列 12番\n\n出演：ほしぞらパレット\n開演 18:30']);
+    await page.locator('details.ev[open]').scrollIntoViewIfNeeded();
+    await shot('10-own-event');
+    /* It is with the others everywhere: today's strip, the search (by the memo's words too), the account's own count. */
+    await go('#/search?q=' + encodeURIComponent('B列 12番'));
+    assert.deepEqual(await page.locator('details.ev h3').allInnerTexts(), ['直した題名', '友だちとライブ']);
+    await go('#/');
+    assert.equal(await text('.days .day[data-day="2026-12-26"] .c'), '1件');
+    /* Kept on the device. Rewritten: the day changed, the account taken away; the screen goes to its day. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/calendar?d=2026-12-26');
+    await page.click('#main details.ev summary');
+    await page.click('.edit .open');
+    assert.deepEqual([await page.inputValue('.edit input[name="title"]'), await page.inputValue('.edit select[name="account"]'), await page.inputValue('.edit textarea[name="memo"]')], ['友だちとライブ', 'sample_idol', '19時に入口\nB列 12番']);
+    await page.fill('.edit input[name="date"]', '2026-12-27');
+    await page.selectOption('.edit select[name="account"]', '');
+    await page.click('.edit .save');
+    await page.waitForSelector('.cal-day[data-day="2026-12-27"].on');
+    assert.equal(await page.locator('.cal-day[data-day="2026-12-26"] .c').count(), 0);
+    assert.equal(await text('#main .dayhead h3'), '12月27日(日)');
+    assert.equal(await page.locator('details.ev[open] .who').count(), 0);
+    assert.equal(await page.locator('.daysum .names').count(), 0);
+    /* An event that ended before today is not written in. */
+    await page.click('.adder .add-own');
+    await page.fill('.ownbox input[name="title"]', 'きのうの予定');
+    await page.fill('.ownbox input[name="date"]', '2026-11-30');
+    await page.click('.ownbox .save');
+    assert.match(await text('.toast'), /今日より前に終わる予定は追加できません/);
+    await page.click('.ownbox .links .ghost');
+    assert.equal(await page.locator('.ownbox').count(), 0);
+    /* Deleted: gone from the device, with a question first. */
+    await page.click('#main details.ev[open] .edit .open');
+    await page.click('.edit .hide');
+    assert.match(await text('dialog.ask-box'), /この予定を削除しますか/);
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForFunction(() => !document.querySelector('.cal-day[data-day="2026-12-27"] .c'));
+    await go('#/edits');
+    assert.equal(await page.locator('.idol:has-text("友だちとライブ")').count(), 0);            // it is not among the events "put away": it is gone
+  });
+
   await step('the settings: the day and the time of each reminder are chosen and kept; the words the owner asked for', async () => {
     await go('#/settings');
     assert.doesNotMatch(await text('#main'), /サーバー|送信/);

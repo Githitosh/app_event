@@ -11,7 +11,8 @@
 
    In the app (app_event) the same shapes also make a calendar file (ics.mjs), which needs no network at
    all, and the description is written in the language the reader chose (LABELS; Japanese when none is
-   given, as on the web page). The app also keeps what of an event went into a calendar (signature). */
+   given, as on the web page). The app also keeps what of an event went into a calendar (signature).
+   An event the reader wrote in by hand (lib/own.mjs: `own`) is not said to be read from a post. */
 
 const DAY = 86400e3, JST = 9 * 3600e3;
 const dayMs = iso => Date.parse(iso + 'T00:00:00Z');
@@ -60,7 +61,7 @@ export function describe(e, nameOf = h => '@' + h, memo = '', L = LABELS.ja) {
   if (e.ticket) lines.push(L.ticket + e.ticket);
   if (e.link) lines.push(L.more + e.link);
   for (const a of e.acts || []) if (a.post) lines.push(L.post + a.post);
-  lines.push(e.image ? L.readPicture : L.read);
+  if (!e.own) lines.push(e.image ? L.readPicture : L.read);
   return lines.join('\n');
 }
 export const place = e => [e.venue, e.pref && !String(e.venue || '').includes(e.pref) ? e.pref : ''].filter(Boolean).join('　');
