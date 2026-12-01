@@ -188,6 +188,8 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
 - The button that leaves a form with nothing kept (an event being corrected or written in, a
   favourite's name) says 「戻る」 ("Back"), not 「やめる」. The button at the top that adds an account
   says 「@追加」 ("@ Add"), not 「＋ 追加」: a plus did not say what is added (the owner, 2026-12-01).
+- The setting that chooses between Japanese and English is called 「言語」 ("Language"), not
+  「ことば」, in the settings and wherever the terms and the notes name it (the owner, 2026-12-01).
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").
  Japanese is the first language. With Japanese the calendar is Japan's, with
