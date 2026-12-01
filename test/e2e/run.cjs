@@ -1313,6 +1313,74 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('.idol').count(), 2);
   });
 
+  await step('the calendar keeps the days gone by: an event that is over stays there, faint, with what was corrected in it; the other screens show what is to come', async () => {
+    /* An event of the reader's own for tomorrow, beside the favourites' events. */
+    await go('#/calendar?d=2026-12-02');
+    await page.click('.adder .add-own');
+    await page.fill('.ownbox input[name="title"]', 'あしたの予定');
+    await page.click('.ownbox .save');
+    await page.waitForFunction(() => (document.querySelector('.cal-day[data-day="2026-12-02"] .c') || {}).textContent === '1');
+    assert.deepEqual(await page.locator('.cal-day.past .c').count(), 0);                           // nothing is over yet
+    /* A week later the app is opened again: the favourites are read again, and what is over is not let go. */
+    const before = net.asked.length;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.clock.pauseAt(new Date('2026-12-08T03:00:00Z'));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await page.waitForFunction(() => /最終更新/.test(document.getElementById('status').textContent));
+    for (const until = Date.now() + 15e3; net.asked.length < before + 2 && Date.now() < until;) await page.waitForTimeout(200);
+    assert.ok(net.asked.length >= before + 2, 'the favourites were read again');
+    await page.waitForTimeout(600);
+    /* Today's screen and the search have what is to come, and no more. */
+    await go('#/');
+    assert.equal(await text('.hero .date'), '2026年12月8日(火)');
+    assert.equal(await page.locator('.days .day').first().getAttribute('data-day'), '2026-12-08');
+    await go('#/search?q=' + encodeURIComponent('直した題名'));
+    assert.equal(await page.locator('details.ev').count(), 0);
+    await go('#/search?q=' + encodeURIComponent('あしたの予定'));
+    assert.equal(await page.locator('details.ev').count(), 0);
+    /* The calendar has the days gone by: the day's number of events and its round pictures, faint. */
+    await go('#/calendar');
+    const cell = day => page.locator(`.cal-day[data-day="${day}"]`).evaluate(d => [d.classList.contains('past'), (d.querySelector('.c') || {}).textContent || '', d.querySelectorAll('.marks .av').length,
+      ...['.d', '.c', '.marks'].map(s => (d.querySelector(s) ? getComputedStyle(d.querySelector(s)).opacity : ''))]);
+    assert.deepEqual(await cell('2026-12-05'), [true, '1', 2, '0.45', '0.45', '0.45']);
+    assert.deepEqual(await cell('2026-12-02'), [true, '1', 0, '0.45', '0.45', '0.45']);
+    assert.deepEqual((await cell('2026-12-08')).slice(0, 1).concat((await cell('2026-12-10')).slice(0, 2), (await cell('2026-12-10')).slice(3)), [false, false, '1', '1', '1', '1']);
+    await shot('16-calendar-past');
+    /* A day gone by, chosen: its events are listed, faint, with what was corrected by hand still in them. */
+    await page.click('.cal-day[data-day="2026-12-05"]');
+    assert.deepEqual([await page.locator('#main details.ev h3').allInnerTexts(), await text('#main .box .dayhead h3'), await text('.daysum .count'), await page.locator('#main details.ev .tags .hand').count()],
+      [['直した題名'], '12月5日(土)', '1件', 1]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#main .gone')].map(x => getComputedStyle(x).opacity)), ['0.6', '0.6']);
+    await page.click('#main details.ev summary');
+    assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*START 19:00/);
+    /* (It was handed to a calendar and corrected, before: both are still known of it.) */
+    assert.deepEqual(await page.locator('details.ev[open] .edit .links .btn').allInnerTexts(), ['Googleカレンダーにもう一度追加 ↗', '編集', '非表示', '元に戻す']);
+    await page.locator('#main .daysum').evaluate(el => el.scrollIntoView());
+    await shot('16-past-day');
+    /* A day with none says so, and no more; today and the days to come are not faint. */
+    await page.click('.cal-day[data-day="2026-12-03"]');
+    assert.deepEqual([await text('#main .empty'), await page.locator('#main .gone').count()], ['この日のイベントは見つかっていません', 2]);
+    await page.click('.cal-day[data-day="2026-12-10"]');
+    assert.deepEqual([await page.locator('#main details.ev h3').allInnerTexts(), await page.locator('#main .gone').count()], [['さんぷるの森'], 0]);
+    /* An event of the reader's own that is over is there too, and can still be rewritten: it stays under its day. */
+    await page.click('.cal-day[data-day="2026-12-02"]');
+    assert.deepEqual(await page.locator('#main details.ev h3').allInnerTexts(), ['あしたの予定']);
+    await page.click('#main details.ev summary');
+    await page.click('details.ev[open] .edit .open');
+    await page.fill('.edit input[name="title"]', 'すぎた予定');
+    await page.click('.edit .save');
+    await page.waitForFunction(() => [...document.querySelectorAll('#main details.ev h3')].some(x => x.textContent === 'すぎた予定'));
+    assert.deepEqual([await page.locator('.cal-day.on').getAttribute('data-day'), await text('#main .box .dayhead h3'), await page.locator('#main .gone').count()], ['2026-12-02', '12月2日(水)', 2]);
+    assert.doesNotMatch(await lastSaid(), /今日より前/);
+    /* Kept on the device: there again when the app is opened once more. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/calendar');
+    assert.deepEqual([(await cell('2026-12-05')).slice(0, 3), (await cell('2026-12-02')).slice(0, 2)], [[true, '1', 2], [true, '1']]);
+  });
+
   await step('the engine that reads pictures starts from the app\'s own files and reads', async () => {
     await page.clock.resume();
     const read = await page.evaluate(async () => {

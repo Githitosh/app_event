@@ -130,6 +130,13 @@ test("an account of the reader's own is kept in a backup as one: never an accoun
   assert.deepEqual(unpack(JSON.stringify(pack({ accounts: all.accounts }))).data.accounts[1], got[0]);
 });
 
+test('a file with more announcements for an account than the app keeps brings the later ones', () => {
+  const it = n => ({ found: { date: '2026-12-05', title: 'イベント' + n }, src: { h: 'many', post: 'https://x.com/many/status/' + (1000 + n), at: '2026-11-01T00:00:00.000Z', text: '告知' + n } });
+  const file = { format: FORMAT, version: 1, accounts: [{ h: 'many', name: 'M' }], cache: { many: { v: 6, at: 5, tried: 5, name: 'M', state: '', list: Array.from({ length: 405 }, (x, n) => it(n)) } } };
+  const list = unpack(JSON.stringify(file)).data.cache.many.list;
+  assert.deepEqual([list.length, list[0].found.title, list[399].found.title], [400, 'イベント5', 'イベント404']);
+});
+
 test("the photos chosen for favourites go into a backup and come back: small pictures only, of its accounts only", () => {
   const small = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==', other = 'data:image/jpeg;base64,/9j/2wBDAAYEBQ==';
   const state = { accounts: [{ h: 'Sample_Idol', name: 'A' }, { h: 'me_abc', name: 'B', own: true }], pics: { sample_idol: small, me_abc: other, gone: small } };

@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, listOf, pastEvents, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -239,16 +239,20 @@ function ownFields(o) {
   const value = () => {
     if (!title.value.trim()) { toast(t('own.needTitle')); title.focus(); return null; }
     if (!date.value) { toast(t('own.needDate')); date.focus(); return null; }
-    if ((until.value > date.value ? until.value : date.value) < S.today) { toast(t('own.past')); date.focus(); return null; }
+    /* (An event that is over already, seen in the calendar, can still be rewritten: it stays where it is.) */
+    const over = !!o.id && (o.until || o.date) < S.today;
+    if (!over && (until.value > date.value ? until.value : date.value) < S.today) { toast(t('own.past')); date.focus(); return null; }
     return { title: title.value, date: date.value, until: until.value, open: doors.value, start: start.value, venue: venue.value, pref: pref.value, memo: memo.value, h: who.value, who: who.value ? '' : typed.value };
   };
   return { form, value, title };
 }
 /* The screens go to the event's day, so that what was written is seen at once. */
 function followOwn(o) {
-  const day = o.date < S.today ? S.today : o.date;
+  /* (An event that is over stays under its own day, in the calendar; today's strip has no such day.) */
+  const over = (o.until || o.date) < S.today;
+  const day = !over && o.date < S.today ? S.today : o.date;
   S.calDay = day; S.calMonth = day.slice(0, 7);
-  if (day < addDays(S.today, 30)) S.day = day;
+  if (!over && day < addDays(S.today, 30)) S.day = day;
   S.reopen = ownKey(o);
 }
 function ownEditor(e, google) {
@@ -615,7 +619,9 @@ export function calendar(params) {
   const title = h('h1', { class: 'cal-title num', 'aria-live': 'polite' });
   const grid = h('div', { class: 'cal', role: 'grid' });
   const head = h('div', { class: 'sec' }), list = h('div');
-  const eventsOn = day => (day >= S.today ? S.events.filter(e => onDay(e, day)) : []);
+  /* The days gone by keep their events (the owner asked for it, 2026-12-02: an event that is over is
+     not taken away from the calendar). They are faint, the day in the calendar and what is listed of it. */
+  const eventsOn = day => (day >= S.today ? S.events.filter(e => onDay(e, day)) : [...pastEvents(), ...S.events].filter(e => onDay(e, day)));
   const draw = () => {
     const y = Number(S.calMonth.slice(0, 4)), m = Number(S.calMonth.slice(5, 7)), sel = S.calDay;
     title.textContent = W.monthTitle(y, m);
@@ -630,8 +636,9 @@ export function calendar(params) {
           onclick: () => { S.calDay = day; S.calMonth = day.slice(0, 7); draw(); },
         }, h('span', { class: 'd', text: String(Number(day.slice(8))) }), h('span', { class: 'hn', text: holidayName(day, true) }), n ? h('span', { class: 'c', text: String(n) }) : null, n ? dayMarks(on) : null);
       }))));
-    const on = sel >= S.today ? S.events.filter(e => onDay(e, sel)) : [];
-    dayEvents(head, list, sel, on, () => (sel < S.today ? empty(t('cal.none'), t('cal.past')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))));
+    const on = eventsOn(sel);
+    dayEvents(head, list, sel, on, () => (sel < S.today ? empty(t('cal.none')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))));
+    for (const part of [head, list]) part.classList.toggle('gone', sel < S.today);
   };
   const move = n => { S.calMonth = addMonths(S.calMonth, n); draw(); };
   draw();

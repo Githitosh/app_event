@@ -118,6 +118,20 @@ export { eventsInPicture };
 
 /* The rules of extract.mjs as a number: what was kept under older rules is not carried over. */
 export const RULES = 6;
+/* The days gone by are kept, to be seen in the calendar (the owner asked for it, 2026-12-02: an event
+   that is over is not taken away there). Not without end, on a device with little room: an account's
+   announcements stay for a year after their day (PAST_DAYS: the app hands it to announcements and
+   carryOver, which by themselves keep a day), and KEEP_MOST of them at most for an account; when there
+   are more, the ones longest over go first (trimPast). What is to come is never let go for room. */
+export const PAST_DAYS = 365, KEEP_MOST = 400;
+export function trimPast(list, today, most = KEEP_MOST) {
+  const all = (list || []).filter(it => it && it.found && it.src);
+  if (all.length <= most) return all;
+  const end = it => it.found.until || it.found.date;
+  const over = all.map((it, i) => [end(it), i]).filter(x => x[0] < today).sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
+  const gone = new Set(over.slice(0, all.length - most).map(x => x[1]));
+  return all.filter((it, i) => !gone.has(i));
+}
 /* An account read again: the announcements kept from before whose posts were not among the ones read
    this time (they have moved down the account's page) stay until their day is over; the posts read
    this time speak for themselves. */

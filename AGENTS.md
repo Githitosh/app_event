@@ -224,6 +224,20 @@ pictures' middle: the letter "…" stands at the foot of its line in some typefa
 glance they are made from the events as they are shown; they say nothing to a screen reader (the day's
 own words say how many events it has).
 
+The calendar keeps the days gone by (the owner asked for it, 2026-12-02: an event that is over is not
+taken away there, and the days gone by are all faint). In the month, a day that is over has its number
+of events and its round pictures as any day has, faint; chosen, its events are listed under it, faint
+too, with what was corrected in them, and can still be opened, corrected and put away (an event of the
+reader's own that is over can be rewritten, and stays under its day; none is written in for a day gone
+by). Only the calendar has them: today's screen, the weekend, the lists, the search, the account's own
+screen, the reminders and the calendar files are of what is to come, as before (`S.events`;
+`pastEvents` in `src/app/core.mjs` is what is over, made when the calendar asks). They are not kept
+without end, on a device with little room: an account's announcements stay for a year after their day
+(`PAST_DAYS` in `src/lib/merge.mjs`), four hundred of them at most for an account, the ones longest over
+going first (`trimPast`); the reader's own events stay a year too, and when there is no room for a new
+one, the one longest over makes room. A correction, an event put away and a calendar mark are kept as
+long as their event is. What was let go before this (a day after its day) is not had back.
+
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
 shows what was done. A passing message is only for what could not be done (a field left empty, a file

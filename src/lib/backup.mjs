@@ -65,7 +65,8 @@ function cacheEntry(v) {
   if (!isObj(v)) return null;
   return {
     v: num(v.v), at: num(v.at), tried: num(v.tried), name: str(v.name, 100),
-    list: unpackList(v.list).map(item).filter(Boolean).slice(0, 400),
+    /* (as many as the app keeps for an account, lib/merge.mjs KEEP_MOST: of more, the later ones) */
+    list: unpackList(v.list).map(item).filter(Boolean).slice(-400),
     state: ['unread', 'locked', 'notfound'].includes(v.state) ? v.state : '', pending: [],
   };
 }

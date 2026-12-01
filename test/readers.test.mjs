@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAccount, ReadFailed, wake, resting } from '../src/lib/readers.mjs';
-import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf } from '../src/lib/merge.mjs';
+import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf, trimPast, PAST_DAYS, KEEP_MOST } from '../src/lib/merge.mjs';
 import { wholeText, MEMO_MOST } from '../src/lib/extract.mjs';
 
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
@@ -70,6 +70,38 @@ test('an announcement that has moved down the account\'s page stays until its da
   const list = carryOver(old, announcements(posts, 'a', later), posts, later);
   assert.deepEqual(list.map(x => x.found.date), ['2026-12-20', '2026-12-13']);
   assert.deepEqual(mergeAll([list], '2026-12-01').map(e => e.title), ['生誕祭', 'ワンマンライブ']);
+});
+
+test('the days gone by are kept for the calendar: a year of them, read again or moved down the page; what is to come is as before', () => {
+  const p = (id, at, text) => ({ id, h: 'x', name: '', at, text, urls: [], sensitive: false });
+  const first = [p('10', '2026-11-20T10:00:00.000Z', '12/20(日) ワンマンライブ\n会場: 渋谷Milkyway\nOPEN 18:00'), p('11', '2026-11-21T10:00:00.000Z', '11/29(日) 対バン\n会場: 池袋EDGE\nOPEN 18:00'), p('12', '2026-11-22T10:00:00.000Z', '12/6(日) 定期公演\n会場: 新宿ReNY\nOPEN 18:00')];
+  const old = announcements(first, 'a', Date.parse('2026-11-29T03:00:00Z'), PAST_DAYS);
+  /* Ten days on: post 11 has moved down the page, post 12 is read again; both their days are over. */
+  const later = Date.parse('2026-12-09T03:00:00Z');
+  const posts = [p('12', '2026-11-22T10:00:00.000Z', '12/6(日) 定期公演\n会場: 新宿ReNY\nOPEN 18:00'), p('13', '2026-11-30T10:00:00.000Z', '12/13(日) 生誕祭\n会場: 渋谷 CLUB QUATTRO\nOPEN 17:30')];
+  /* By themselves the two keep a day, as they did; handed the year, they keep what is over. */
+  assert.deepEqual(carryOver(old, announcements(posts, 'a', later), posts, later).map(x => x.found.date), ['2026-12-20', '2026-12-13']);
+  const list = carryOver(old, announcements(posts, 'a', later, PAST_DAYS), posts, later, PAST_DAYS);
+  assert.deepEqual(list.map(x => x.found.date).sort(), ['2026-11-29', '2026-12-06', '2026-12-13', '2026-12-20']);
+  /* The lists of what is to come do not have them; the calendar asks from a year back, and has them. */
+  assert.deepEqual(mergeAll([list], '2026-12-09').map(e => e.title), ['生誕祭', 'ワンマンライブ']);
+  assert.deepEqual(mergeAll([list], '2025-12-09').map(e => [e.date, e.title]), [['2026-11-29', '対バン'], ['2026-12-06', '定期公演'], ['2026-12-13', '生誕祭'], ['2026-12-20', 'ワンマンライブ']]);
+  /* What was over more than a year ago is let go. */
+  const year = later + (PAST_DAYS + 30) * 86400e3;
+  assert.deepEqual(carryOver(list, [], [], year, PAST_DAYS).map(x => x.found.date), []);
+  assert.equal(PAST_DAYS, 365);
+});
+
+test('an account is not kept without end: when there are too many announcements, the ones longest over go first', () => {
+  const it = (date, until = '') => ({ found: { date, until, title: 't' + date }, src: { h: 'a', post: 'https://x.com/a/status/' + date.replace(/-/g, '') } });
+  const list = [it('2026-11-01'), it('2026-12-20'), it('2026-10-01'), it('2026-11-20', '2026-12-10'), it('2026-11-15'), it('2027-01-05')];
+  assert.deepEqual(trimPast(list, '2026-12-01', 10), list);
+  assert.deepEqual(trimPast(list, '2026-12-01', 6).map(x => x.found.date), list.map(x => x.found.date));
+  /* The order is kept; the two longest over go; a run that is still on is not over. */
+  assert.deepEqual(trimPast(list, '2026-12-01', 4).map(x => x.found.date), ['2026-12-20', '2026-11-20', '2026-11-15', '2027-01-05']);
+  /* What is to come is never let go for room. */
+  assert.deepEqual(trimPast(list, '2026-12-01', 1).map(x => x.found.date), ['2026-12-20', '2026-11-20', '2027-01-05']);
+  assert.deepEqual([trimPast(null, '2026-12-01'), trimPast([null, {}, it('2026-12-02')], '2026-12-01').length, KEEP_MOST], [[], 1, 400]);
 });
 
 test('vxTwitter answers when FxTwitter does not', async () => {

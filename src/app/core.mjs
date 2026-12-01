@@ -12,7 +12,7 @@
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
 import { readAccount, ReadFailed, picture } from '../lib/readers.mjs';
-import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, RULES } from '../lib/merge.mjs';
+import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, trimPast, RULES, PAST_DAYS } from '../lib/merge.mjs';
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
@@ -117,9 +117,10 @@ export async function restore() {
   setLang(S.settings.lang);
   if (DEMO) { Object.assign(S, sample()); return; }
   const [accounts, edits, gcal, seen, own, pics] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {}), store.get('own', []), store.get('pics', {})]);
-  /* The reader's own events; one that ended a month ago is let go, as the events read are. */
-  const monthAgo = addDays(S.today, -30);
-  S.own = (Array.isArray(own) ? own : []).map(ownItem).filter(o => o && (o.until || o.date) >= monthAgo).slice(0, OWN_MOST);
+  /* The reader's own events; one that ended a year ago is let go, as the events read are (the days
+     gone by are kept for the calendar: lib/merge.mjs PAST_DAYS). */
+  const since = addDays(S.today, -PAST_DAYS);
+  S.own = (Array.isArray(own) ? own : []).map(ownItem).filter(o => o && (o.until || o.date) >= since).slice(0, OWN_MOST);
   S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
   for (const a of S.accounts) {
     const label = cleanName(a.label); if (label) a.label = label; else delete a.label;
@@ -144,9 +145,14 @@ export function save() {
   const newest = Object.entries(S.seen).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
   store.set('seen', Object.fromEntries(newest.map(([id, k]) => [id, { ...k, items: packList(k.items) }])));
   /* A correction is kept for two hundred days: its event is long over by then. So are the calendar marks. */
+  /* (And as long as its event is kept for the calendar: a correction, or an event put away, must not
+     come undone while the event can still be seen there. The day is the one in the mark's name, or the
+     day the event was corrected to; an event of the reader's own keeps its marks while it is kept.) */
   const old = v => !v || Date.now() - ((typeof v === 'number' ? v : v.at) || 0) > 200 * DAY;
-  for (const [k, v] of Object.entries(S.edits)) if (old(v)) delete S.edits[k];
-  for (const part of [S.gcal.sent, S.gcal.later]) for (const [k, v] of Object.entries(part)) if (old(v)) delete part[k];
+  const since = addDays(S.today, -PAST_DAYS), mine = new Set(S.own.map(ownKey));
+  const shown = (k, v) => mine.has(k) || [(/:(\d{4}-\d{2}-\d{2})$/.exec(k) || [])[1], v && v.date, v && v.until].some(d => typeof d === 'string' && d >= since);
+  for (const [k, v] of Object.entries(S.edits)) if (old(v) && !shown(k, v)) delete S.edits[k];
+  for (const part of [S.gcal.sent, S.gcal.later]) for (const [k, v] of Object.entries(part)) if (old(v) && !shown(k, v)) delete part[k];
   store.set('edits', S.edits);
   store.set('gcal', S.gcal);
   store.set('own', S.own);
@@ -216,7 +222,21 @@ export function rebuild() {
   /* An event of the reader's own that was put away (edits, under its own key) is left out too. */
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden);
   S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), own, S.today, out).filter(e => !away.has(e.pref));
+  gone = null;
   remindSoon();
+}
+/* The events that are over (the owner asked for it, 2026-12-02: the calendar keeps the days gone by).
+   They are in no list but the calendar's: S.events is what is to come, as before. Made when the calendar
+   asks for them, once for each time the events are made anew; with the same corrections, and without
+   what was put away or out of sight, as the events to come. */
+let gone = null;
+export function pastEvents() {
+  if (gone) return gone;
+  const out = new Set(S.accounts.filter(a => a.hidden).map(a => key(a.h))), away = new Set(S.settings.areasOut || []);
+  const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden), since = addDays(S.today, -PAST_DAYS);
+  gone = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), since, S.edits), own, since, out)
+    .filter(e => (e.until || e.date) < S.today && !away.has(e.pref));
+  return gone;
 }
 /* The events put away by hand, each once (an event that two favourites announced is kept under two
    keys; the settings' list of them counts in the same way). And all of them brought back at once: what
@@ -272,7 +292,13 @@ function whose(fields) {
 /* → the event; 'full' (no more events of the reader's own), 'favs' (no more favourites, for the name
    typed), or null (no event: no name or no day). */
 export function addOwn(fields) {
-  if (S.own.length >= OWN_MOST) return 'full';
+  /* (No room: an event of the reader's own that is over makes room, the one longest over first.) */
+  if (S.own.length >= OWN_MOST) {
+    const over = S.own.filter(o => (o.until || o.date) < S.today).sort((a, b) => (a.until || a.date).localeCompare(b.until || b.date))[0];
+    if (!over) return 'full';
+    S.own = S.own.filter(o => o !== over);
+    delete S.gcal.sent[ownKey(over)]; delete S.gcal.later[ownKey(over)]; delete S.edits[ownKey(over)];
+  }
   if (!fieldsOf(fields)) return null;
   const hdl = whose(fields);
   if (hdl == null) return 'favs';
@@ -326,12 +352,13 @@ export async function read(hdl) {
      memo of its events needs them.) */
   const whole = k => !(k.items || []).some(it => it && it.src && it.src.read == null);
   const known = p => { const k = S.seen[p.id]; return k && k.v === RULES && whole(k) && (!k.failed || now - k.at < DAY) ? k : null; };
-  const fresh = got ? [...announcements(r.posts, r.h, now), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
+  /* (The days gone by are kept for the calendar, a year of them: lib/merge.mjs PAST_DAYS.) */
+  const fresh = got ? [...announcements(r.posts, r.h, now, PAST_DAYS), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
   return {
     h: r.h, name: r.name || (had && had.name) || '',
     at: got ? now : (old && old.at) || 0, tried: now,
     /* An announcement that has moved down the account's page since it was read stays until its day is over. */
-    list: got ? carryOver(old && old.list, fresh, r.posts, now) : (old && old.list) || [],
+    list: got ? trimPast(carryOver(old && old.list, fresh, r.posts, now, PAST_DAYS), todayIso()) : (old && old.list) || [],
     state: r.locked ? 'locked' : r.unread ? 'unread' : '',
     pending: got ? ask.filter(p => !known(p)).map(p => ({ id: p.id, at: p.at, text: p.text, pics: p.pics.slice(0, 2) })) : (old && old.pending) || [],
   };
@@ -412,7 +439,7 @@ export function pictures(hdl, posts, sink) {
       try {
         for (const p of job.post.pics) {
           const got = await letters(picture(p.url, 'medium'));
-          items = eventsInPicture(got.text, job.post, job.h, Date.now(), 1, got.unsure);
+          items = eventsInPicture(got.text, job.post, job.h, Date.now(), PAST_DAYS, got.unsure);
           if (items.length) break;
         }
       } catch (e) { if (e && e.engine) { pic.off = true; break; } failed = true; }

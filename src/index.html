@@ -402,7 +402,10 @@ html:lang(en) .ev .time b { font-size: 14px; line-height: 1.5; }
 .cal-day .hn { font-size: 9px; line-height: 11px; height: 11px; max-width: 100%; padding: 0 1px; overflow: hidden; white-space: nowrap; color: var(--sun); }
 .cal-day .c { font-size: 11px; font-weight: 600; line-height: 16px; min-width: 18px; padding: 0 5px; border-radius: 2em; background: var(--soft); color: var(--accent-text); }
 .cal-day.out { opacity: .4; }
-.cal-day.past .d { opacity: .55; }
+/* The days gone by are kept, and are faint (the owner, 2026-12-02): the day's number, its number of
+   events and its round pictures in the calendar; and what is listed of such a day when it is chosen. */
+.cal-day.past .d, .cal-day.past .hn, .cal-day.past .c, .cal-day.past .marks { opacity: .45; }
+.gone { opacity: .6; }
 .cal-day.today .d { box-shadow: 0 0 0 2px var(--accent-text); }
 .cal-day.on { background: var(--soft); }
 .cal-day.on .d { background: var(--accent); color: var(--accent-ink); }
