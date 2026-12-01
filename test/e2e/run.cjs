@@ -356,6 +356,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await text('.profile h1'), await page.locator('details.ev').count()], ['ほしぞらパレット', 2]);
     /* Today's screen: a day with no event has its line; a day with one is said by the event's bar. */
     await go('#/');
+    /* The button that shows an account's events: a grey frame, as the field beside it has, and bold
+       letters (the owner, 2026-12-01). */
+    assert.deepEqual(await page.locator('.ask .btn').evaluate(b => { const c = getComputedStyle(b), f = getComputedStyle(document.querySelector('.ask textarea')); return [c.borderTopStyle, c.borderTopWidth, c.borderTopColor === f.borderTopColor, c.borderTopColor, c.fontWeight]; }),
+      ['solid', '1px', true, 'rgb(209, 217, 224)', '700']);
     /* The numbers and the favourites are the last thing on it, under the events: not above them. */
     assert.deepEqual(await page.evaluate(() => { const m = document.getElementById('main'), foot = m.lastElementChild; return [foot.className, !!foot.querySelector('.stats'), foot.querySelectorAll('.chips .chip').length, m.querySelectorAll('.hero .stats, .hero .chips').length, !!(m.querySelector('.days').compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING)]; }), ['homefoot', true, 2, 0, true]);
     assert.deepEqual(await page.locator('.hero > *').evaluateAll(l => l.map(x => x.className.split(' ')[0])), ['date', '', 'ask']);

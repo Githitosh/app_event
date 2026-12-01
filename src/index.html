@@ -25,6 +25,12 @@
   --bg: #FFFFFF; --card: #FFFFFF; --subtle: #F6F8FA; --ink: #1F2328; --sub: #59636E; --line: #D1D9E0;
   --accent: #B3DCFA; --accent-ink: #1F2328; --accent-text: #2B8BD6; --soft: #E8F5FF; --go: #FFEDA8; --neutral: rgba(129, 139, 152, .16);
   --sat: #2B8BD6; --sun: #D1242F; --ok: #1A7F37; --warn: #9A6700;
+  /* The same colours let through in part (the ink at 12%, the link's blue at 25% and 30%, …). They are
+     written out, light and dark, and not mixed by the browser: an older Android web view does not know
+     color-mix(), and a colour it cannot work out leaves a button with no frame at all. */
+  --edge: rgba(31, 35, 40, .12); --ring: rgba(43, 139, 214, .25); --link-edge: rgba(43, 139, 214, .3);
+  --ok-bg: rgba(26, 127, 55, .1); --ok-edge: rgba(26, 127, 55, .32); --warn-bg: rgba(154, 103, 0, .1); --warn-edge: rgba(154, 103, 0, .32);
+  --bar: rgba(255, 255, 255, .9); --bar-foot: rgba(255, 255, 255, .94);
   --r: 12px; --r-s: 10px;
   /* The grey of what is put out of sight (white letters stand on it): a light one, so that it does not
      stand out (the owner, 2026-12-01) */
@@ -43,6 +49,9 @@ html:lang(en) { --c-sat: var(--sub); --c-sun: var(--sub); }
     --bg: #0D1117; --card: #0D1117; --subtle: #151B23; --ink: #F0F6FC; --sub: #9198A1; --line: #3D444D;
     --accent: #B3DCFA; --accent-ink: #0D1117; --accent-text: #8AC8FF; --go: #FFEDA8; --soft: #12233A; --neutral: rgba(101, 108, 118, .32);
     --sat: #8AC8FF; --sun: #FF7B72; --ok: #3FB950; --warn: #D29922;
+    --edge: rgba(240, 246, 252, .12); --ring: rgba(138, 200, 255, .25); --link-edge: rgba(138, 200, 255, .3);
+    --ok-bg: rgba(63, 185, 80, .1); --ok-edge: rgba(63, 185, 80, .32); --warn-bg: rgba(210, 153, 34, .1); --warn-edge: rgba(210, 153, 34, .32);
+    --bar: rgba(13, 17, 23, .9); --bar-foot: rgba(13, 17, 23, .94);
     --off: #484F58;
   }
 }
@@ -65,7 +74,7 @@ h1, h2, h3, p { margin: 0; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* The top bar */
-.top { position: sticky; top: 0; z-index: 5; padding-top: var(--top); background: var(--bg); background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; z-index: 5; padding-top: var(--top); background: var(--bar); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .top .wrap { display: flex; align-items: center; gap: 8px; height: 56px; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 600; font-size: 17px; }
 .brand svg { width: 30px; height: 30px; display: block; }
@@ -73,7 +82,7 @@ h1, h2, h3, p { margin: 0; }
 /* A button as GitHub draws its plain ones: grey, a thin line around it */
 .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: var(--r-s); border: 1px solid var(--line); color: var(--ink); background: var(--subtle); font-weight: 600; font-size: 14px; text-decoration: none; }
 
-.demo { background: var(--soft); color: var(--ink); font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--line); border-bottom-color: color-mix(in srgb, var(--accent-text) 28%, transparent); }
+.demo { background: var(--soft); color: var(--ink); font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--link-edge); }
 .demo b { color: var(--accent-text); font-weight: 600; }
 
 /* Home */
@@ -94,8 +103,8 @@ h1, h2, h3, p { margin: 0; }
 
 .search { display: flex; gap: 8px; margin-top: 16px; }
 .search input { flex: 1; min-width: 0; height: 44px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 12px; outline: none; }
-.search input:focus, textarea:focus, .edit input:focus, .edit textarea:focus { border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 25%, transparent); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: var(--r-s); border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; }
+.search input:focus, textarea:focus, .edit input:focus, .edit textarea:focus { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: var(--r-s); border: 1px solid var(--edge); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 15px; text-decoration: none; white-space: nowrap; }
 .btn.ghost { background: var(--subtle); color: var(--ink); border-color: var(--line); }
 .btn.small { min-height: 38px; padding: 0 12px; font-size: 14px; }
 .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
@@ -175,17 +184,17 @@ h1, h2, h3, p { margin: 0; }
 .ev h3 { font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
 .ev .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
 /* Labels: small, round, a thin line of their own colour */
-.ev .tags span { font-size: 12px; font-weight: 500; line-height: 18px; color: var(--accent-text); background: var(--soft); border: 1px solid color-mix(in srgb, var(--accent-text) 30%, transparent); border-radius: 2em; padding: 0 8px; }
-.ev .tags .free, .ev .tags .hand { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); border-color: color-mix(in srgb, var(--ok) 32%, transparent); }
+.ev .tags span { font-size: 12px; font-weight: 500; line-height: 18px; color: var(--accent-text); background: var(--soft); border: 1px solid var(--link-edge); border-radius: 2em; padding: 0 8px; }
+.ev .tags .free, .ev .tags .hand { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-edge); }
 .ev .tags .own { color: var(--ink); background: var(--neutral); border-color: transparent; }
-.ev .tags .pic { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 32%, transparent); }
+.ev .tags .pic { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-edge); }
 .edit { margin-top: 12px; }
 .edit .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .edit .f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink); min-width: 0; }
 .edit .f.wide { grid-column: 1 / -1; }
 .edit input { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 12px; font-size: 16px; font-weight: 400; color: var(--ink); outline: none; -webkit-appearance: none; appearance: none; }
 .edit select { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font-size: 16px; font-weight: 400; color: var(--ink); }
-.edit select:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 25%, transparent); }
+.edit select:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
 .edit .links { grid-column: 1 / -1; margin-top: 2px; }
 .btn.danger { color: var(--sun); }
 .switch { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
@@ -193,7 +202,7 @@ h1, h2, h3, p { margin: 0; }
 /* A reminder: its switch, and under it the day and the time it comes. */
 .remind .when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 0 32px; }
 .remind .when select, .remind .when input { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font: inherit; font-size: 16px; color: var(--ink); }
-.remind .when select:focus, .remind .when input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 25%, transparent); }
+.remind .when select:focus, .remind .when input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
 .ev .place { color: var(--sub); font-size: 13px; margin-top: 3px; display: flex; gap: 4px; align-items: flex-start; overflow-wrap: anywhere; }
 .ev .place svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 3px; }
 .ev .who { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; flex-wrap: wrap; }
@@ -203,7 +212,7 @@ h1, h2, h3, p { margin: 0; }
 .ev .body > :first-child { margin-top: 0; }
 /* The memo: the post's words, or the reader's own */
 .memo .label { font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
-.memo .label .hand { font-weight: 500; line-height: 18px; color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent); border-radius: 2em; padding: 0 8px; }
+.memo .label .hand { font-weight: 500; line-height: 18px; color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-edge); border-radius: 2em; padding: 0 8px; }
 .memo .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; padding: 10px 12px; background: var(--subtle); border-radius: var(--r-s); max-height: 18em; overflow: auto; }
 .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .note { color: var(--sub); font-size: 12px; margin-top: 12px; }
@@ -251,7 +260,7 @@ textarea { display: block; width: 100%; min-height: 84px; margin-top: 12px; bord
 .dot.on { background: var(--ok); }
 
 /* The tabs at the foot */
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--bg); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding-bottom: var(--foot); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--bar-foot); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding-bottom: var(--foot); }
 .tabs .wrap { display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 4px; }
 .tabs a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 8px; color: var(--sub); text-decoration: none; font-size: 11px; font-weight: 600; }
 .tabs a svg { width: 24px; height: 24px; }
@@ -283,7 +292,9 @@ textarea { display: block; width: 100%; min-height: 84px; margin-top: 12px; bord
 .ask textarea { flex: 1; min-width: 0; min-height: 44px; height: 44px; margin: 0; padding: 9px 12px; background: var(--card); resize: none; line-height: 1.5; }
 .ask textarea.tall { height: 120px; resize: vertical; }
 /* The button that shows an account's events is a pale yellow (the owner's choice), the yellow of the mark's calendar */
-.ask .btn { background: var(--go); }
+/* Its frame is the grey of the field beside it, and its letters are bold, as every button's are (the
+   owner, 2026-12-01: a frame let through in part was too faint to see on a phone). */
+.ask .btn { background: var(--go); border-color: var(--line); }
 .result { margin-top: 16px; }
 .result .who { display: flex; align-items: center; gap: 12px; }
 .result .who .name { font-weight: 600; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -300,7 +311,7 @@ textarea { display: block; width: 100%; min-height: 84px; margin-top: 12px; bord
 
 /* ---------- what the app adds to the page it grew from ---------- */
 /* Labels of an event: handed to a calendar, or waiting to be */
-.ev .tags .cal.wait { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 32%, transparent); }
+.ev .tags .cal.wait { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-edge); }
 /* English tells the time with AM and PM: the column is wider */
 html:lang(en) .ev summary { grid-template-columns: 68px 1fr 20px; }
 html:lang(en) .ev .time b { font-size: 14px; line-height: 1.5; }
@@ -378,7 +389,7 @@ dialog.ask-box .links { justify-content: flex-end; margin-top: 16px; }
 dialog.name-box h2 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
 dialog.name-box p { font-size: 13px; color: var(--sub); }
 dialog.name-box input { display: block; width: 100%; height: 44px; margin-top: 12px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; outline: none; }
-dialog.name-box input:focus { border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 25%, transparent); }
+dialog.name-box input:focus { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
 dialog.name-box .links { flex-wrap: wrap; }
 /* A favourite's row: the pen that rewrites its name, beside the cross that takes it off the list. */
 .idol.fav { gap: 4px; }
