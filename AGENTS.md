@@ -226,6 +226,8 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   says 「@追加」 ("@ Add"), not 「＋ 追加」: a plus did not say what is added (the owner, 2026-12-01).
 - The setting that chooses between Japanese and English is called 「言語」 ("Language"), not
   「ことば」, in the settings and wherever the terms and the notes name it (the owner, 2026-12-01).
+- The button that brings back an event put away (the settings' list) says 「表示する」 ("Show"), not
+  「また表示する」 (the owner, 2026-12-01).
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").
 

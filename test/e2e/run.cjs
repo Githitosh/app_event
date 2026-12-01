@@ -676,7 +676,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('.toast'), /非表示にしました。「設定」→「手で直した予定」で戻せます/);
     /* It is among the events put away, by its name, and is brought back from there. */
     await go('#/edits');
-    assert.deepEqual(await page.locator('.idol.hidden:has-text("友だちとライブ") .btn').allInnerTexts(), ['また表示する', '削除']);
+    assert.deepEqual(await page.locator('.idol.hidden:has-text("友だちとライブ") .btn').allInnerTexts(), ['表示する', '削除']);
     assert.match(await text('.idol.hidden:has-text("友だちとライブ") .handle'), /12月27日\(日\)・自分で追加/);
     await page.click('.idol.hidden:has-text("友だちとライブ") .btn:not(.drop)');
     await go('#/calendar');
@@ -817,7 +817,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('.idol.fixed .name').allInnerTexts(), ['直した題名']);
     assert.deepEqual(await page.locator('.idol.hidden .name').allInnerTexts(), ['ほしぞらの夜']);
     assert.match(await text('.idol.hidden .handle'), /12月23日\(水\)・編集済み/);
-    assert.equal(await text('.idol.hidden button'), 'また表示する');
+    assert.equal(await text('.idol.hidden button'), '表示する');                       // the owner's word for it (2026-12-01), not 「また表示する」
     await shot('12-edits');
     /* Shown again: its correction is still there, and is now among the corrected. */
     await page.click('.idol.hidden button');
