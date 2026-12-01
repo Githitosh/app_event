@@ -177,6 +177,9 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   with the app (10). The privacy policy says the same of a leak (its 10) and points to the terms.
 - The page that tells how the app works is called 「アプリ」 ("App"), and the button that writes the
   calendar file 「カレンダー書き出し（.ics）」 ("Calendar export (.ics)").
+- The button that leaves a form with nothing kept (an event being corrected or written in, a
+  favourite's name) says 「戻る」 ("Back"), not 「やめる」. The button at the top that adds an account
+  says 「@追加」 ("@ Add"), not 「＋ 追加」: a plus did not say what is added (the owner, 2026-12-01).
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").
  Japanese is the first language. With Japanese the calendar is Japan's, with
