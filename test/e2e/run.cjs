@@ -370,6 +370,53 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('details.ev').count(), 1);
   });
 
+  await step("today's screen: the chosen day at a glance follows a correction; a favourite's events are put out of sight and brought back", async () => {
+    await go('#/');
+    await page.click('.days .day[data-day="2026-12-05"]');
+    /* Under the strip of days: how many events, where (the place by its name, no prefecture), whose. */
+    const glance = async () => [await text('.daysum .count'), await text('.daysum .places'), await text('.daysum .names')];
+    assert.deepEqual(await glance(), ['1件', '新宿BLAZE 2F', 'ほしぞらパレット・森野さんぷる']);
+    /* A place corrected by hand is corrected there too, at once. */
+    await page.click('#main details.ev summary');
+    await page.click('.edit .open');
+    await page.fill('.edit input[name="venue"]', '東京ドーム');
+    await page.click('.edit .save');
+    await page.waitForFunction(() => document.querySelector('.daysum .places').textContent === '東京ドーム');
+    assert.deepEqual(await glance(), ['1件', '東京ドーム', 'ほしぞらパレット・森野さんぷる']);
+    await page.evaluate(() => document.querySelector('.days').scrollIntoView());
+    await shot('10-day-at-a-glance');
+    await page.click('.edit .open');
+    await page.fill('.edit input[name="venue"]', '新宿BLAZE 2F');
+    await page.click('.edit .save');
+    await page.waitForFunction(() => document.querySelector('.daysum .places').textContent === '新宿BLAZE 2F');
+    /* Every favourite is at the bottom, each with a button that puts its events out of sight. */
+    const chips = () => page.locator('.homefoot .chip.fav').evaluateAll(l => l.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(await chips(), ['ほしぞらパレット 2 非表示', '森野さんぷる 2 非表示']);
+    await page.click('.homefoot .chip.fav:has-text("森野さんぷる") button');
+    await page.waitForSelector('.homefoot .chip.fav.off');
+    assert.deepEqual(await chips(), ['ほしぞらパレット 2 非表示', '森野さんぷる 表示']);
+    assert.match(await text('.homefoot .note'), /「非表示」にしたお気に入りの予定は/);
+    await page.evaluate(() => document.querySelector('.homefoot').scrollIntoView({ block: 'end' }));
+    await shot('10-favourite-hidden');
+    assert.deepEqual(await glance(), ['1件', '新宿BLAZE 2F', 'ほしぞらパレット']);            // what two announced stays, under the other's name
+    await go('#/calendar');
+    assert.equal(await page.locator('.cal-day[data-day="2026-12-15"] .c').count(), 0);          // the play's run is out of sight
+    await go('#/favs');
+    assert.deepEqual(await page.locator('.idol .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);   // it is still a favourite
+    assert.match(await text('.idol:has-text("森野さんぷる") .handle'), /予定を非表示中/);
+    /* Kept on the device; brought back with the same button. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.idol');
+    await go('#/');
+    assert.equal(await page.locator('.homefoot .chip.fav.off').count(), 1);
+    await page.click('.homefoot .chip.fav.off button');
+    await page.waitForFunction(() => !document.querySelector('.homefoot .chip.fav.off'));
+    assert.equal(await page.locator('.homefoot .note').count(), 0);
+    await go('#/calendar');
+    assert.equal(await text('.cal-day[data-day="2026-12-15"] .c'), '1');
+  });
+
   await step('the settings: the day and the time of each reminder are chosen and kept; the words the owner asked for', async () => {
     await go('#/settings');
     assert.doesNotMatch(await text('#main'), /サーバー|送信/);

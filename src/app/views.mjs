@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, STAR, CAL, LEFT, RIGHT, confirmBox, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, namesIn, why, stateWord, run,
+  key, has, nameOf, listOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, namesIn, why, stateWord, run,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
 import { mergeAll, memoOf, onDay, showDay } from '../lib/merge.mjs';
@@ -186,10 +186,22 @@ export function eventBox(e, d) {
    choice, 2026-12-01): by each event's own box, beside the link to its post. Only a day with no event
    has a line of its own, above what is said about it. */
 function dayEvents(head, list, day, on, none) {
-  head.hidden = on.length > 0;
-  head.replaceChildren(...(on.length ? [] : [h('h2', { class: 'dayline ' + wdClass(day) }, h('span', null, dayWords(day)), dayTags(day)), h('span', { class: 'n num', text: t('n.events', 0) })]));
-  list.className = on.length ? 'daylist' : '';
+  head.className = on.length ? 'daysum' : 'sec';
+  head.replaceChildren(...(on.length ? daySummary(on) : [h('h2', { class: 'dayline ' + wdClass(day) }, h('span', null, dayWords(day)), dayTags(day)), h('span', { class: 'n num', text: t('n.events', 0) })]));
   list.replaceChildren(...(on.length ? on.map(e => eventBox(e, day)) : [none()]));
+}
+/* The chosen day at a glance, above its events (the owner asked for it, 2026-12-01): how many events,
+   where (the places by their names, without the prefecture) and whose (the favourites that announced
+   them). It is made from the events as they are shown, so a place corrected by hand, an event put away
+   or a favourite put out of sight is followed here at once. */
+const unique = list => [...new Map(list.filter(Boolean).map(x => [fold(x), x])).values()];
+function daySummary(on) {
+  const places = unique(on.map(e => e.venue)), names = unique(on.flatMap(e => e.acts.map(a => nameOf(a.h))));
+  return [
+    h('p', { class: 'count num', text: t('n.events', on.length) }),
+    places.length ? h('p', { class: 'places', 'aria-label': t('day.places') }, icon(PIN), h('span', { text: places.join(t('day.sep')) })) : null,
+    names.length ? h('p', { class: 'names', 'aria-label': t('day.names') }, icon(STAR), h('span', { text: names.join(t('day.sep')) })) : null,
+  ];
 }
 /* A list of events, each under its day. A run that has begun is listed under today. */
 export const byDay = list => list.map(e => eventBox(e, showDay(e, S.today)));
@@ -220,9 +232,17 @@ export function home() {
   const month = within(all, 30);
   const today = all.filter(e => onDay(e, S.today));
   const venues = new Set(month.filter(e => e.venue).map(e => fold(e.venue)));
-  const top = new Map();
-  for (const e of month) for (const a of e.acts) top.set(a.h, (top.get(a.h) || 0) + 1);
-  const chips = [...top].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const shows = new Map();
+  for (const e of month) for (const a of e.acts) shows.set(key(a.h), (shows.get(key(a.h)) || 0) + 1);
+  /* Every favourite, in the order they were added, each with a button that puts its events out of sight
+     or brings them back (the owner asked for it, 2026-12-01). */
+  const favChip = a => {
+    const name = a.name || '@' + a.h;
+    return h('span', { class: 'chip fav' + (a.hidden ? ' off' : '') },
+      h('a', { href: '#/account/' + encodeURIComponent(a.h) }, name, a.hidden ? null : h('span', { class: 'n num', text: String(shows.get(key(a.h)) || 0) })),
+      DEMO ? null : h('button', { type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'home.hide'),
+        onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } }));
+  };
   const areas = new Map();
   for (const e of month) if (e.pref) areas.set(e.pref, (areas.get(e.pref) || 0) + 1);
   const days = h('div', { class: 'days', role: 'tablist', 'aria-label': t('home.days') });
@@ -260,8 +280,8 @@ export function home() {
         h('span', null, icon(STAR), h('b', { text: String(S.accounts.length) }), t('home.favs', MAX)),
         h('span', null, icon(CAL), h('b', { text: month.length.toLocaleString('en-US') }), t('home.month')),
         h('span', null, icon(PIN), h('b', { text: venues.size.toLocaleString('en-US') }), t('home.venues'))),
-      chips.length ? h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }),
-        chips.map(([hdl, n]) => h('a', { class: 'chip', href: '#/account/' + encodeURIComponent(hdl) }, nameOf(hdl), h('span', { class: 'n num', text: String(n) })))) : null) : null,
+      h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }), S.accounts.map(favChip)),
+      S.accounts.some(a => a.hidden) ? h('p', { class: 'note', text: t('home.hidden.note') }) : null) : null,
   ];
 }
 
@@ -357,7 +377,7 @@ export function favs() {
     return h('div', { class: 'idol' },
       h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, a.name, 'big'),
         h('div', { class: 't' }, h('div', { class: 'name', text: a.name || '@' + a.h }),
-          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never'))) })),
+          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never'))) + (a.hidden ? '・' + t('favs.hidden') : '') })),
         h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0))),
       h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', a.name || a.h), onclick: async () => { if (await confirmBox(t('favs.remove.ask', a.name || '@' + a.h), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
   };

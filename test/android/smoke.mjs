@@ -199,6 +199,8 @@ try {
     /* The event in its box: the link to its post on X beside its day; no picture of a post anywhere. */
     assert.equal(await page(() => document.querySelector('#main .box .dayhead .xlink').getAttribute('href')), 'https://x.com/sample_idol/status/1001');
     assert.equal(await text('#main details.ev .place'), '新宿BLAZE・東京');
+    /* The chosen day at a glance, above its event: how many, where (no prefecture), whose. */
+    assert.deepEqual([await text('#main .daysum .count'), await text('#main .daysum .places'), await text('#main .daysum .names')], ['1件', '新宿BLAZE', 'ほしぞらパレット']);
     assert.equal(await count('img'), 0);
     await shot('03-calendar');
   });

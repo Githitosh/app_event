@@ -104,7 +104,7 @@ export function unpack(text) {
   if (!(d.version >= 1) || d.version > VERSION) return { ok: false, why: 'newer' };
   const seen = new Set();
   const accounts = (Array.isArray(d.accounts) ? d.accounts : []).filter(a => isObj(a) && HANDLE.test(a.h || '') && !seen.has(a.h.toLowerCase()) && seen.add(a.h.toLowerCase()))
-    .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: str(a.name, 100), added: day(a.added) }));
+    .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: str(a.name, 100), added: day(a.added), ...(a.hidden === true ? { hidden: true } : {}) }));
   const cache = {};
   if (isObj(d.cache)) for (const a of accounts) { const c = cacheEntry(d.cache[a.h.toLowerCase()]); if (c) cache[a.h.toLowerCase()] = c; }
   const cal = isObj(d.calendar) ? d.calendar : {};

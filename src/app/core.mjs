@@ -145,9 +145,18 @@ export async function wipe() {
 export const has = hdl => S.accounts.some(a => key(a.h) === key(hdl));
 export const nameOf = hdl => (S.accounts.find(a => key(a.h) === key(hdl)) || {}).name || (S.look && key(S.look.h) === key(hdl) && S.look.name) || '@' + hdl;
 export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.isArray(c.list) ? c.list : []; };
+/* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
+   still read, but its events are left out of every list, of the calendar and of the reminders, until it
+   is shown again. An event that another favourite announced too stays, under that one's name. */
 export function rebuild() {
-  S.events = mergeAll(S.accounts.map(a => listOf(a.h)), S.today, S.edits);
+  S.events = mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits);
   remindSoon();
+}
+export function showAccount(hdl, on) {
+  const a = S.accounts.find(x => key(x.h) === key(hdl));
+  if (!a) return;
+  if (on) delete a.hidden; else a.hidden = true;
+  rebuild(); save();
 }
 export const within = (list, days) => { const end = addDays(S.today, days); return list.filter(e => showDay(e, S.today) < end); };
 /* The announcements an event was read from: what a correction and a calendar mark belong to. */

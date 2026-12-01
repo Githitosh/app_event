@@ -90,12 +90,22 @@ stays under it.
 The day is said once (the owner, 2026-12-01). Where the events of one chosen day are listed (today's
 strip of days, the calendar), there is no line with the day above the boxes: each event's own bar says
 it, in letters as large as a section's heading. Only a day with no event has a line of its own (the day
-and "0件") above what is said about it.
+and "0件") above what is said about it. Above a day's events stands the day at a glance instead (the
+owner asked for it): how many events, where (the places by their names, without the prefecture) and
+whose (the favourites that announced them). It is made from the events as they are shown, so that a
+place corrected by hand, an event put away or a favourite put out of sight is followed there at once:
+keep it so, and keep nothing of it apart.
 
 On today's screen the events come first (the owner, 2026-12-01): under the field where an account is
 named come the strip of days and the day's events. The numbers (favourites, shows, venues) and the
 favourites' chips are the last thing on the screen: above the events they pushed them out of sight as
 the favourites grew. Do not put anything that grows with the favourites above the events.
+
+Every favourite is in that last list, each with a button that puts its events out of sight or brings
+them back (the owner asked for it, 2026-12-01; `hidden` on the account, `rebuild` in
+`src/app/core.mjs`). A favourite out of sight stays a favourite and is still read; its events are left
+out of every list, of the calendar and of the reminders. This is another thing than an event put away
+by hand (`edits`), and is taken back by its own button.
 
 What the app has beside these stays (the owner, 2026-11-30: "the calendar and the two languages as they
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,

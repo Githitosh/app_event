@@ -93,6 +93,11 @@ test('read back in: nothing here is lost, what is missing is added, the newer wi
   assert.equal(unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: many.accounts })).data.accounts.length, 100);
 });
 
+test('a favourite put out of sight is kept so in a backup', () => {
+  const file = { format: FORMAT, version: 1, accounts: [{ h: 'shown', name: 'A' }, { h: 'hidden_one', name: 'B', hidden: true }, { h: 'not_really', name: 'C', hidden: 'yes' }] };
+  assert.deepEqual(unpack(JSON.stringify(file)).data.accounts.map(a => [a.h, a.hidden]), [['shown', undefined], ['hidden_one', true], ['not_really', undefined]]);
+});
+
 test('the settings the device may hold', () => {
   assert.deepEqual(settingsFrom({ lang: 'en', pictures: true, morning: 'yes', eve: true }), { lang: 'en', eve: true });
   /* When a reminder comes: one of the days offered and a time of day, or it is left out. */
