@@ -13,7 +13,9 @@ export const HOSTS = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com']
    2026-12-01; the version read was the one effective 2026-10-09): who may use it, privacy, the content,
    using it, disclaimers and limits of liability, general. The words are the app's own. The risks are
    named one by one, and for every one of them, as for anything else, the developer bears no
-   responsibility whatsoever (the owner's wording: AGENTS.md). */
+   responsibility whatsoever (the owner's wording: AGENTS.md). The owner also asked (2026-12-01) that
+   changes, fixes and updates, bugs and behaviour the developer did not intend, and cyberattacks be
+   named, and that the user hold the developer responsible for nothing to do with the app. */
 const terms = {
   ja: {
     title: "利用規約",
@@ -84,7 +86,9 @@ const terms = {
           "他の人に見られること：端末を他の人が使った場合や、バックアップのファイル・カレンダーのファイルを置いた場所、Googleカレンダーの共有の設定によっては、内容を他の人に見られることがあります。",
           "リンク先でのトラブル：チケットの販売ページ、投稿の中のリンク、Googleカレンダーなどは、それぞれの運営者のものです。リンク先での購入、申し込み、個人情報の入力、そこで生じたトラブルは、利用者とリンク先との間のことです。",
           "通信と端末への負担：読み取りには通信を使うため、通信料がかかることがあります。画像の文字の読み取りは端末の中で行うため、電池の消耗、発熱、動作が遅くなること、保存領域を使うことがあります。",
-          "不具合と安全性：本アプリには、不具合や安全上の欠陥が含まれていることがあります。端末や OS の種類・版によっては、動かない、表示が崩れることがあります。",
+          "変更・修正・アップデート：本アプリは、予告なく変更・修正・アップデートされることがあります。それによって、動作や表示が変わる、機能がなくなる、設定や保存した内容が変わる・消える、新しい不具合が生じる、前の版に戻せない、といったことがありえます。アップデートが行われないことや、遅れることもあります。",
+          "開発者の意図していない不具合や動作：本アプリには、開発者が意図していない不具合、誤った動作、誤った修正、安全上の欠陥が含まれていることがあります。端末や OS の種類・版によっては、動かない、表示が崩れることがあります。",
+          "サイバー攻撃など：不正アクセス、改ざん、ウイルスなどの不正なプログラム、通信の盗み見やなりすまし、本アプリを装った偽のアプリや改変された版、外部サービス・配布元・端末・OS への攻撃、安全上の欠陥の悪用などにより、本アプリが正しく動かない、内容が書き換えられる、データが消える・漏れる、端末に被害が及ぶ、といったことがありえます。",
           "提供の終了：本アプリは、予告なく、更新が止まる、配布が終わる、使えなくなることがあります。",
           "第三者とのトラブル：投稿者、主催者、会場、権利者、外部サービスの運営者、その他の人との間で、本アプリの利用に関して問題が生じることがあります。",
           "法令などの変更：法令、外部サービスの規約、アプリストアの方針の変更により、本アプリの全部または一部が使えなくなることがあります。",
@@ -110,11 +114,14 @@ const terms = {
           "投稿者、外部サービスの運営者、リンク先の運営者、その他の第三者の行為や、その内容",
           "データの消失・破損・漏えい、端末やほかのソフトウェアへの影響",
           "通知が届かないこと、遅れること",
-          "本アプリの内容の変更、中断、提供の終了",
-          "「9. 想定されるリスク」に挙げたこと、その他、本アプリに関係するすべてのこと",
+          "本アプリの変更、修正、アップデート（行われたこと、行われなかったこと、遅れたことを含みます）、中断、提供の終了",
+          "開発者が意図していない不具合、誤った動作、誤った修正",
+          "サイバー攻撃、不正アクセス、改ざん、ウイルスなどの不正なプログラム、安全上の欠陥の悪用",
+          "「9. 想定されるリスク」に挙げたこと、その他、本アプリに関係するあらゆること",
         ],
         "責任を負わない損害には、直接の損害、間接の損害、付随的な損害、特別な損害、結果として生じた損害、得られたはずの利益や機会を失ったこと、出費、データを失ったこと、精神的な苦痛など、あらゆる種類のものを含みます。",
         "これは、契約にもとづく請求、不法行為（過失を含みます）にもとづく請求、その他どのような理由による請求であっても同じです。損害が生じるおそれを、開発者が知っていた場合や、知らされていた場合であっても同じです。",
+        "利用者は、本アプリに関するあらゆることについて、開発者に対して一切の責任を問わないものとし、損害の賠償その他いかなる請求もしないものとします。",
         "本アプリに不満がある場合に利用者ができることは、本アプリの利用をやめることだけです。",
       ] },
       { h: "11. 利用者の責任", p: [
@@ -210,7 +217,9 @@ const terms = {
           "Being seen by others: what is kept may be seen by others if they use your device, or depending on where you put backup files and calendar files and on how your Google Calendar is shared.",
           "Trouble at linked sites: ticket pages, links inside posts, Google Calendar and the like belong to those who run them. Purchases, applications, personal information you enter there, and any trouble there, are between you and them.",
           "Connection and load on the device: reading uses your connection, which may cost you data charges. Pictures are read on the device, which may use battery, make the device warm or slow, and take up storage.",
-          "Bugs and security: the App may contain bugs and security flaws. On some devices and system versions it may not run, or may not be shown properly.",
+          "Changes, fixes and updates: the App may be changed, fixed or updated without notice. That may change how it works or looks, take a feature away, change or erase settings or what was kept, bring new bugs, or leave no way back to the version before. An update may also not come, or come late.",
+          "Bugs and behaviour the developer did not intend: the App may contain bugs, wrong behaviour, wrong fixes and security flaws that the developer did not intend. On some devices and system versions it may not run, or may not be shown properly.",
+          "Cyberattacks and the like: through unauthorized access, tampering, viruses and other malicious programs, eavesdropping on or impersonation of connections, fake or altered copies passed off as the App, attacks on the outside services, on where the App is distributed, on the device or on its system, or the abuse of a security flaw, the App may not work properly, what it shows may be altered, data may be lost or disclosed, and the device may be harmed.",
           "The App ending: without notice, the App may stop being updated or distributed, or stop working.",
           "Trouble with third parties: issues may arise, in connection with your use of the App, with authors of posts, organizers, venues, rights holders, those who run the outside services, or anyone else.",
           "Changes in law and rules: a change in the law, in the terms of the outside services or in the policies of the app stores may make all or part of the App unusable.",
@@ -236,11 +245,14 @@ const terms = {
           "The acts or the content of authors of posts, of those who run the outside services or the linked sites, or of any other third party",
           "Loss of, damage to or disclosure of data, and effects on the device or on other software",
           "A reminder that does not arrive, or arrives late",
-          "A change to the App, an interruption of it, or its ending",
-          "Anything named under \"9. Risks\", and anything else to do with the App",
+          "A change, a fix or an update of the App (one that was made, one that was not, one that came late), an interruption of the App, or its ending",
+          "Bugs, wrong behaviour and wrong fixes that the developer did not intend",
+          "Cyberattacks, unauthorized access, tampering, viruses and other malicious programs, and the abuse of security flaws",
+          "Anything named under \"9. Risks\", and anything else whatsoever to do with the App",
         ],
         "The losses for which no responsibility is borne include losses of every kind: direct, indirect, incidental, special and consequential losses, lost profits and opportunities, expenses, lost data, and distress.",
         "This holds whatever the claim is based on, whether contract, tort (including negligence) or anything else, and even if the developer knew, or was told, that the loss might arise.",
+        "You do not hold the developer responsible for anything whatsoever to do with the App, and you make no claim against the developer, for compensation or for anything else.",
         "If you are not satisfied with the App, the one thing you can do is stop using it.",
       ] },
       { h: "11. Your responsibility", p: [

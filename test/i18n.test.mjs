@@ -67,6 +67,13 @@ test('the terms and the privacy policy are whole in both languages', () => {
     assert.ok(PAGES.terms[l].sections.find(s => s.h.startsWith('9.')).p.find(Array.isArray).length >= 12, 'the risks, one by one');
     assert.ok(part(9).includes(said[l]), 'the risks: ' + l);
     assert.ok(part(10).includes(said[l]), 'the disclaimer: ' + l);
+    /* Changes, fixes and updates, what the developer did not intend, and cyberattacks: among the risks
+       and among what no responsibility is borne for; and the user holds the developer responsible for
+       nothing to do with the app. */
+    for (const word of (l === 'ja' ? ['アップデート', '意図していない', 'サイバー攻撃'] : ['update', 'did not intend', 'yberattacks'])) {
+      assert.ok(part(9).includes(word) && part(10).includes(word), word);
+    }
+    assert.ok(part(10).includes(l === 'ja' ? '一切の責任を問わない' : 'You do not hold the developer responsible for anything whatsoever'), 'not held responsible: ' + l);
     assert.doesNotMatch(JSON.stringify([PAGES.terms[l], PAGES.privacy[l]]), /サーバー|送信|server|sent (?:nowhere|to )/i);
   }
   const text = l => JSON.stringify([PAGES.terms[l], PAGES.privacy[l]]);
