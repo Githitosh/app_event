@@ -26,13 +26,24 @@ test('the page may ask its own files, the two readers and the picture host, and 
   assert.equal(/@import|url\(\s*['"]?https?:/i.test(html), false);
 });
 
-test('the only addresses that are asked are in lib/readers.mjs; the picture host is asked for pictures of posts only', async () => {
+test('the only addresses that are asked are in lib/readers.mjs; the picture host is asked for pictures of posts and for favourites\' own pictures on X', async () => {
   const all = [...await files('src/lib/'), ...await files('src/app/')];
   for (const [name, code] of all) {
     const fetched = /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/.test(code);
     if (name === 'src/lib/readers.mjs') { for (const h of READERS) assert.ok(code.includes('https://' + h), h); continue; }
-    /* core.mjs fetches a picture's bytes to read its letters: the address comes from readers.mjs picture(). */
-    if (name === 'src/app/core.mjs') { assert.equal((code.match(/\bfetch\(/g) || []).length, 1); assert.match(code, /letters\(picture\(p\.url, 'medium'\)\)/); continue; }
+    /* core.mjs fetches two things, both from X's picture host and nowhere else: a post's picture, to
+       read its letters, and a favourite's own picture on X, to keep a small copy of it as the
+       favourite's round picture (the owner asked for it, 2026-12-02; before, an account's picture was
+       never fetched). Each address comes from readers.mjs, which lets nothing else through: picture()
+       for a post's, portrait() for an account's. */
+    if (name === 'src/app/core.mjs') {
+      assert.equal((code.match(/\bfetch\(/g) || []).length, 2);
+      assert.match(code, /letters\(picture\(p\.url, 'medium'\)\)/);
+      assert.match(code, /const from = portrait\(url\);\n  if \(DEMO \|\| !S\.agreed \|\| !from \|\| !has\(hdl\) \|\| isOwn\(hdl\)\) return;/);
+      assert.match(code, /faceJobs\.push\(\{ h: hdl, from \}\)/);
+      assert.match(code, /await fetch\(job\.from, \{ mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' \}\)/);
+      continue;
+    }
     assert.equal(fetched, false, name + ' asks the network');
     for (const h of READERS) assert.equal(code.includes('https://' + h), false, name + ' names a reader');
   }
@@ -41,9 +52,10 @@ test('the only addresses that are asked are in lib/readers.mjs; the picture host
      the contact page), or stand in the sample and in the standards' names. */
   const known = [...READERS, PICTURES, 'x.com', 'calendar.google.com', 'github.com', 'example.com', 'www.w3.org', 'eventbook.githitosh.github.io'];
   for (const h of hosts) assert.ok(known.includes(h), 'an address nobody decided on: ' + h);
-  /* No picture element is put on a screen at all, and no picture of anybody else's is shown. An account's
-     round picture is drawn from its name, or is a photo the reader chose on the device (the owner asked
-     for it, 2026-12-01). The photo is opened in dom.mjs photoOpen, the one place where a picture is
+  /* No picture element is put on a screen at all, and nothing is shown from another site's address. An
+     account's round picture is drawn from its name, or is a photo the reader chose on the device (the
+     owner asked for it, 2026-12-01), or, for a favourite of X, a small copy of the account's own picture
+     on X, made and kept on the device (the owner asked for it, 2026-12-02). A photo is opened in dom.mjs photoOpen, the one place where a picture is
      opened (and never put on the page as a picture: it is drawn into the frame it is fitted in, and
      made small), and is shown as the round's own ground in views.mjs, the one place where a picture is
      named: nothing but a data: address made here can stand there (photoOf). */
@@ -92,4 +104,14 @@ test('the page looks the same in an older web view: no colour is left for the br
     assert.equal(css.split(name + ':').length - 1, 2, name);
     assert.ok(css.includes('var(' + name + ')'), name);
   }
+});
+
+test("an account's own picture on X is asked of X's picture host only, and of nobody when it has none", async () => {
+  const { portrait, picture } = await import('../src/lib/readers.mjs');
+  assert.equal(portrait('https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_normal.jpg'), 'https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_200x200.jpg');
+  for (const u of ['https://abs.twimg.com/sticky/default_profile_images/default_profile_200x200.png', 'https://example.com/profile_images/1/a_normal.jpg', 'http://pbs.twimg.com/profile_images/1/a_normal.jpg',
+    'https://pbs.twimg.com.example.com/profile_images/1/a_normal.jpg', 'https://pbs.twimg.com/profile_images/1/a_normal.jpg?x=https://example.com', 'https://pbs.twimg.com/profile_images/../media/a.jpg',
+    'https://pbs.twimg.com/media/Gabc123xyz.jpg', 'data:image/jpeg;base64,AAAA', '', null]) assert.equal(portrait(u), '', String(u));
+  /* (and a post's picture is still told apart from it) */
+  assert.equal(picture('https://pbs.twimg.com/profile_images/1/a_normal.jpg'), '');
 });

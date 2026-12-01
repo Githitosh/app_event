@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, listOf, pastEvents, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, listOf, pastEvents, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -37,8 +37,13 @@ function round(handle, name, size, hue, photo) {
   /* The first letter as the eye sees it: a name the reader wrote may begin with an emoji of several parts. */
   return h('span', { class: cls, style: `background:hsl(${hue != null ? hue : tint(handle)} 62% 46%)`, 'aria-hidden': 'true', text: firstLetter(name || handle).toUpperCase() });
 }
+/* (Which picture: the photo the reader chose; else, when the reader chose a colour, the letter on it;
+   else the account's own picture on X, which a favourite of X has at first (the owner asked for it,
+   2026-12-02; core.mjs faceFor: a small copy kept on the device); else the letter on its own colour.) */
+const pictureOf = (handle, hue, photo) => photo || (hue == null ? faceFor(handle) : '');
 export function avatar(handle, name, size) {
-  return round(handle, name, size, hueFor(handle), photoFor(handle));
+  const hue = hueFor(handle);
+  return round(handle, name, size, hue, pictureOf(handle, hue, photoFor(handle)));
 }
 /* Whose events are on a day, as small round pictures under the day's number of events (the owner asked
    for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each favourite once, in the
@@ -738,7 +743,7 @@ async function editName(a) {
      While there is a photo, the colours are put away: nothing of them would show. */
   const draw = () => {
     dots.forEach((d, i) => d.setAttribute('aria-pressed', String(HUES[i] === hue)));
-    face.replaceChildren(round(a.h, shownName(a), 'big', hue, fresh ? '' : photo));
+    face.replaceChildren(round(a.h, shownName(a), 'big', hue, fresh ? '' : pictureOf(a.h, hue, photo)));
     face.hidden = !!fresh; fit.hidden = !fresh;
     hues.hidden = !!(fresh || photo);
     drop.hidden = !(fresh || photo);

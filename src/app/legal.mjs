@@ -39,17 +39,17 @@ const terms = {
         "本アプリは、投稿を読むために次の外部サービスへ、端末から直接通信します。",
         [
           "FxTwitter（api.fxtwitter.com）と vxTwitter（api.vxtwitter.com）：指定されたアカウントの公開投稿を読むための、第三者が運営する無料のサービスです。開発者や X Corp. が運営するものではありません。",
-          "X の画像配信先（pbs.twimg.com）：投稿に付いている画像の中の文字を、端末の中で読み取るために使います。画像そのものは表示しません。",
+          "X の画像配信先（pbs.twimg.com）：投稿に付いている画像の中の文字を、端末の中で読み取るために使います（投稿の画像そのものは表示しません）。また、お気に入りに登録した X のアカウントのアイコン（プロフィール画像）を取得するために使います。取得したアイコンは、小さくしたものがこの端末に保存され、お気に入りのアイコンとして表示されます。",
         ],
         "これらのサービスは、予告なく停止・変更されることがあります。その場合、新しい投稿は読み取れなくなりますが、端末に保存済みの予定は引き続き表示できます。",
         "「Googleカレンダーに追加」、元の投稿、チケットの販売ページなどのリンクは、ブラウザや各社のアプリで開きます。リンク先のサービスには、それぞれの利用規約とプライバシーポリシーが適用されます。",
         "本アプリが読むのは、利用者が名前を指定したアカウントだけです。検索や、検索の予想表示（サジェスト）はありません。外部サービスに負担をかけないよう、読み取りの回数と間隔を抑えています。",
       ] },
       { h: "5. 本アプリに表示される内容", p: [
-        "本アプリに表示される予定やメモのもとになる投稿は、それぞれの投稿者が作成したものです。投稿の文章と画像の権利、および内容についての責任は、それぞれの投稿者や権利者にあります。",
+        "本アプリに表示される予定やメモのもとになる投稿は、それぞれの投稿者が作成したものです。投稿の文章と画像の権利、および内容についての責任は、それぞれの投稿者や権利者にあります。お気に入りのアイコンとして表示される X のアカウントのアイコン（プロフィール画像）も、それぞれのアカウントの持ち主や権利者のものです。",
         "開発者は、投稿の内容を確かめたり、監視したり、管理したりしていません。表示される内容が完全であること、真実であること、正確であること、信頼できることを保証せず、内容を支持・推奨するものでもありません。",
         "本アプリには、不快な内容、有害な内容、不正確な内容、不適切な内容、誤解を招く内容や偽りの告知（なりすましのアカウントによるものを含みます）が表示されることがあります。表示された内容を利用するかどうか、信頼するかどうかは、利用者ご自身の判断と責任で決めてください。",
-        "本アプリは、利用者が自分で予定を確かめるために、投稿の文章（予定の「メモ」として）と元の投稿へのリンクを表示します。投稿の画像は表示しません。表示された内容を、権利者の許可なく転載・再配布しないでください。",
+        "本アプリは、利用者が自分で予定を確かめるために、投稿の文章（予定の「メモ」として）と元の投稿へのリンクを表示します。投稿の画像は表示しません。お気に入りに登録した X のアカウントについては、そのアカウントのアイコン（プロフィール画像）を小さくしたものを、お気に入りのアイコンとして表示します（自分で選んだ写真や色に変えられます）。表示された内容を、権利者の許可なく転載・再配布しないでください。",
         "見たくない予定は「この予定を表示しない」で、見たくないアカウントは「お気に入りから外す」で、表示されなくなります。投稿そのものに問題がある場合は、元の投稿から X に報告してください。本アプリの表示について問題がある場合は、下の連絡先までお知らせください。",
       ] },
       { h: "6. 読み取った情報の正確さ", p: [
@@ -77,6 +77,7 @@ const terms = {
         [
           "自分で追加・編集した内容の誤り：自分で追加した予定や、手で直した内容、付けた表示名は、利用者が入力したとおりに表示・通知されます。入力の誤りは、本アプリでは確かめません。",
           "アイコンに選んだ写真：お気に入りのアイコンにした写真は、小さくしたものがこの端末に保存され、バックアップのファイルにも入ります。写真に写っている人や、その写真の権利を持つ人との間のことは、写真を選んだ利用者ご自身のことです。",
+          "X のアカウントのアイコン：お気に入りに表示される X のアカウントのアイコンは、読み取り先が伝えたアドレスから取得したものです。古いままになること、取得できないこと、思っていたのと違う画像であることがあります。",
           "読み違い・読み落とし：日付、曜日、時間、会場、都道府県、料金、出演者、題名などが誤って読み取られること、読み取られないことがあります。別の日や、同じような名前の別の会場と取り違えることもあります。",
           "画像の読み取りの誤り：画像の中の文字は端末の中で機械的に読み取るため、文字や数字を取り違えることがあります。",
           "情報が古いこと：投稿のあとの変更・延期・中止・会場の変更・売り切れは、反映されないことがあります。削除された投稿の予定が残ることもあります。",
@@ -174,17 +175,17 @@ const terms = {
         "To read posts, the App connects directly from your device to the following outside services.",
         [
           "FxTwitter (api.fxtwitter.com) and vxTwitter (api.vxtwitter.com): free services run by third parties, used to read the public posts of the accounts you name. They are run neither by the developer nor by X Corp.",
-          "X's picture host (pbs.twimg.com): used to read, on your device, the words in the pictures attached to posts. The pictures themselves are not shown.",
+          "X's picture host (pbs.twimg.com): used to read, on your device, the words in the pictures attached to posts (the pictures of posts themselves are not shown). It is also used to fetch the icon (profile picture) of an X account you keep as a favorite: a small copy of it is kept on this device and shown as the favorite's icon.",
         ],
         "These services may stop or change without notice. If they do, new posts can no longer be read, but the events already kept on your device can still be shown.",
         "Links such as \"Add to Google Calendar\", the original post and ticket pages open in your browser or in those companies' apps. Each of those services has its own terms and privacy policy.",
         "The App reads only the accounts you name. It does not search, and it offers no search suggestions. It keeps the number and pace of its reads low so as not to burden the outside services.",
       ] },
       { h: "5. What the App shows", p: [
-        "The posts behind the events and memos shown in the App are made by those who posted them. The rights in the words and pictures of posts, and the responsibility for what they say, lie with their authors and rights holders.",
+        "The posts behind the events and memos shown in the App are made by those who posted them. The rights in the words and pictures of posts, and the responsibility for what they say, lie with their authors and rights holders. The icon (profile picture) of an X account, shown as a favorite's icon, likewise belongs to the account's holder or its rights holders.",
         "The developer does not check, monitor or control what posts say. The developer does not guarantee that what is shown is complete, true, accurate or reliable, and does not endorse or recommend it.",
         "The App may show things that are offensive, harmful, inaccurate or inappropriate, and things that are misleading or false (including announcements from accounts that pretend to be somebody else). Whether to use or to rely on what is shown is for you to decide, at your own risk.",
-        "The App shows the words of a post (as the memo of an event), with a link to the original, so that you can check an event for yourself. It does not show the pictures of posts. Do not copy or redistribute what is shown without the rights holder's permission.",
+        "The App shows the words of a post (as the memo of an event), with a link to the original, so that you can check an event for yourself. It does not show the pictures of posts. For an X account you keep as a favorite, it shows a small copy of the account's icon (profile picture) as the favorite's icon (you can put a photo or a color of your own in its place). Do not copy or redistribute what is shown without the rights holder's permission.",
         "You can stop seeing an event with \"Hide this event\", and an account by removing it from your favorites. If a post itself is a problem, please report it to X from the original post. If the way the App shows something is a problem, please write to the contact below.",
       ] },
       { h: "6. Accuracy of what is read", p: [
@@ -212,6 +213,7 @@ const terms = {
         [
           "Mistakes in what you wrote yourself: an event you added, a correction you made and a name you gave are shown, and reminded of, exactly as you entered them. The App does not check them.",
           "Photos chosen as icons: a small copy of a photo you choose as a favorite's icon is kept on this device, and goes into a backup file. Anything between you and the people in the photo, or those who hold rights in it, is yours to answer for.",
+          "Icons of X accounts: the icon of an X account shown for a favorite is fetched from the address the reading service gives. It may be out of date, may not be fetched at all, or may be a picture you did not expect.",
           "Misreading and missing: the day, the day of the week, the time, the place, the prefecture, the price, the performers or the title may be read wrongly, or not read at all. An event may be taken for another day, or for another place with a similar name.",
           "Misreading of pictures: the words in a picture are read by a machine on your device, which may take one letter or number for another.",
           "Out-of-date information: a change, a postponement, a cancellation, a change of place or a sell-out after the post may not be reflected. An event from a post that was deleted may stay.",
@@ -305,7 +307,7 @@ const privacy = {
       { h: '2. 端末の中に保存する情報', p: [
         '次の情報は、この端末（本アプリ専用の保存領域）に保存されます。',
         [
-          'お気に入りに登録した X のアカウント名と表示名、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
+          'お気に入りに登録した X のアカウント名と表示名、そのアカウントのアイコン（プロフィール画像）を小さくしたもの、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
           '手で直した内容、メモ、表示しないようにした予定、自分で追加した予定',
           '設定（言語、カレンダー、通知）、Googleカレンダーに追加した印',
@@ -316,7 +318,7 @@ const privacy = {
         '本アプリが通信する相手は、次の3つです。通信は端末から直接行われます。',
         [
           'api.fxtwitter.com、api.vxtwitter.com：利用者が指定したアカウントの公開投稿を読むとき（アカウントを入力したとき、更新したとき）',
-          'pbs.twimg.com：投稿に付いている画像の中の文字を読み取るとき（画像は表示しません）',
+          'pbs.twimg.com：投稿に付いている画像の中の文字を読み取るとき（投稿の画像は表示しません）と、お気に入りに登録した X のアカウントのアイコンを取得するとき（アカウントごとに1回。X でアイコンが変わったときは、もう1回）',
         ],
         'これらの通信では、インターネットの通信で一般に伝わる情報（IPアドレス、端末やアプリの種類など）と、読みたいアカウントの名前が、相手のサービスに伝わります。本アプリは、利用者を識別するための番号などを付け加えません。各サービスでの情報の扱いは、それぞれのサービスの方針に従います。',
         '機内モードなど通信できないときは、端末に保存済みの予定を表示します。',
@@ -363,7 +365,7 @@ const privacy = {
       { h: '2. What is kept on your device', p: [
         "The following is kept on this device (in the App's own storage).",
         [
-          'The names of the X accounts you keep as favorites, and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
+          'The names of the X accounts you keep as favorites, a small copy of each such account\'s icon (profile picture), and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
           'Your corrections, your notes, the events you hid and the events you added yourself',
           'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',
@@ -374,7 +376,7 @@ const privacy = {
         'The App connects to these three hosts. The connections are made directly from your device.',
         [
           'api.fxtwitter.com and api.vxtwitter.com: when the public posts of an account you named are read (when you enter an account, or refresh)',
-          'pbs.twimg.com: when the words in the pictures attached to posts are read (the pictures are not shown)',
+          'pbs.twimg.com: when the words in the pictures attached to posts are read (the pictures of posts are not shown), and when the icon of an X account you keep as a favorite is fetched (once for an account, and once more when its icon on X has changed)',
         ],
         'With these connections, what any internet connection carries (your IP address, the kind of device and app) and the name of the account to be read reach those services. The App adds no number or other identifier of its own. How each service treats that information is governed by its own policy.',
         'Without a connection (in flight mode, for one), the App shows the events already kept on your device.',
@@ -424,6 +426,7 @@ const how = {
       { h: '通信が必要なこと', p: [[
         'アカウントの最新の投稿を読む（api.fxtwitter.com、答えないときは api.vxtwitter.com）',
         '投稿の画像の文字を読む（pbs.twimg.com。画像は表示しません。文字の読み取りは端末の中）',
+        'お気に入りに登録した X のアカウントのアイコンを取得する（pbs.twimg.com。小さくしたものをこの端末に保存し、次からは通信なしで表示します）',
         'Googleカレンダーのページや、元の投稿、チケットのページを開く（ブラウザで開きます）',
       ]] },
       { h: 'データが残るしくみ', p: [
@@ -455,6 +458,7 @@ const how = {
       { h: 'What needs a connection', p: [[
         "Reading an account's latest posts (api.fxtwitter.com, or api.vxtwitter.com when that does not answer)",
         "Reading the words in a post's pictures (pbs.twimg.com; the pictures are not shown, and the reading itself is done on the device)",
+        "Fetching the icon of an X account you keep as a favorite (pbs.twimg.com; a small copy is kept on this device and shown without a connection from then on)",
         'Opening Google Calendar, the original post or a ticket page (they open in your browser)',
       ]] },
       { h: 'How your data stays', p: [

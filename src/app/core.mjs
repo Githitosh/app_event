@@ -11,7 +11,7 @@
    picture are read on this device (vendor/tesseract), one picture at a time, each picture once.
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
-import { readAccount, ReadFailed, picture } from '../lib/readers.mjs';
+import { readAccount, ReadFailed, picture, portrait } from '../lib/readers.mjs';
 import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, trimPast, RULES, PAST_DAYS } from '../lib/merge.mjs';
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
@@ -23,7 +23,8 @@ import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
 import { cleanName } from '../lib/names.mjs';
 import { PREFS } from '../lib/places.mjs';
-import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, photoOf, photosOf, OWN_MOST } from '../lib/own.mjs';
+import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, photoOf, photosOf, fitPhoto, PHOTO_SIDE, PHOTO_MOST, OWN_MOST } from '../lib/own.mjs';
+import { photoOpen, photoCut } from './dom.mjs';
 import * as native from './native.mjs';
 
 export const MAX = 100;          // favourites
@@ -69,6 +70,7 @@ export const S = {
   edits: {}, seen: {}, agreed: '', gcal: { sent: {}, later: {} },
   own: [],          // the events the reader wrote in by hand (lib/own.mjs)
   pics: {},         // the photos the reader chose as favourites' round pictures, by name in small letters (lib/own.mjs photoOf)
+  faces: {},        // the favourites' own pictures on X, small: { [name]: { from (its address), pic, done, tried } }
   settings: { lang: 'ja', weekStart: 'mon', holidays: 'jp', eve: false, eveDays: 1, eveAt: '20:00', morning: false, morningDays: 0, morningAt: '08:00', areasOut: [] },
   online: true, unsaved: false, reminders: { state: '', count: 0 },
   calDay: '', calMonth: '',
@@ -116,7 +118,7 @@ export async function restore() {
   S.agreed = typeof agreed === 'string' ? agreed : '';
   setLang(S.settings.lang);
   if (DEMO) { Object.assign(S, sample()); return; }
-  const [accounts, edits, gcal, seen, own, pics] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {}), store.get('own', []), store.get('pics', {})]);
+  const [accounts, edits, gcal, seen, own, pics, faces] = await Promise.all([store.get('accounts', []), store.get('edits', {}), store.get('gcal', {}), store.get('seen', {}), store.get('own', []), store.get('pics', {}), store.get('faces', {})]);
   /* The reader's own events; one that ended a year ago is let go, as the events read are (the days
      gone by are kept for the calendar: lib/merge.mjs PAST_DAYS). */
   const since = addDays(S.today, -PAST_DAYS);
@@ -128,6 +130,8 @@ export async function restore() {
     if (hueOf(a.hue) == null) delete a.hue;
   }
   S.pics = photosOf(pics, S.accounts);
+  S.faces = {};
+  for (const a of S.accounts) { const f = !a.own && faceOf(obj(faces)[key(a.h)]); if (f) S.faces[key(a.h)] = f; }
   S.edits = obj(edits); S.seen = obj(seen);
   /* (each post's words are written down once: lib/packed.mjs) */
   for (const [k, v] of Object.entries(S.seen)) { if (v && typeof v === 'object') v.items = unpackList(v.items); else delete S.seen[k]; }
@@ -157,6 +161,7 @@ export function save() {
   store.set('gcal', S.gcal);
   store.set('own', S.own);
   store.set('pics', S.pics);
+  store.set('faces', S.faces);
 }
 /* Answers when what was handed over is on the device (before the app goes to the back). */
 export const saved = () => store.flush();
@@ -204,6 +209,52 @@ export function paint(hdl, hue) {
    the app's other pieces. Nothing but such a small picture is kept as one (lib/own.mjs photoOf); no
    photo, and the round is the first letter on its colour again. */
 export const photoFor = hdl => S.pics[key(hdl)] || '';
+/* ---------- the favourites' own pictures on X ----------
+   A favourite of X has, at first, the account's own picture on X as its round picture (the owner asked
+   for it, 2026-12-02). Its address comes with the account's posts (lib/readers.mjs portrait(): nothing
+   but X's picture host for such pictures). The picture is fetched once, made small on the device as a
+   photo the reader chose is (dom.mjs), and kept on the device; it is fetched again only when the account
+   has another picture on X (another address), and, when it could not be had, a day later. Nothing is
+   shown from another site's address, and the page works with no connection as before. The reader's own
+   photo, or a colour the reader chose, stands in its place (views.mjs avatar). An account of the
+   reader's own has none: it is no account of X. */
+const faceOf = v => (v && typeof v === 'object' && typeof v.from === 'string' && portrait(v.from) === v.from
+  ? { from: v.from, pic: photoOf(v.pic), done: v.done === true && !!photoOf(v.pic), tried: Number.isFinite(v.tried) ? v.tried : 0 } : null);
+export const faceFor = hdl => { const f = S.faces[key(hdl)]; return (f && f.pic) || ''; };
+const faceJobs = [];
+let faceBusy = false;
+function wantFace(hdl, url) {
+  const from = portrait(url);
+  if (DEMO || !S.agreed || !from || !has(hdl) || isOwn(hdl)) return;
+  const had = S.faces[key(hdl)];
+  if (had && had.from === from && (had.done || Date.now() - (had.tried || 0) < DAY)) return;
+  if (!faceJobs.some(j => key(j.h) === key(hdl))) faceJobs.push({ h: hdl, from });
+  fetchFaces();
+}
+/* One at a time, and nothing while the phone has no connection (the pictures still wanted are asked
+   for when it is back: picturesWaiting). */
+async function fetchFaces() {
+  if (faceBusy) return;
+  faceBusy = true;
+  try {
+    while (faceJobs.length && S.online) {
+      const job = faceJobs.shift();
+      if (!has(job.h)) continue;
+      let pic = '';
+      try {
+        const res = await fetch(job.from, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
+        const got = res.ok ? await photoOpen(await res.blob()) : null;
+        if (got) pic = photoCut(got, fitPhoto(got.w, got.h), PHOTO_SIDE, PHOTO_MOST);
+      } catch (e) { /* not this time: the picture kept before stays, and it is asked for again in a day */ }
+      if (!has(job.h)) continue;
+      const had = S.faces[key(job.h)];
+      S.faces[key(job.h)] = pic ? { from: job.from, pic, done: true, tried: Date.now() } : { from: job.from, pic: (had && had.pic) || '', done: false, tried: Date.now() };
+      save();
+      if (pic) { dirty.now = true; hooks.redraw(false); }
+      if (faceJobs.length) await sleep(GAP);
+    }
+  } finally { faceBusy = false; }
+}
 export function setPhoto(hdl, photo) {
   if (!has(hdl)) return;
   const v = photoOf(photo);
@@ -355,7 +406,7 @@ export async function read(hdl) {
   /* (The days gone by are kept for the calendar, a year of them: lib/merge.mjs PAST_DAYS.) */
   const fresh = got ? [...announcements(r.posts, r.h, now, PAST_DAYS), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
   return {
-    h: r.h, name: r.name || (had && had.name) || '',
+    h: r.h, name: r.name || (had && had.name) || '', face: r.face || (had && had.face) || '',
     at: got ? now : (old && old.at) || 0, tried: now,
     /* An announcement that has moved down the account's page since it was read stays until its day is over. */
     list: got ? trimPast(carryOver(old && old.list, fresh, r.posts, now, PAST_DAYS), todayIso()) : (old && old.list) || [],
@@ -367,8 +418,9 @@ const intoCache = hdl => items => { const c = S.cache[key(hdl)]; if (c) c.list =
 export function keep(entry) {
   const a = S.accounts.find(x => key(x.h) === key(entry.h));
   if (a) { a.h = entry.h; if (entry.name) a.name = entry.name; }
-  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [] };
+  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], face: portrait(entry.face) };
   pictures(entry.h, entry.pending, intoCache(entry.h));
+  wantFace(entry.h, entry.face);
 }
 
 /* ---------- the letters in pictures ----------
@@ -456,7 +508,7 @@ export function pictures(hdl, posts, sink) {
 }
 /* The pictures that were left waiting (the app was closed, or had no connection) are read now. */
 export function picturesWaiting() {
-  for (const a of S.accounts) pictures(a.h, (S.cache[key(a.h)] || {}).pending, intoCache(a.h));
+  for (const a of S.accounts) { pictures(a.h, (S.cache[key(a.h)] || {}).pending, intoCache(a.h)); wantFace(a.h, (S.cache[key(a.h)] || {}).face); }
 }
 const stale = (a, now) => { const c = S.cache[key(a.h)]; return !c || (now - (c.at || 0) > TTL && now - (c.tried || 0) > RETRY); };
 
@@ -515,7 +567,7 @@ export function unregister(hdl) {
   /* An account of the reader's own taken out: its events stay, as nobody's (it has no @name to show). */
   if (isOwn(hdl)) for (const o of S.own) if (key(o.h) === key(hdl)) { o.h = ''; o.at = Date.now(); }
   S.accounts = S.accounts.filter(a => key(a.h) !== key(hdl));
-  delete S.cache[key(hdl)]; delete S.pics[key(hdl)];
+  delete S.cache[key(hdl)]; delete S.pics[key(hdl)]; delete S.faces[key(hdl)];
   store.remove('cache/' + key(hdl));
   rebuild(); save();
 }

@@ -13,7 +13,9 @@
    searched, and no other host is asked.
 
    The pictures attached to a post are told by their addresses on X's own picture host (pbs.twimg.com);
-   nothing is fetched from there here: the page shows them, and reads the words in them, itself.
+   nothing is fetched from there here: the page reads the words in them itself. So is the account's own
+   picture on X (the owner asked for it, 2026-12-02: a favourite's round picture is, at first, the
+   account's own): its address comes with the posts, and the page fetches it, once, itself.
 
    Reposts and replies to other people are left out. A reader that says "too many" rests ten minutes
    while the other goes on. What no reader answers is said to be unread, never made up. */
@@ -57,6 +59,15 @@ export function picture(url, size = 'small') {
   const ext = (m[2] || (/[?&]format=(jpg|jpeg|png|webp)/i.exec(url) || [])[1] || 'jpg').toLowerCase().replace('jpeg', 'jpg');
   return `https://pbs.twimg.com/media/${m[1]}?format=${ext}&name=${['small', 'medium', 'large'].includes(size) ? size : 'small'}`;
 }
+/* An account's own picture on X. Only an address on X's picture host, of the kind such pictures have,
+   counts, and it is asked for in one size (200 dots wide); anything else gives ''. (An account that
+   has set no picture has X's common one, on another host: that is none here, and the round picture is
+   drawn from the name.) */
+const PORTRAIT = /^https:\/\/pbs\.twimg\.com\/profile_images\/(\d{1,25})\/([A-Za-z0-9_-]{1,80}?)(?:_(?:normal|bigger|mini|200x200|400x400|reasonably_small|x96))?\.(jpg|jpeg|png|webp|gif)$/i;
+export function portrait(url) {
+  const m = PORTRAIT.exec(String(url || ''));
+  return m ? `https://pbs.twimg.com/profile_images/${m[1]}/${m[2]}_200x200.${m[3].toLowerCase()}` : '';
+}
 /* The pictures of a post, four at most: [{ url (small), alt }]. */
 const pictures = list => (Array.isArray(list) ? list : []).map(p => ({ url: picture(p && p.url), alt: String((p && (p.altText || p.alt_text)) || '') })).filter(p => p.url).slice(0, 4);
 const shape = (id, h, name, ms, text, sensitive, urls, pics) => ({
@@ -71,7 +82,7 @@ const TIMELINE = {
      page that does not come is done without. */
   async fx(h, fetcher, pages = 1) {
     const out = [], seen = new Set();
-    let cursor = '';
+    let cursor = '', face = '';
     for (let page = 0; page < pages; page++) {
       let d;
       try { d = await get(`${FX}/2/profile/${name15(h)}/statuses?count=40` + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), fetcher); }
@@ -82,6 +93,7 @@ const TIMELINE = {
         const to = st.replying_to && (st.replying_to.screen_name || st.replying_to);
         if (to && !same(to, st.author.screen_name)) continue;
         seen.add(String(st.id));
+        if (!face) face = portrait(st.author.avatar_url);
         out.push(shape(st.id, st.author.screen_name, st.author.name,
           st.created_timestamp ? st.created_timestamp * 1000 : Date.parse(st.created_at || ''), st.text, st.possibly_sensitive,
           st.raw_text && Array.isArray(st.raw_text.facets)
@@ -93,31 +105,35 @@ const TIMELINE = {
       if (!cursor || !list.length) break;
       if (page + 1 < pages) await sleep(opt400(fetcher));
     }
-    return out;
+    return { posts: out, face };
   },
   async vx(h, fetcher) {
     const d = await get(`${VX}/${name15(h)}?with_tweets=true`, fetcher);
     const list = d.latest_tweets || d.tweets;
     if (!Array.isArray(list)) throw new ReadFailed('refused');
-    return list
+    const own = list
       .filter(t => t && (t.tweetID || t.id) && !t.retweet && !/^RT @/.test(String(t.text || '')))
-      .filter(t => !t.replyingTo || same(t.replyingTo, t.user_screen_name || d.screen_name || h))
-      .map(t => shape(t.tweetID || t.id, t.user_screen_name || d.screen_name || h, t.user_name || d.name,
+      .filter(t => !t.replyingTo || same(t.replyingTo, t.user_screen_name || d.screen_name || h));
+    return {
+      posts: own.map(t => shape(t.tweetID || t.id, t.user_screen_name || d.screen_name || h, t.user_name || d.name,
         t.date_epoch ? t.date_epoch * 1000 : Date.parse(t.date || ''), t.text, t.possibly_sensitive, null,
-        (Array.isArray(t.media_extended) ? t.media_extended : []).filter(m => m && m.type === 'image')));
+        (Array.isArray(t.media_extended) ? t.media_extended : []).filter(m => m && m.type === 'image'))),
+      face: portrait((own[0] || {}).user_profile_image_url || d.profile_image_url),
+    };
   },
 };
 
-/* The account itself: { h, name, locked }. Throws ReadFailed('notfound') when there is none. */
+/* The account itself: { h, name, locked, face }. Throws ReadFailed('notfound') when there is none. */
 export async function readProfile(handle, opt = {}) {
   const fetcher = opt.fetch || globalThis.fetch.bind(globalThis);
   const d = await get(`${FX}/${name15(handle)}`, fetcher);
   const u = d.user;
   if (!u || !u.screen_name) throw new ReadFailed('notfound', 404);
-  return { h: String(u.screen_name), name: String(u.name || ''), locked: !!u.protected };
+  return { h: String(u.screen_name), name: String(u.name || ''), locked: !!u.protected, face: portrait(u.avatar_url) };
 }
 
-/* An account's latest posts: { h, name, posts, via, locked, unread }.
+/* An account's latest posts: { h, name, posts, via, locked, unread, face }.
+     face     the address of the account's own picture on X (portrait()), or ''
      opt.pages  how far back to read through FxTwitter (1 = about twenty posts; more for a first read)
      posts    [{ id, h, name, at, text, urls, sensitive }], newest first
      unread   true when the account is there but no reader gave its posts this time
@@ -131,9 +147,9 @@ export async function readAccount(handle, opt = {}) {
     if (now < rest[via]) continue;
     asked++;
     try {
-      const posts = await TIMELINE[via](handle, fetcher, Math.max(1, Math.min(5, opt.pages || 1)));
+      const { posts, face } = await TIMELINE[via](handle, fetcher, Math.max(1, Math.min(5, opt.pages || 1)));
       if (!posts.length) continue; /* nothing to tell the account by: the next reader, then the profile */
-      return { h: posts[0].h, name: posts[0].name, posts, via, locked: false, unread: false };
+      return { h: posts[0].h, name: posts[0].name, posts, via, locked: false, unread: false, face };
     } catch (e) {
       if (!(e instanceof ReadFailed)) throw e;
       if (e.why === 'busy') rest[via] = Date.now() + REST_MS;
@@ -145,5 +161,5 @@ export async function readAccount(handle, opt = {}) {
   /* No posts from anybody. Is the account there? (FxTwitter says 404 for the posts of some accounts
      that exist, so only the account's own page settles it.) */
   const p = await readProfile(handle, { fetch: fetcher });
-  return { h: p.h, name: p.name, posts: [], via: 'fx', locked: p.locked, unread: !p.locked };
+  return { h: p.h, name: p.name, posts: [], via: 'fx', locked: p.locked, unread: !p.locked, face: p.face };
 }

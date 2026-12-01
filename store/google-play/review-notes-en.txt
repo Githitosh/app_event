@@ -24,7 +24,8 @@ HOW TO TRY IT (no sign-in)
 DATA AND PRIVACY
 No account, no sign-in, no ads, no analytics, no tracking. Data is kept on the device.
 The app connects to api.fxtwitter.com and api.vxtwitter.com (to read posts) and
-pbs.twimg.com (to read the words in the posts' pictures). See Settings > "App" and
+pbs.twimg.com (to read the words in the posts' pictures, and to fetch the icon of an
+account kept as a favorite; a small copy of it is kept on the device and shown). See Settings > "App" and
 "Privacy Policy" in the app.
 
 NOTIFICATIONS

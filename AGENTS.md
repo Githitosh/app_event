@@ -15,7 +15,11 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   or another outside service of any kind, is the owner's decision, not a coding agent's: ask first.
 - The pictures attached to the posts are fetched from X's own picture host `pbs.twimg.com`, only to have
   their letters read on the device: many announcements have their day and place only in the picture.
-  They are never shown. Only pictures of posts (`https://pbs.twimg.com/media/…`), never profile pictures.
+  They are never shown. A favourite's own picture on X is fetched from the same host too (the owner asked
+  for it, 2026-12-02; before, never): once, to keep a small copy of it on the device as the favourite's
+  round picture (see "An event on the screen"). Nothing else is fetched there: pictures of posts
+  (`https://pbs.twimg.com/media/…`) and accounts' own pictures (`https://pbs.twimg.com/profile_images/…`),
+  as `src/lib/readers.mjs` tells them (`picture`, `portrait`).
 - Only accounts somebody named are read. Nothing is searched; there are no search suggestions.
 - Gently: two reads at a time, half a second apart; a reader that says "too many" rests ten minutes; an
   account read within half an hour is not read again by itself. Do not make it faster.
@@ -29,8 +33,8 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
 - Everything the app runs is inside it: `src/index.html`, the one script the build makes from `src/`
   (`www/app.js`), and `src/vendor/tesseract`. No script, font, style or data comes from another site, at
   build time or when the app runs. The Content-Security-Policy in `src/index.html` allows the app's own
-  files, the two readers and the picture host only (the picture host for fetching, not for showing: no
-  picture from another site is shown): when a host is added, it is added there too, on purpose.
+  files, the two readers and the picture host only (the picture host for fetching, not for showing:
+  nothing is shown from another site's address): when a host is added, it is added there too, on purpose.
   `test/policy.test.mjs` holds this.
 - With no connection the app starts, shows what it keeps, and lets the reader correct it: do not make a
   screen that needs the network to open. While the phone says it has no connection, nothing is asked.
@@ -43,8 +47,10 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   picture.
 - The public holidays (Japan, the United States) are worked out on the device (`src/lib/holidays.mjs`),
   not fetched: no holiday service, no calendar service.
-- Accounts' pictures are drawn from their names, or are a photo the reader chose on the device (see
-  "An event on the screen"): they are never fetched from X.
+- Accounts' pictures: a favourite of X has, at first, a small copy of the account's own picture on X,
+  fetched once and kept on the device (the owner asked for it, 2026-12-02); else they are drawn from
+  their names, or are a photo the reader chose on the device (see "An event on the screen"). Nothing is
+  shown from X's address itself.
 
 ## Everything is kept on the device
 
@@ -209,12 +215,28 @@ through a field of its own each time 「写真を選ぶ」 is pressed, so that i
 itself shows is the phone's own screen, which the app cannot change. It is kept apart from the favourites (`S.pics`, the piece `pics`: with the bulky pieces,
 a file in the app's own folder in the app), goes into a backup, and is shown as the round's own ground
 (`round` in `src/app/views.mjs`), where nothing but such an address can stand (`photoOf`). No picture
-element is put on a screen and no picture is fetched from anywhere: `test/policy.test.mjs` holds this.
+element is put on a screen and nothing is shown from another site's address: `test/policy.test.mjs` holds this.
 The field that opens the chooser has no `capture`: with it the camera would be asked for, which needs a
 permission, and a permission is the owner's decision. On an iPhone the chooser may also offer the camera, which needs a line in `ios/App/App/Info.plist`
 (NSCameraUsageDescription): it is not there, the iPhone app is not built yet, and the README says so.
 The privacy policy says that a photo is read only
 when the reader chooses one; the terms name the photo among what is kept, and among the risks.
+
+A favourite of X has, at first, the account's own picture on X as its round picture (the owner asked
+for it, 2026-12-02: 「デフォルトのアイコンはXのアイコン」; until then no account's picture was ever
+fetched, and the notes said so). Its address comes with the account's posts from the readers (`portrait`
+in `src/lib/readers.mjs` lets nothing through but X's picture host for such pictures; an account that has
+set no picture has none). `src/app/core.mjs` (`wantFace`, `fetchFaces`) fetches it from `pbs.twimg.com`
+once the account is a favourite, one at a time, makes it small as a photo the reader chose is made, and
+keeps it on the device (`S.faces`, the piece `faces`, with the bulky pieces; not in a backup: it comes
+again with the posts). It is fetched again only when the account has another picture on X, and a day
+later when it could not be had. An account that is only looked at is not asked for its picture, nor is
+an account of the reader's own. It is shown as the round's own ground, as a photo is: no picture
+element, nothing from another site's address (the policy's `img-src` is as it was), and it is there
+with no connection. The reader's own photo stands in its place; so does a colour the reader chose (the
+letter on that colour: let go again, the account's picture is back). The terms and the privacy policy
+say that the icon is fetched and shown, and whose it is; the store's notes say it too. No real
+account's picture is in the store's pictures: the accounts there are made up, and have none.
 
 Under a day's number of events stand the round pictures of the favourites whose events are on it, small
 (the owner asked for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each

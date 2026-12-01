@@ -27,7 +27,7 @@ h1 { font-size: 24px; line-height: 1.3; margin: 0 0 4px; } h2 { font-size: 17px;
 <h2>2. 端末の中に保存する情報</h2>
 <p>次の情報は、この端末（本アプリ専用の保存領域）に保存されます。</p>
 <ul>
-<li>お気に入りに登録した X のアカウント名と表示名、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）</li>
+<li>お気に入りに登録した X のアカウント名と表示名、そのアカウントのアイコン（プロフィール画像）を小さくしたもの、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）</li>
 <li>投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）</li>
 <li>手で直した内容、メモ、表示しないようにした予定、自分で追加した予定</li>
 <li>設定（言語、カレンダー、通知）、Googleカレンダーに追加した印</li>
@@ -37,7 +37,7 @@ h1 { font-size: 24px; line-height: 1.3; margin: 0 0 4px; } h2 { font-size: 17px;
 <p>本アプリが通信する相手は、次の3つです。通信は端末から直接行われます。</p>
 <ul>
 <li>api.fxtwitter.com、api.vxtwitter.com：利用者が指定したアカウントの公開投稿を読むとき（アカウントを入力したとき、更新したとき）</li>
-<li>pbs.twimg.com：投稿に付いている画像の中の文字を読み取るとき（画像は表示しません）</li>
+<li>pbs.twimg.com：投稿に付いている画像の中の文字を読み取るとき（投稿の画像は表示しません）と、お気に入りに登録した X のアカウントのアイコンを取得するとき（アカウントごとに1回。X でアイコンが変わったときは、もう1回）</li>
 </ul>
 <p>これらの通信では、インターネットの通信で一般に伝わる情報（IPアドレス、端末やアプリの種類など）と、読みたいアカウントの名前が、相手のサービスに伝わります。本アプリは、利用者を識別するための番号などを付け加えません。各サービスでの情報の扱いは、それぞれのサービスの方針に従います。</p>
 <p>機内モードなど通信できないときは、端末に保存済みの予定を表示します。</p>
@@ -75,7 +75,7 @@ h1 { font-size: 24px; line-height: 1.3; margin: 0 0 4px; } h2 { font-size: 17px;
 <h2>2. What is kept on your device</h2>
 <p>The following is kept on this device (in the App's own storage).</p>
 <ul>
-<li>The names of the X accounts you keep as favorites, and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)</li>
+<li>The names of the X accounts you keep as favorites, a small copy of each such account's icon (profile picture), and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)</li>
 <li>The events read from posts (day, times, place, price, the post's words, the words read from its pictures, the addresses of its pictures, the link to the original post)</li>
 <li>Your corrections, your notes, the events you hid and the events you added yourself</li>
 <li>Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar</li>
@@ -85,7 +85,7 @@ h1 { font-size: 24px; line-height: 1.3; margin: 0 0 4px; } h2 { font-size: 17px;
 <p>The App connects to these three hosts. The connections are made directly from your device.</p>
 <ul>
 <li>api.fxtwitter.com and api.vxtwitter.com: when the public posts of an account you named are read (when you enter an account, or refresh)</li>
-<li>pbs.twimg.com: when the words in the pictures attached to posts are read (the pictures are not shown)</li>
+<li>pbs.twimg.com: when the words in the pictures attached to posts are read (the pictures of posts are not shown), and when the icon of an X account you keep as a favorite is fetched (once for an account, and once more when its icon on X has changed)</li>
 </ul>
 <p>With these connections, what any internet connection carries (your IP address, the kind of device and app) and the name of the account to be read reach those services. The App adds no number or other identifier of its own. How each service treats that information is governed by its own policy.</p>
 <p>Without a connection (in flight mode, for one), the App shows the events already kept on your device.</p>

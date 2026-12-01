@@ -2,7 +2,7 @@
    really give (looked at on 2026-11-29). The accounts and posts are written for the test. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAccount, ReadFailed, wake, resting } from '../src/lib/readers.mjs';
+import { readAccount, ReadFailed, wake, resting, portrait } from '../src/lib/readers.mjs';
 import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf, trimPast, PAST_DAYS, KEEP_MOST } from '../src/lib/merge.mjs';
 import { wholeText, MEMO_MOST } from '../src/lib/extract.mjs';
 
@@ -118,10 +118,36 @@ test('vxTwitter answers when FxTwitter does not', async () => {
   assert.deepEqual(linksOf(a.posts[0].urls), { ticket: 'https://tiget.net/events/1', link: '' });
 });
 
+test("the account's own picture on X comes with its posts: its address on X's picture host, or none", async () => {
+  wake();
+  const FACE = 'https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_200x200.jpg';
+  const withFace = more => ({ author: { ...author, ...more } });
+  /* FxTwitter tells it with each post's author. */
+  const fx = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [
+    fxPost('9102', 'よそのグループの告知', { author: { screen_name: 'other', name: 'よそ', avatar_url: 'https://pbs.twimg.com/profile_images/1/other_200x200.jpg' }, reposted_by: { screen_name: 'Sample_Idol' } }),
+    fxPost('9101', '12/5(土) サンプルフェス\n新宿BLAZE', withFace({ avatar_url: FACE })),
+  ], cursor: { top: null, bottom: null } }) });
+  assert.equal((await readAccount('sample_idol', { fetch: fx })).face, FACE);                   // its own, not the reposted account's
+  /* An account with no picture of its own (X's common one is on another host), or an address of anybody else's: none. */
+  for (const avatar_url of ['https://abs.twimg.com/sticky/default_profile_images/default_profile_200x200.png', 'https://example.com/a.jpg', undefined]) {
+    const none = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [fxPost('9101', '12/5(土) サンプルフェス', withFace({ avatar_url }))], cursor: {} }) });
+    assert.equal((await readAccount('sample_idol', { fetch: none })).face, '');
+  }
+  /* vxTwitter tells it in another size: it is asked for in the one size. */
+  const vx = standIn({ 'https://api.vxtwitter.com/hoshi_group': json(200, { screen_name: 'hoshi_group', name: 'ほしぐみ', latest_tweets: [
+    { tweetID: '8002', user_screen_name: 'hoshi_group', user_name: 'ほしぐみ', user_profile_image_url: 'https://pbs.twimg.com/profile_images/42/Abc_dEf-9_normal.png', text: '12月13日(日) 定期公演', date_epoch: 1795860000 }] }) });
+  assert.equal((await readAccount('hoshi_group', { fetch: vx })).face, 'https://pbs.twimg.com/profile_images/42/Abc_dEf-9_200x200.png');
+  /* With no posts, the account's own page tells it. */
+  const page = standIn({ 'https://api.fxtwitter.com/quiet_idol': json(200, { code: 200, user: { screen_name: 'Quiet_Idol', name: 'しずか', protected: false, avatar_url: FACE.replace('_200x200', '_400x400') } }) });
+  assert.equal((await readAccount('quiet_idol', { fetch: page })).face, FACE);
+  /* The address as it is kept is one this makes; the same again gives the same. */
+  assert.deepEqual([portrait(FACE), portrait(FACE.replace('_200x200', '')), portrait(FACE.replace('.jpg', '.GIF'))], [FACE, FACE, FACE.replace('.jpg', '.gif')]);
+});
+
 test('no posts from anybody: the account\'s own page says whether it is there', async () => {
   wake();
   const there = standIn({ 'https://api.fxtwitter.com/quiet_idol': json(200, { code: 200, message: 'OK', user: { screen_name: 'Quiet_Idol', name: 'しずか', protected: false } }) });
-  assert.deepEqual(await readAccount('quiet_idol', { fetch: there }), { h: 'Quiet_Idol', name: 'しずか', posts: [], via: 'fx', locked: false, unread: true });
+  assert.deepEqual(await readAccount('quiet_idol', { fetch: there }), { h: 'Quiet_Idol', name: 'しずか', posts: [], via: 'fx', locked: false, unread: true, face: '' });
   const locked = standIn({ 'https://api.fxtwitter.com/locked_idol': json(200, { code: 200, user: { screen_name: 'locked_idol', name: 'かぎ', protected: true } }) });
   assert.deepEqual([(await readAccount('locked_idol', { fetch: locked })).locked, (await readAccount('locked_idol', { fetch: locked })).unread], [true, false]);
   await assert.rejects(() => readAccount('nobody_here', { fetch: standIn({}) }), e => e instanceof ReadFailed && e.why === 'notfound');

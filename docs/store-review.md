@@ -53,8 +53,8 @@ Google Play では「アプリのコンテンツ → アプリのアクセス権
 ■ データとプライバシー
 会員登録・ログイン・広告・アクセス解析・トラッキングはありません。データは端末に
 保存されます。通信先は、投稿を読むための
-api.fxtwitter.com / api.vxtwitter.com と、投稿の画像の文字を読むための pbs.twimg.com の3つ
-です（アプリ内の「設定 → アプリ」「プライバシーポリシー」に記載）。
+api.fxtwitter.com / api.vxtwitter.com と、投稿の画像の文字を読むため・お気に入りに登録した
+アカウントのアイコンを取得するための pbs.twimg.com の3つです（アプリ内の「設定 → アプリ」「プライバシーポリシー」に記載）。
 
 ■ 通知
 リマインダーはローカル通知です。許可は、利用者が「設定 → 通知」をオンにしたときだけ
@@ -96,7 +96,8 @@ HOW TO TRY IT (no sign-in)
 DATA AND PRIVACY
 No account, no sign-in, no ads, no analytics, no tracking. Data is kept on the device.
 The app connects to api.fxtwitter.com and
-api.vxtwitter.com (to read posts) and pbs.twimg.com (to read the words in the posts' pictures). See
+api.vxtwitter.com (to read posts) and pbs.twimg.com (to read the words in the posts' pictures, and to
+fetch the icon of an account kept as a favorite, of which a small copy is kept on the device). See
 Settings > "App" and "Privacy Policy" in the app.
 
 NOTIFICATIONS
@@ -234,7 +235,7 @@ with X Corp. or Google.
    - このまま出して、尋ねられたら方式を正直に説明する（通らないことがありえます）。
    - X の公式 API（有料の枠があります）に替える。読み取りの出入口は `src/lib/readers.mjs` の1か所です。
    - ストアには出さず、自分の端末に入れて使う（Android は APK をそのまま入れられます：README「Android で動かす」。iPhone は Xcode から実機へ）。
-2. **第三者の内容（Google Play「ユーザー作成コンテンツ」／App Store Guideline 1.2）**：予定を開くと、メモとして**投稿の文章がそのまま**出ます（2026年11月30日の持ち主の選択。Web版と同じ。投稿の画像は表示しません）。元の投稿へのリンクを日付の行に付け、権利が投稿者にあることは利用規約に書いてあります。表示するのは利用者が指定したアカウントだけで、非表示・アカウントの削除ができ、連絡先もアプリ内にあります。それでも、通報のしくみを求められることがあります。そのときは、予定の詳細に「この投稿を X で報告する」案内を足すのが近道です。
+2. **第三者の内容（Google Play「ユーザー作成コンテンツ」／App Store Guideline 1.2）**：予定を開くと、メモとして**投稿の文章がそのまま**出ます（2026年11月30日の持ち主の選択。Web版と同じ。投稿の画像は表示しません）。**お気に入りに登録した X のアカウントのアイコン（プロフィール画像）は、小さくしたものを端末に保存して表示します**（2026年12月2日の持ち主の選択。それまでは取得も表示もしていませんでした。アイコンの権利がアカウントの持ち主にあることは利用規約に書いてあります。審査で第三者の画像の表示について聞かれたら、この点を説明してください）。元の投稿へのリンクを日付の行に付け、権利が投稿者にあることは利用規約に書いてあります。表示するのは利用者が指定したアカウントだけで、非表示・アカウントの削除ができ、連絡先もアプリ内にあります。それでも、通報のしくみを求められることがあります。そのときは、予定の詳細に「この投稿を X で報告する」案内を足すのが近道です。
 3. **審査中に読み取り先が止まっていたら**：審査の人の画面に何も出ないと、未完成と見なされます。審査メモに「サンプル表示」の場所を書いてあるのは、そのためです。提出の直前に、例に挙げるアカウントで予定が出ることを確かめてください。
 4. **名前と商標**：アプリ名・説明・画面写真に、X や Twitter のロゴを使わないでください（文中で名前に触れるのは説明として必要な範囲に）。アプリ名「イベント予定帳」が App Store で使えるかは、App Store Connect で確かめてください。
 5. **画面写真**：`SHOTS=shots npm run test:e2e` で、架空のデータの画面を画像にできます（下書き用。ストアの決まった大きさには、Xcode のシミュレータで撮り直してください）。実在のアカウントの投稿を画面写真に使うと、権利の問題になります。

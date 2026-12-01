@@ -49,7 +49,7 @@ const files = {
   set: (key, text) => Filesystem.writeFile({ path: fileOf(key), data: text, directory: Directory.Library, encoding: Encoding.UTF8, recursive: true }),
   async remove(key) { try { await Filesystem.deleteFile({ path: fileOf(key), directory: Directory.Library }); } catch (e) { /* it was not there */ } },
 };
-export const bulky = key => key === 'seen' || key === 'pics' || String(key).startsWith('cache/');
+export const bulky = key => key === 'seen' || key === 'pics' || key === 'faces' || String(key).startsWith('cache/');
 export const backend = routed(key => (bulky(key) ? 'files' : 'prefs'), { prefs, files });
 
 /* Everything the app wrote on the device, gone. */

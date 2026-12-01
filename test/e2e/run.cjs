@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const { chromium, devices } = require('playwright');
 
 const NOW = '2026-12-01T03:00:00Z';
-const NAMES = { sample_idol: 'ほしぞらパレット', sample_actor: '森野さんぷる' };
+const NAMES = { sample_idol: 'ほしぞらパレット', sample_actor: '森野さんぷる', sample_face: 'かおのあるひと' };
 const POSTS = {
   sample_idol: [
     { id: '1001', at: '2026-11-29T03:00:00Z', text: '【出演情報】\n12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00\n出番 19:20〜\n前売 ¥3,000\nチケット→ https://t.livepocket.jp/e/sample' },
@@ -25,7 +25,13 @@ const POSTS = {
     { id: '2001', at: '2026-11-29T05:00:00Z', text: '舞台「さんぷるの森」\n12/10(木)〜12/20(日)\n会場：サンプル劇場（東京都）\nチケット発売中' },
     { id: '2002', at: '2026-11-29T06:00:00Z', text: '【出演情報】\n12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00\n出番 20:00〜' },
   ],
+  sample_face: [
+    { id: '3001', at: '2026-11-29T07:00:00Z', text: '12/9(水) トークイベント「かおの話」\n会場：サンプル書店\nSTART 19:00' },
+  ],
 };
+/* An account's own picture on X, as the reader tells its address (one account has one; the others'
+   answers tell none, and X's picture host answers it with a picture made for the test). */
+const FACES = { sample_face: 'https://pbs.twimg.com/profile_images/1234567890/abcDEF12_200x200.jpg' };
 const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
 
 (async () => {
@@ -34,17 +40,18 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, acceptDownloads: true });
-  const net = { off: false, asked: [] }, trouble = [];
+  const net = { off: false, asked: [], face: null }, trouble = [];
   const cors = { 'access-control-allow-origin': '*' };
   await context.route(u => OUTSIDE.includes(u.host) || u.host === 'calendar.google.com', route => {
     const url = new URL(route.request().url());
     if (url.host === 'calendar.google.com') return route.fulfill({ contentType: 'text/html', body: '<title>calendar</title>' });
     net.asked.push(url.host + url.pathname);
     if (net.off) return route.abort('internetdisconnected');
+    if (url.host === 'pbs.twimg.com' && net.face && Object.values(FACES).includes(url.origin + url.pathname)) return route.fulfill({ contentType: 'image/png', body: net.face, headers: cors });
     const m = /^\/2\/profile\/([^/]+)\/statuses$/.exec(url.pathname);
     if (url.host === 'api.fxtwitter.com' && m && POSTS[m[1]]) {
       const h = m[1];
-      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h] }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
+      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h], ...(FACES[h] ? { avatar_url: FACES[h] } : {}) }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
       return route.fulfill({ json: { code: 200, results, cursor: { bottom: 'older' } }, headers: cors });
     }
     return route.fulfill({ status: 404, json: { code: 404, message: 'not found' }, headers: cors });
@@ -1084,6 +1091,90 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForFunction(() => !document.querySelector('dialog.name-box'));
     assert.equal(await photoIn(other + ' .av'), kept);
     assert.deepEqual(net.asked.slice(before).filter(x => !/^api\.fxtwitter\.com\/2\/profile\/sample_(?:idol|actor)\/statuses$/.test(x)), []);
+  });
+
+  await step("a favourite of X has, at first, the account's own picture on X: fetched once, kept small on the device; a colour or a photo the reader chose stands in its place", async () => {
+    /* (What X's picture host answers with here is made for the test: orange on the left, teal on the right.) */
+    const made = cols => page.evaluate(c2 => {
+      const c = document.createElement('canvas'); c.width = 200; c.height = 200;
+      const g = c.getContext('2d'); c2.forEach((col, i) => { g.fillStyle = col; g.fillRect(i * 200 / c2.length, 0, 200 / c2.length, 200); });
+      return c.toDataURL('image/png').split(',')[1];
+    }, cols);
+    net.face = Buffer.from(await made(['#f08000', '#008080']), 'base64');
+    const FACE = 'pbs.twimg.com/profile_images/1234567890/abcDEF12_200x200.jpg';
+    const before = net.asked.length, askedOfHost = () => net.asked.slice(before).filter(x => x.startsWith('pbs.twimg.com'));
+    const pictureIn = async sel => (/^background-image:url\("(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)"\)$/.exec(await page.locator(sel).first().getAttribute('style')) || [])[1] || '';
+    /* An account that is only looked at is not asked for its picture. */
+    await go('#/add?q=' + encodeURIComponent('@sample_face'));
+    await page.waitForSelector('.result .rowbtns button');
+    assert.deepEqual([await text('.result .who .name'), await page.locator('.result .who .av.photo').count(), askedOfHost()], ['かおのあるひと', 0, []]);
+    /* Kept as a favourite: its picture is fetched from X's picture host, once, and is its round picture. */
+    await page.click('.result .rowbtns button');
+    await go('#/favs');
+    const row = '.idol.fav:has-text("かおのあるひと")';
+    await page.waitForSelector(row + ' .av.photo');
+    const face = await pictureIn(row + ' .av');
+    assert.ok(face && face.length < 40000, 'a small picture, kept as a data: address');
+    assert.deepEqual(askedOfHost(), [FACE]);
+    assert.deepEqual(await page.evaluate(async src => {
+      const im = new Image(); im.src = src; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      const at = x => { const [r, gr, b] = g.getImageData(x, 64, 1, 1).data; return r > 200 && gr > 90 && gr < 170 && b < 60 ? 'orange' : r < 60 && gr > 90 && gr < 170 && b > 90 && b < 170 ? 'teal' : `${r},${gr},${b}`; };
+      return [im.naturalWidth, im.naturalHeight, at(20), at(108)];
+    }, face), [128, 128, 'orange', 'teal']);
+    /* It is the round's own ground, as a photo the reader chose is: no picture element, and nothing shown
+       from another site's address. An account whose picture is not told keeps its letter. */
+    assert.deepEqual([await page.locator('img').count(), await text(row + ' .av'), await page.locator('.idol.fav:has-text("ほしぞらパレット") .av.photo').count(), await text('.idol.fav:has-text("ほしぞらパレット") .av')], [0, '', 0, 'ほ']);
+    await shot('10o-x-picture');
+    /* It is with the account's events, and under their day. */
+    await go('#/calendar?d=2026-12-09');
+    assert.deepEqual([await page.locator('#main details.ev h3').allInnerTexts(), await pictureIn('#main details.ev .who .av'), await pictureIn('.cal-day[data-day="2026-12-09"] .marks .av')], [['かおの話'], face, face]);
+    /* The box: the picture as it is, and the colours beside it. A colour chosen is the letter on that
+       colour; let go again, the account's own picture is back. */
+    await go('#/favs');
+    const box = async () => { await page.click(row + ' .rename'); await page.waitForSelector('dialog.name-box[open]'); };
+    const kept = async () => { await page.click('dialog.name-box .save'); await page.waitForFunction(() => !document.querySelector('dialog.name-box')); };
+    await box();
+    assert.deepEqual([await pictureIn('dialog.name-box .photo .face .av'), await page.locator('dialog.name-box .hues').isVisible(), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts()], [face, true, ['写真を選ぶ']]);
+    await page.click('dialog.name-box .dot[data-hue="216"]');
+    assert.equal(await page.getAttribute('dialog.name-box .photo .face .av', 'style'), 'background:hsl(216 62% 46%)');
+    await kept();
+    assert.deepEqual([await page.getAttribute(row + ' .av', 'style'), await text(row + ' .av')], ['background:hsl(216 62% 46%)', 'か']);
+    await box();
+    await page.click('dialog.name-box .dot[data-hue="216"]');
+    assert.equal(await pictureIn('dialog.name-box .photo .face .av'), face);
+    await kept();
+    assert.equal(await pictureIn(row + ' .av'), face);
+    /* A photo the reader chose stands in its place; taken out, the account's own picture is back. */
+    await box();
+    await page.setInputFiles('dialog.name-box input[type="file"]', { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(await made(['#00c000']), 'base64') });
+    await page.waitForSelector('dialog.name-box .photo .fit:not([hidden]) .stage');
+    await kept();
+    const own = await pictureIn(row + ' .av');
+    assert.ok(own && own !== face, "the reader's photo, not the account's picture");
+    await box();
+    assert.deepEqual([await pictureIn('dialog.name-box .photo .face .av'), await page.locator('dialog.name-box .photo .btn:visible').allInnerTexts()], [own, ['写真を選ぶ', '写真を外す']]);
+    await page.click('dialog.name-box .photo .drop');
+    assert.equal(await pictureIn('dialog.name-box .photo .face .av'), face);
+    await kept();
+    assert.equal(await pictureIn(row + ' .av'), face);
+    /* Kept on the device: it is there with no connection, and is not asked for again while the account
+       has the same picture on X. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await connection(false);
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/favs');
+    assert.equal(await pictureIn(row + ' .av'), face);
+    await connection(true);
+    await page.waitForTimeout(500);
+    assert.deepEqual(askedOfHost(), [FACE]);
+    /* (taken out of the favourites again: its picture goes with it) */
+    await page.click(row + ' .rm:not(.rename)');
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForFunction(() => document.querySelectorAll('.idol.fav').length === 2);
+    net.face = null;
   });
 
   await step("the calendar's foot: a period's events go to Google Calendar at once, as one calendar file; each has its own link too", async () => {
