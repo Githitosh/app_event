@@ -24,15 +24,16 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   suggestions from anybody. (A word typed where an account is added is looked for among what the device
   knows, and for all of X the reader is handed to X's own search page by a link: see "Where an account
   is added" below. The app asks no service to search: X's own search needs X's API, which the owner has
-  decided never to use (2026-12-02: 「X 公式 API は使用しない。今後も一切使用しない」), and nothing unofficial is ever used for a
-  search.)
+  decided not to use as long as it costs money (2026-12-02: 「有料の限り、使用しない」, 「無料で、可能な限り、進める」),
+  and nothing unofficial is ever used for a search.)
 - Gently: two reads at a time, half a second apart; a reader that says "too many" rests ten minutes; an
   account read within half an hour is not read again by itself. Do not make it faster.
 - What cannot be read is said to be unread and what was read before stays. Nothing is made up.
 - These two readers are not X's own API. The owner knows; it is said in the app's terms and in
   `docs/store-review.md`. `src/lib/readers.mjs` is where another way of reading would go, if the owner
-  decides on one. X's own API is not that way: the owner decided (2026-12-02) that it is not used, now
-  or later (「X 公式 API は使用しない。今後も一切使用しない」).
+  decides on one. X's own API is not that way while it costs money: the owner decided (2026-12-02) that
+  it is not used as long as it is paid for, and that the app goes as far as it can with what is free
+  (「有料の限り、使用しない」, 「無料で、可能な限り、進める」).
 
 ## The app asks nobody else, and is whole without a connection
 
@@ -462,8 +463,9 @@ under the fields is what can be added: the accounts that are no favourites yet, 
 added from the list just now stays, and says 「登録済み」). X itself is not searched from the app: no
 service is asked (above). The owner then asked that what X finds be shown here (「Xから検索してヒットした
 アカウントを表示して」): that needs X's own API (a paid key, a sign-in, and somewhere to keep the key),
-and the owner decided against it, for good (2026-12-02: 「X 公式 API は使用しない。今後も一切使用しない」): do not
-propose X's API again, for a search or for anything else. So the button 「X からさがす ↗」 stands
+and the owner decided against it as long as it costs money (2026-12-02: 「有料の限り、使用しない」, 「無料で、可能な限り、進める」):
+the app goes as far as it can with what is free, and nothing that is paid for is put into it or
+proposed for it. So the button 「X からさがす ↗」 stands
 under the first field from the start (the owner: 「はじめからxから探すというボタンは表示しておいて」) and
 opens X's own search in the browser, for the word that stands in the field as it is typed, and that is
 all the app does for a search of X. Do not put another service's search in its place. A name that turns out to be no account's has what the device knows of the
