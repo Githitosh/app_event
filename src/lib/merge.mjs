@@ -171,13 +171,16 @@ export function carryOver(old, fresh, posts, now = Date.now(), keepPastDays = 1)
    X, and members, each a favourite too (`group` on a member: the name of the group's own account).
    → Map(an account's name in small letters → { main, members }) for every account that is in a group,
    the group's own account and its members. An account put out of sight is in none; nor is a member whose
-   group's own account is out of sight, gone, of the reader's own making, or itself a member. */
+   group's own account is out of sight, gone, or itself a member. The group's own account may be one of
+   the reader's own making (the owner asked for it, 2026-12-02: a group is made here too, not only from
+   an account of X): nothing is read for it, so its members' announcements for the same day are one
+   event among themselves, and what the reader writes in for it has its members in it (lib/own.mjs). */
 export function groupsOf(accounts) {
   const low = h => String(h).toLowerCase(), seen = (accounts || []).filter(a => a && a.h && !a.hidden);
   const byName = new Map(seen.map(a => [low(a.h), a])), out = new Map();
   for (const a of seen) {
     const main = typeof a.group === 'string' && a.group ? byName.get(low(a.group)) : null;
-    if (!main || main === a || main.own || main.group) continue;
+    if (!main || main === a || main.group) continue;
     let g = out.get(low(main.h));
     if (!g) { g = { main: main.h, members: [] }; out.set(low(main.h), g); }
     g.members.push(a.h);

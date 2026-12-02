@@ -55,6 +55,12 @@ test('with the events read, in the order of the screens; over, or of a favourite
   assert.deepEqual(withOwn(read, own, '2026-12-01', new Set(['sample_actor'])).map(e => e.title), ['先の予定', '友だちの ライブ', '読み取った予定']);
   assert.deepEqual(withOwn(read, [], '2026-12-01').map(e => e.id), ['r2', 'r1']);
   assert.deepEqual(withOwn([], null, '2026-12-01'), []);
+  /* An event written in for a group's own account has the group's members in it (shown: no announcement, no words). */
+  const groups = new Map([['sample_idol', { main: 'Sample_Idol', members: ['member_a', 'member_b'] }], ['member_a', { main: 'Sample_Idol', members: ['member_a', 'member_b'] }]]);
+  const acts = l => l.filter(e => e.own).map(e => e.acts.map(a => a.h + (a.member ? '*' : '')).join(' '));
+  assert.deepEqual(acts(withOwn(read, [own[0], newOwn(typed({ title: 'メンバーの予定', h: 'member_a' }), 4, '2026-12-01', []), newOwn(typed({ title: 'だれのでもない', h: '' }), 5, '2026-12-01', [])], '2026-12-01', new Set(), groups)).sort(),
+    ['', 'member_a', 'sample_idol member_a* member_b*']);
+  assert.deepEqual(acts(withOwn(read, [own[0]], '2026-12-01', new Set(), new Map())), ['sample_idol']);
 });
 
 test('a backup brings its own events: each once, the later writing of it', () => {

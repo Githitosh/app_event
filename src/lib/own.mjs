@@ -124,8 +124,14 @@ export function ownEvent(o) {
   };
 }
 
-export function withOwn(events, own, today, out = new Set()) {
+/* `groups` (lib/merge.mjs groupsOf): an event written in for a group's own account has the group's members
+   in it, as an event the group's own account announced has (they are shown, and have no words in it). */
+export function withOwn(events, own, today, out = new Set(), groups = null) {
   const mine = (own || []).filter(o => o && (o.until || o.date) >= today && !(o.h && out.has(o.h.toLowerCase()))).map(ownEvent);
+  for (const e of groups && groups.size ? mine : []) {
+    const h = e.acts[0] ? e.acts[0].h.toLowerCase() : '', g = h && groups.get(h);
+    if (g && g.main.toLowerCase() === h) for (const m of g.members) e.acts.push({ h: m, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [], member: true });
+  }
   return [...(events || []), ...mine].sort((a, b) => showDay(a, today).localeCompare(showDay(b, today))
     || (a.start || a.open || '99').localeCompare(b.start || b.open || '99') || a.title.localeCompare(b.title, 'ja'));
 }

@@ -186,12 +186,31 @@ test("a group among the favourites: what a member announces for the day of the g
   assert.deepEqual(told(mergeAll([a, group, b, other], '2026-11-29', { [kb]: { apart: true, at: 1 } }, groups)).filter(x => /member_b(?!\*)/.test(x[3])), [['12-05', '冬のイベントに出ます', '', 'member_b']]);
   assert.deepEqual(told(mergeAll([a, group, b, other], '2026-11-29', { [kb]: { apart: true, join: kg, at: 1 } }, groups))[0][3], 'group_a member_a member_b member_c*');
   assert.deepEqual([applyEdit(b[0], { [kb]: { apart: true, at: 1 } }).found.apart, applyEdit(b[0], { [kb]: { apart: 'yes', at: 1 } }).found.apart], [true, undefined]);
-  /* A group is no group while its own account is out of sight, or is a member itself, or is of the reader's own making; an account out of sight is in none. */
+  /* A group is no group while its own account is out of sight, or is a member itself; an account out of sight is in none. */
   assert.equal(groupsOf(favourites.map(x => (x.h === 'Group_A' ? { ...x, hidden: true } : x))).size, 0);
-  assert.equal(groupsOf(favourites.map(x => (x.h === 'Group_A' ? { ...x, own: true } : x))).size, 0);
   assert.equal(groupsOf(favourites.map(x => (x.h === 'Group_A' ? { ...x, group: 'someone' } : x))).has('member_a'), false);
   assert.deepEqual(groupsOf(favourites.map(x => (x.h === 'member_b' ? { ...x, hidden: true } : x))).get('group_a').members, ['member_a', 'member_c']);
   assert.deepEqual([groupsOf([{ h: 'self', group: 'self' }]).size, groupsOf(null).size, groupsOf([{ h: 'a', group: 'nobody' }]).size], [0, 0, 0]);
+});
+
+test("a group of the reader's own making: its members' announcements for the same day are one event among themselves", () => {
+  const now = Date.parse('2026-11-29T03:00:00Z');
+  const p = (id, text) => ({ id, h: 'x', name: '', at: '2026-11-28T10:00:00.000Z', text, urls: [], sensitive: false });
+  const told = l => l.map(e => [e.date.slice(5), e.title, e.venue, e.acts.map(a => a.h + (a.member ? '*' : '')).join(' ')]);
+  const a = announcements([p('11', '12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00'), p('12', '12/12(土) 個人撮影会\n会場：デモスタジオ\n開演 13:00')], 'member_a', now);
+  const b = announcements([p('21', '12月5日(土) 冬のイベントに出ます'), p('22', '12/5(土) 深夜の配信\n会場：自宅スタジオ\n開演 23:30')], 'member_b', now);
+  const other = announcements([p('31', '12/5(土) べつの催し\n開演 18:00')], 'someone', now);
+  /* The group's own account is one of the reader's own (it is no account of X, and nothing is read for it). */
+  const favourites = [{ h: 'member_a', group: 'me_abc' }, { h: 'me_abc', name: 'グループA', own: true }, { h: 'member_b', group: 'ME_ABC' }, { h: 'someone' }];
+  const groups = groupsOf(favourites);
+  assert.deepEqual([groups.get('member_b').main, groups.get('me_abc').members], ['me_abc', ['member_a', 'member_b']]);
+  assert.deepEqual(told(mergeAll([a, b, other], '2026-11-29', {}, groups)), [
+    ['12-05', 'サンプルフェス 冬の陣', '新宿BLAZE', 'member_a member_b'],        // another wording, no place: the same day, the same group
+    ['12-05', 'べつの催し', '', 'someone'],
+    ['12-05', '深夜の配信', '自宅スタジオ', 'member_b'],                          // another time and place: the member's own
+    ['12-12', '個人撮影会', 'デモスタジオ', 'member_a'],
+  ]);
+  assert.equal(mergeAll([a, b, other], '2026-11-29').some(e => e.acts.length > 1), false);                     // without the group nothing says that they are one
 });
 
 test('vxTwitter answers when FxTwitter does not', async () => {

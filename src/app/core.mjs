@@ -309,18 +309,29 @@ export function groupsNow() {
    (`nogroup`) is not put back. Nothing is taken out of a group here. → whether anything was set. */
 function autoGroups() {
   if (DEMO) return false;
-  const told = guessGroups(S.accounts.map(a => ({ h: a.h, name: a.name, about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group, fixed: a.nogroup })));
+  /* (an account of the reader's own goes by the name it is shown under: it has no other) */
+  const told = guessGroups(S.accounts.map(a => ({ h: a.h, name: a.own ? shownName(a) : a.name, about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group, fixed: a.nogroup })));
   let set = false;
   for (const a of S.accounts) { const g = told[key(a.h)]; if (g && !a.group && has(g)) { a.group = g; set = true; } }
   return set;
 }
 /* (What the box of the groups is saved with. An account taken out of its group there is marked
-   (`nogroup`), so that it is not put back by itself; put into a group, the mark is gone.) */
-export function setGroups(next) {
+   (`nogroup`), so that it is not put back by itself; put into a group, the mark is gone.)
+   `fresh`: { name, members }: a group made there by typing its name (the owner asked for it, 2026-12-02:
+   a group is made here too, not only from an account of X). The name typed is an account of the reader's
+   own, kept among the favourites as a name typed for an event is (`whose`); a name a favourite is shown
+   under already is that favourite. → 'favs' when the favourites are full (nothing is changed then). */
+export function setGroups(next, fresh = null) {
+  next = { ...(next || {}) };
+  if (fresh && cleanName(fresh.name) && Array.isArray(fresh.members) && fresh.members.length) {
+    const hdl = whose({ who: fresh.name });
+    if (hdl == null) return 'favs';
+    if (hdl) next[key(hdl)] = [...(Array.isArray(next[key(hdl)]) ? next[key(hdl)] : []), ...fresh.members];
+  }
   const of = new Map(), mains = new Set();
-  for (const [main, members] of Object.entries(next || {})) {
+  for (const [main, members] of Object.entries(next)) {
     const m = S.accounts.find(a => key(a.h) === key(main));
-    if (!m || m.own || !Array.isArray(members) || !members.length) continue;
+    if (!m || !Array.isArray(members) || !members.length) continue;
     mains.add(key(main));
     for (const h of members) if (has(h) && key(h) !== key(main) && !of.has(key(h))) of.set(key(h), key(main));
   }
@@ -329,6 +340,7 @@ export function setGroups(next) {
     if (g && mains.has(g)) { a.group = g; delete a.nogroup; } else { delete a.group; if (had) a.nogroup = true; }
   }
   rebuild(); save();
+  return 'ok';
 }
 /* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
    still read, but its events are left out of every list, of the calendar and of the reminders, until it
@@ -340,7 +352,8 @@ export function rebuild() {
   const away = new Set(S.settings.areasOut || []);
   /* An event of the reader's own that was put away (edits, under its own key) is left out too. */
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden);
-  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits, groupsOf(S.accounts)), own, S.today, out).filter(e => !away.has(e.pref));
+  const groups = groupsOf(S.accounts);
+  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits, groups), own, S.today, out, groups).filter(e => !away.has(e.pref));
   gone = null;
   remindSoon();
 }
@@ -353,7 +366,8 @@ export function pastEvents() {
   if (gone) return gone;
   const out = new Set(S.accounts.filter(a => a.hidden).map(a => key(a.h))), away = new Set(S.settings.areasOut || []);
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden), since = addDays(S.today, -PAST_DAYS);
-  gone = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), since, S.edits, groupsOf(S.accounts)), own, since, out)
+  const groups = groupsOf(S.accounts);
+  gone = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), since, S.edits, groups), own, since, out, groups)
     .filter(e => (e.until || e.date) < S.today && !away.has(e.pref));
   return gone;
 }

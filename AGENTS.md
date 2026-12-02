@@ -309,10 +309,10 @@ events changed by hand (「分けた予定」, 「元に戻す」), and goes int
 The favourites have groups (the owner asked for them, 2026-12-02: 「お気に入りのところで、グループ設定
 できるように」; a group has an account of X of its own, which is its main account, and members, who are
 favourites too). The button 「グループ設定」 on the favourites' screen opens a box: the group's account is
-chosen among the favourites of X, and its members are ticked among the other favourites (`group` on a
+chosen among the favourites, and its members are ticked among the other favourites (`group` on a
 member: the name of the group's own account; `groupsOf` in `src/lib/merge.mjs`, `groupsNow` and `setGroups`
 in `src/app/core.mjs`, `editGroups` in `src/app/views.mjs`). A member is in one group; a group's own account is
-no member; an account of the reader's own can be a member, not a group's own account. In the favourites
+no member. In the favourites
 a row says whose member an account is, and how many members a group has. What a group does to the events
 (`mergeAll`, `addEvent`):
 
@@ -350,6 +350,22 @@ a backup) and is not put back. It is the reader's to change afterwards, in that 
 screens says that a group was set by itself (no explaining lines, no passing message): the favourites'
 rows show whose member an account is. The terms' risk (9) says that accounts may be set as a group by
 mistake; the privacy policy names the profile's words among what is kept.
+
+A group is made by the reader too (the owner asked for it, 2026-12-02: 「グループも、Xアカウントだけでなく、
+こちらで作れるようにして」): the group's own account need not be an account of X. In the box an account
+of the reader's own is chosen like the others (it has no @name there), and the last choice, 「新しく入力」,
+makes a group by its name, typed in the field under it (「グループ名」): saved, the name is an account of
+the reader's own, kept among the favourites (it counts among the hundred) as a name typed for an event
+is (`whose` and `setGroups` in `src/app/core.mjs`; a name a favourite is shown under already is that
+favourite). Members ticked and no name typed: the box says so, in the box, and stays open (`check` of
+`formBox` in `src/app/dom.mjs`). Nothing is read for such a group: it is no account of X. What it does:
+its members' announcements for the same day at about the same time, naming no other place, are one
+event among themselves (`groupsOf`, `addEvent`); and an event the reader writes in for a group's own
+account has the group's members in it (`withOwn` in `src/lib/own.mjs`; so has one written in for a
+group's account of X). The group's own account is not put into an event it did not announce, and an
+event of the reader's own is still not made one with the events read. Such a group is found by itself
+too, by its name alone (`guessGroups`: an account whose name on X carries the group's whole name beside
+its own). The button 「グループ設定」 is there as soon as there is a favourite.
 
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen

@@ -15,6 +15,9 @@
        its members;
      - (X's words say Y's name: this alone tells nothing, it only adds to the others.)
 
+   Y may be an account of the reader's own making (a group made in the favourites' 「グループ設定」, or a
+   name typed for an event): it has a name and nothing else, so only the first of these can say it.
+
    An empty answer is better than a wrong one: when two accounts say as much of each other, or an
    account could be in two groups alike, nothing is said, and the reader sets the group by hand
    (the favourites' 「グループ設定」). What the reader set by hand is never changed here. */
@@ -61,7 +64,8 @@ function says(x, y) {
    `fixed`: the reader took it out of its group by hand.
    → { [a member's name, in small letters]: its group's own account, in small letters }: what is to be
    set now. Only an account that is in no group, has no members and was not taken out of a group by hand
-   is given one; a group's own account is an account of X that is in no group itself. */
+   is given one; a group's own account is in no group itself; an account of the reader's own is nobody's
+   member by itself. */
 export function guessGroups(accounts) {
   const all = (accounts || []).filter(a => a && a.h).map(a => ({
     k: low(a.h), name: String(a.name || ''), about: aboutOf(a.about), own: !!a.own, group: low(a.group), fixed: !!a.fixed,
@@ -75,7 +79,7 @@ export function guessGroups(accounts) {
     if (x.own || x.group || x.fixed || leads.has(x.k)) continue;
     let best = null, most = 0, tie = false;
     for (const y of all) {
-      if (y === x || y.own || y.group) continue;
+      if (y === x || y.group) continue;
       const n = says(x, y);
       if (n < 2 || n <= says(y, x)) continue;
       if (n > most) { best = y; most = n; tie = false; } else if (n === most) tie = true;

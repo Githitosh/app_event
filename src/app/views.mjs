@@ -905,19 +905,26 @@ async function editName(a) {
 }
 
 /* Groups among the favourites (the owner asked for them, 2026-12-02: in the favourites, a group is set
-   up, with the group's own account of X as its main account and the members put into it). One box for
-   all groups: the group's own account is chosen (a favourite of X), and the other favourites are ticked
+   up, with the group's own account as its main account and the members put into it). One box for all
+   groups: the group's own account is chosen among the favourites, and the other favourites are ticked
    as its members. A favourite is a member of one group at most; a group's own account is no member.
-   Nothing is kept until the box is saved. What a group does to the events: lib/merge.mjs. */
+   The group's own account need not be an account of X (the owner asked for it the same day: 「グループも、
+   Xアカウントだけでなく、こちらで作れるようにして」): an account of the reader's own is chosen like the
+   others, and the last line, 「新しく入力」, makes a group by its name typed there, which is kept among the
+   favourites as an account of the reader's own (as a name typed for an event is). Nothing is kept until
+   the box is saved. What a group does to the events: lib/merge.mjs. */
 async function editGroups() {
+  const NEW = '+';                    // (no account's name: the group typed in here)
   const draft = new Map(Object.entries(groupsNow()).map(([g, list]) => [g, new Set(list)]));
-  const mains = S.accounts.filter(a => !a.own);
+  const typed = h('input', { class: 'who-new', type: 'text', name: 'group', maxlength: '400', placeholder: t('group.name'), 'aria-label': t('group.name'), autocomplete: 'off', enterkeyhint: 'done', hidden: true });
+  const said = h('p', { class: 'msg bad said', hidden: true, text: t('group.needName') });
   const pick = h('select', { name: 'main', 'aria-label': t('group.main') }, h('option', { value: '', text: t('group.pick') }),
-    mains.map(a => h('option', { value: key(a.h), text: shownName(a) + '（@' + a.h + '）' })));
+    S.accounts.map(a => h('option', { value: key(a.h), text: a.own ? shownName(a) : shownName(a) + '（@' + a.h + '）' })),
+    h('option', { value: NEW, text: t('own.account.new') }));
   const list = h('div', { class: 'members', role: 'group', 'aria-label': t('group.members') });
   const draw = () => {
     const g = pick.value, mine = draft.get(g) || new Set();
-    list.hidden = !g;
+    list.hidden = !g; typed.hidden = g !== NEW; said.hidden = true;
     list.replaceChildren(h('span', { text: t('group.members') }), ...S.accounts.filter(a => key(a.h) !== g).map(a => {
       const k = key(a.h), leads = (draft.get(k) || new Set()).size > 0;      // a group's own account is no member
       const input = h('input', { type: 'checkbox', checked: mine.has(k) || null, disabled: leads || null, 'data-h': a.h,
@@ -930,13 +937,18 @@ async function editGroups() {
       return h('label', { class: 'pick' + (leads ? ' off' : '') }, input, avatar(a.h, shownName(a)), h('span', { text: shownName(a) }));
     }));
   };
-  pick.addEventListener('change', draw);
+  pick.addEventListener('change', () => { draw(); if (pick.value === NEW) typed.focus(); });
+  typed.addEventListener('input', () => { said.hidden = true; });
   const first = [...draft.keys()].find(g => draft.get(g).size);
   if (first) pick.value = first;
   draw();
-  const body = h('div', { class: 'groups' }, h('label', { class: 'main' }, h('span', { text: t('group.main') }), pick), list);
-  if (!await formBox({ title: t('favs.groups'), body, save: t('edit.save'), cancel: t('edit.cancel') })) return;
-  setGroups(Object.fromEntries([...draft].map(([g, set]) => [g, [...set]])));
+  const body = h('div', { class: 'groups' }, h('label', { class: 'main' }, h('span', { text: t('group.main') }), pick, typed), list, said);
+  /* (a group typed in has a name before it is kept: the box says so, and stays) */
+  const fresh = () => draft.get(NEW) || new Set();
+  const check = () => { if (!fresh().size || typed.value.trim()) return true; pick.value = NEW; draw(); said.hidden = false; typed.focus(); return false; };
+  if (!await formBox({ title: t('favs.groups'), body, save: t('edit.save'), cancel: t('edit.cancel'), check })) return;
+  const made = setGroups(Object.fromEntries([...draft].filter(([g]) => g !== NEW).map(([g, set]) => [g, [...set]])), fresh().size ? { name: typed.value, members: [...fresh()] } : null);
+  if (made === 'favs') toast(t('add.full', MAX));
   hooks.route(true); hooks.status();
 }
 
@@ -977,7 +989,7 @@ export function favs() {
       h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
       ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
       ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null,
-      ofX.length && S.accounts.length > 1 && !DEMO ? h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null),
+      S.accounts.length && !DEMO ? h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null),
   ];
 }
 

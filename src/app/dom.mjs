@@ -93,8 +93,9 @@ export function photoCut(pic, square, side = 128, most = 40000) {
   return '';
 }
 /* A box with fields of the caller's own, and two buttons. → true when it was saved, false when it was
-   closed without. */
-export function formBox({ title, body, save, cancel }) {
+   closed without. `check`: asked when the box is to be saved; while it says no, the box stays open (the
+   caller says in the box what is missing: a passing message would stand behind it). */
+export function formBox({ title, body, save, cancel, check }) {
   const probe = document.createElement('dialog');
   if (typeof probe.showModal !== 'function') return Promise.resolve(false);
   return new Promise(done => {
@@ -102,7 +103,7 @@ export function formBox({ title, body, save, cancel }) {
     const box = h('dialog', { class: 'ask-box name-box form-box' }, head, body,
       h('div', { class: 'links' },
         h('button', { class: 'btn small ghost', type: 'button', value: 'no', text: cancel, onclick: () => box.close('no') }),
-        h('button', { class: 'btn small save', type: 'button', value: 'yes', text: save, onclick: () => box.close('yes') })));
+        h('button', { class: 'btn small save', type: 'button', value: 'yes', text: save, onclick: () => { if (!check || check()) box.close('yes'); } })));
     box.addEventListener('close', () => { box.remove(); done(box.returnValue === 'yes'); });
     document.body.append(box);
     box.showModal();

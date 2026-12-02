@@ -1659,7 +1659,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForSelector('dialog.form-box[open]');
     const members = () => page.locator('dialog.form-box .members .pick').evaluateAll(l => l.map(p => [p.querySelector('span:last-child').textContent, p.querySelector('input').checked, p.querySelector('input').disabled]));
     assert.deepEqual([await text('dialog.form-box h2'), await page.locator('dialog.form-box .groups > .main > span').allInnerTexts(), await page.locator('dialog.form-box select option').allInnerTexts(), await page.locator('dialog.form-box .members').isVisible(), await page.locator('dialog.form-box .links .btn').allInnerTexts()],
-      ['グループ設定', ['グループのアカウント'], ['（選ぶ）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）'], false, ['戻る', '保存']]);
+      ['グループ設定', ['グループのアカウント'], ['（選ぶ）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）', '新しく入力'], false, ['戻る', '保存']]);
     await page.selectOption('dialog.form-box select', 'sample_idol');
     assert.deepEqual([await text('dialog.form-box .members > span'), await members()], ['メンバー', [['森野さんぷる', false, false]]]);
     await page.check('dialog.form-box .members .pick input');
@@ -1820,6 +1820,69 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       await page.waitForFunction(x => !document.querySelector(`.idol.fav a.main[href="#/account/${x}"]`), h);
     }
     assert.deepEqual([await page.locator('.idol.fav .name').allInnerTexts(), (await text(row('sample_idol') + ' .handle')).includes('グループ')], [['ほしぞらパレット', '森野さんぷる'], false]);
+  });
+
+  await step("a group is made by the reader too: its own account need not be an account of X; it is typed in the box, and kept among the favourites", async () => {
+    const day = async () => (await page.locator('#main details.ev').evaluateAll(l => l.map(d => [d.querySelector('h3').textContent, d.querySelectorAll('.who .av').length, (d.querySelector('.who span:not(.av)') || {}).textContent || '']))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const row = h => `.idol.fav:has(a.main[href="#/account/${h}"])`;
+    const members = () => page.locator('dialog.form-box .members .pick').evaluateAll(l => l.map(p => [p.querySelector('span:last-child').textContent, p.querySelector('input').checked]));
+    const before = net.asked.length;
+    await go('#/favs');
+    await page.click('.rowbtns .groups');
+    await page.waitForSelector('dialog.form-box[open]');
+    /* The last choice makes a group by its name (the owner asked for it, 2026-12-02): a field for the name, and every favourite to tick. */
+    assert.deepEqual([await page.locator('dialog.form-box select option').allInnerTexts(), await page.locator('dialog.form-box .who-new').isVisible()], [['（選ぶ）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）', '新しく入力'], false]);
+    await page.selectOption('dialog.form-box select', { label: '新しく入力' });
+    assert.deepEqual([await page.locator('dialog.form-box .who-new').isVisible(), await page.getAttribute('dialog.form-box .who-new', 'placeholder'), await members()], [true, 'グループ名', [['ほしぞらパレット', false], ['森野さんぷる', false]]]);
+    /* Members ticked and no name: the box says so, in the box, and stays; nothing is kept. */
+    await page.check('dialog.form-box .members .pick:has(span:text-is("森野さんぷる")) input');
+    await page.click('dialog.form-box .save');
+    assert.deepEqual([await page.locator('dialog.form-box[open]').count(), await text('dialog.form-box .said'), await members(), await page.locator('.toast.on').count()], [1, 'グループ名を入れてください。', [['ほしぞらパレット', false], ['森野さんぷる', true]], 0]);
+    await page.fill('dialog.form-box .who-new', 'ほしもり座');
+    assert.equal(await page.locator('dialog.form-box .said').isVisible(), false);
+    await shot('20-group-of-ones-own');
+    await page.click('dialog.form-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
+    /* The group is among the favourites, as an account of the reader's own; nobody was asked about it. */
+    const made = '.idol.fav:has(.name:text-is("ほしもり座"))';
+    const hdl = (await page.getAttribute(made + ' a.main', 'href')).split('/').pop();
+    assert.match(hdl, /^me_[0-9a-z]{1,12}$/);
+    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(made + ' .handle'), (await text(row('sample_actor') + ' .handle')).replace(/^.*・/, ''), net.asked.slice(before)], ['3/100', '自分で追加・グループ（メンバー1人）', 'ほしもり座 のメンバー', []]);
+    /* It is chosen like the others from then on (it has no @name); one more member is ticked. */
+    await page.click('.rowbtns .groups');
+    await page.waitForSelector('dialog.form-box[open]');
+    assert.deepEqual([await page.inputValue('dialog.form-box select'), await page.locator('dialog.form-box select option').allInnerTexts(), await members()],
+      [hdl, ['（選ぶ）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）', 'ほしもり座', '新しく入力'], [['ほしぞらパレット', false], ['森野さんぷる', true]]]);
+    await page.check('dialog.form-box .members .pick:has(span:text-is("ほしぞらパレット")) input');
+    await page.click('dialog.form-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
+    assert.equal(await text(made + ' .handle'), '自分で追加・グループ（メンバー2人）');
+    /* What its members announce for the same day is one event among themselves (two wordings, one of them
+       with no place: two events until now). */
+    await go('#/calendar?d=2026-12-23');
+    assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる']]);
+    /* An event written in for the group has its members in it. */
+    await page.click('.cal-day[data-day="2026-12-24"]');
+    await page.click('.adder .add-own');
+    await page.fill('.ownbox input[name="title"]', 'ほしもり座の集まり');
+    await page.selectOption('.ownbox select[name="account"]', hdl);
+    await page.click('.ownbox .save');
+    await page.waitForSelector('details.ev[open] .tags .own');
+    assert.deepEqual([await page.locator('details.ev[open] .who .av').count(), await text('.daysum .names')], [3, 'ほしもり座・ほしぞらパレット・森野さんぷる']);
+    /* Kept on the device; the group taken out of the favourites, its members are members of nothing, and
+       the day's two announcements are two events again. */
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/favs');
+    assert.equal(await text(made + ' .handle'), '自分で追加・グループ（メンバー2人）');
+    await page.click(made + ' .rm:not(.rename)');
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForFunction(() => document.querySelectorAll('.idol.fav').length === 2);
+    assert.doesNotMatch((await text(row('sample_actor') + ' .handle')) + (await text(row('sample_idol') + ' .handle')), /メンバー|グループ/);
+    await go('#/calendar?d=2026-12-23');
+    assert.equal((await day()).length, 2);
+    assert.deepEqual(net.asked.slice(before).filter(x => x.includes(hdl)), []);
   });
 
   await step('the engine that reads pictures starts from the app\'s own files and reads', async () => {

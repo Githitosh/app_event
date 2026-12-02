@@ -477,6 +477,11 @@ dialog.name-box .said { margin: 12px 0 0; }
 dialog.form-box .groups { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
 dialog.form-box .groups .main { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink); }
 dialog.form-box .groups select { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font-size: 16px; font-weight: 400; color: var(--ink); }
+/* (the name of a group made here, typed under the choice of its account) */
+dialog.form-box .groups .who-new { display: block; width: 100%; height: 42px; margin-top: 4px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 10px; font: inherit; font-size: 16px; font-weight: 400; outline: none; }
+dialog.form-box .groups .who-new[hidden] { display: none; }
+dialog.form-box .groups .who-new:focus { border-color: var(--accent-text); }
+dialog.form-box .groups .said { margin: 0; }
 dialog.form-box .members { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
 dialog.form-box .members > span { font-size: 12px; font-weight: 600; color: var(--ink); }
 dialog.form-box .members .pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); font-size: 15px; }

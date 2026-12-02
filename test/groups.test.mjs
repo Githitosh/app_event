@@ -41,7 +41,7 @@ test('what the reader set by hand stays; a group\'s own account is no member', (
     { h: 'g', name: 'グループA' }, { h: 'other', name: 'べつのグループ' },
     { h: 'a', name: '花子 グループA', fixed: true },            // taken out of its group by hand: not put back
     { h: 'b', name: '花子@グループA', group: 'other' },         // in another group already
-    { h: 'me_1', name: '友だち(グループA)', own: true },        // an account of the reader's own
+    { h: 'me_1', name: '友だち(グループA)', own: true },        // an account of the reader's own is nobody's member by itself
     { h: 'c', name: '次郎/グループA' },
   ];
   assert.deepEqual(guessGroups(list), { c: 'g' });
@@ -52,6 +52,13 @@ test('what the reader set by hand stays; a group\'s own account is no member', (
   assert.deepEqual(guessGroups([{ h: 'top', name: 'うえ' }, { h: 'g', name: 'グループA', group: 'top' }, { h: 'm', name: '花子(グループA)' }]), {});
   /* (a group that is not among the favourites any more is none) */
   assert.deepEqual(guessGroups([{ h: 'g', name: 'グループA' }, { h: 'm', name: '花子(グループA)', group: 'gone' }]), { m: 'g' });
+});
+
+test("a group of the reader's own making is found by its name", () => {
+  /* The reader made the group (it is no account of X: it has a name and nothing else). An account whose
+     name on X carries that name beside its own is its member; a name of two letters tells nothing. */
+  assert.deepEqual(guessGroups([{ h: 'me_abc', name: 'グループA', own: true }, { h: 'm1', name: '花子（グループA）' }, { h: 'm2', name: '太郎', about: 'グループAの太郎です' }, { h: 'me_x', name: '友だち（グループA）', own: true }]), { m1: 'me_abc' });
+  assert.deepEqual(guessGroups([{ h: 'me_hn', name: 'hn', own: true }, { h: 'hn_git', name: 'githito (hn)' }]), {});
 });
 
 test("an account's own words are kept as text, not too long", () => {
