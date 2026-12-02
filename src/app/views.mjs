@@ -1060,16 +1060,16 @@ export function favs() {
     if (r === 'copied') toast(t('share.copied')); else if (r === 'failed') toast(t('share.failed'));
   };
   return [
-    h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num', text: String(S.accounts.length) }))),
     /* The way to add an account, and the button that puts the favourites in order, stand at the top,
        above the groups (the owner asked for it, 2026-12-02: at the foot they went down as the
        favourites grew, and had to be scrolled to). The button for the order is a small one with three
-       lines and no word (the owner: 「三のような、線を3本かいた小さいボタンをつけるだけでいい」); its
-       name is said to a screen reader. */
-    h('div', { class: 'favtop' },
-      h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
+       lines and no word (the owner: 「三のような、線を3本かいた小さいボタンをつけるだけでいい」), at the
+       right end of the heading's own line (the owner, the same day: 「三ボタンは、お気に入りと同じ行の
+       右端にして」); its name is said to a screen reader. */
+    h('section', { class: 'hero favhead' }, h('h1', null, t('favs.title'), h('span', { class: 'count num', text: String(S.accounts.length) })),
       S.accounts.length > 1 && !DEMO ? h('button', { class: 'icon-btn sort', type: 'button', 'aria-pressed': String(sorting), 'aria-label': t(sorting ? 'favs.sort.done' : 'favs.sort'), title: t(sorting ? 'favs.sort.done' : 'favs.sort'),
         onclick: () => { sorting = !sorting; hooks.route(true); } }, icon(LINES)) : null),
+    h('div', { class: 'favtop' }, h('a', { class: 'btn', href: '#/add', text: t('favs.add') })),
     S.accounts.length ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
     lists.groups.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.groupsTitle') })) : null,
     lists.groups.length ? h('div', { class: 'box grouplist' }, lists.groups.map(row)) : null,

@@ -357,13 +357,15 @@ textarea { display: block; width: 100%; min-height: 84px; margin-top: 12px; bord
 .status button { border: 0; background: transparent; color: var(--accent-text); font-weight: 600; font-size: 12px; padding: 6px 0 6px 8px; }
 .icon-btn { width: 38px; height: 38px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--subtle); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn svg { width: 18px; height: 18px; }
-/* The top of the favourites' screen: the way to add an account, and beside it the small button with
-   three lines that puts the favourites in order. */
-.favtop { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+/* The top of the favourites' screen: at the right end of the heading's line the small button with
+   three lines that puts the favourites in order; under the heading the way to add an account. */
+.hero.favhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hero.favhead h1 { flex: 1 1 auto; min-width: 0; }
+.favhead .sort { flex: none; width: 44px; height: 44px; }
+.favhead .sort svg { width: 20px; height: 20px; }
+.favhead .sort[aria-pressed="true"] { background: var(--soft); border-color: var(--accent-text); color: var(--accent-text); }
+.favtop { display: flex; margin-top: 12px; }
 .favtop .btn { flex: 1 1 auto; min-width: 0; }
-.favtop .icon-btn { flex: none; width: 44px; height: 44px; }
-.favtop .icon-btn svg { width: 20px; height: 20px; }
-.favtop .icon-btn[aria-pressed="true"] { background: var(--soft); border-color: var(--accent-text); color: var(--accent-text); }
 .icon-btn.spin svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icon-btn.spin svg { animation: none; } .status .bar i { transition: none; } }

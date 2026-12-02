@@ -426,7 +426,9 @@ groups' own accounts (an account another favourite is a member of) stand in one 
 「グループ」, and the accounts in a second one under it, under the heading 「アカウント」: the groups above
 (the owner, the same day: 「お気に入りは、グループを上にして」); with no group there is one list and no
 heading (`listed` in `src/lib/groups.mjs`). At the top of that screen, above the groups, stand the way
-to add an account (「＋ アカウントを追加」) and, beside it, a small button with three lines and no word
+to add an account (「＋ アカウントを追加」, under the heading) and a small button with three lines and no
+word, at the right end of the heading's own line (the owner, the same day: 「三ボタンは、お気に入りと
+同じ行の右端にして」)
 (the owner asked for it, 2026-12-02: 「アカウントを追加のボタンは、お気に入りグループタブの上において。
 増えると下に行ってスクロールする必要が出る並べ替えのボタンも、上において。三のような、線を3本かいた
 小さいボタンをつけるだけでいい」; before, both stood at the foot, under the lists: do not put them back

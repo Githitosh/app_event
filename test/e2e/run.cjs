@@ -551,7 +551,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('.cal-day[data-day="2026-12-15"] .c').count(), 0);          // the play's run is out of sight
     await go('#/favs');
     assert.deepEqual(await page.locator('.idol .name').allInnerTexts(), ['ほしぞらパレット', '森野さんぷる']);   // it is still a favourite
-    assert.deepEqual(await page.locator('.hero > *').evaluateAll(l => l.map(x => x.tagName)), ['H1']);            // the favourites' screen has its name and no explaining line
+    assert.deepEqual(await page.locator('.hero > *').evaluateAll(l => l.map(x => x.tagName + ':' + x.textContent.replace(/\d+$/, ''))), ['H1:お気に入り', 'BUTTON:']);   // the favourites' screen has its name and no explaining line (and, at the right end of that line, the small button for the order: no word)
     assert.match(await text('.idol:has-text("森野さんぷる") .handle'), /ミュート中/);
     /* On the favourites' screen too, one press of the button beside a favourite brings its events back
        or puts them out of sight (the owner asked for it, 2026-12-01). */
@@ -1960,21 +1960,23 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       await page.click('dialog.form-box .save');
       await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
     }
-    assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count(), await page.getAttribute('.favtop .sort', 'aria-label'), await page.getAttribute('.favtop .sort', 'aria-pressed')], [['ほしぞらパレット', '森野さんぷる'], 0, '並べ替え', 'false']);
+    assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count(), await page.getAttribute('.favhead .sort', 'aria-label'), await page.getAttribute('.favhead .sort', 'aria-pressed')], [['ほしぞらパレット', '森野さんぷる'], 0, '並べ替え', 'false']);
     assert.deepEqual(await who(), ['ほしぞらパレット、森野さんぷる', 'ほしぞらパレット・森野さんぷる', [false, true]]);
     /* The way to add an account and the button for the order stand at the top of the screen, above the
        lists (the owner asked for it, 2026-12-02); the button for the order is a small one with three
        lines and no word. The buttons at the foot are the others. */
     await go('#/favs');
-    assert.deepEqual(await page.evaluate(() => { const top = document.querySelector('.favtop'), box = document.querySelector('.favlist, .grouplist'); return [[...top.children].map(c => c.tagName + (c.getAttribute('href') || '') + (c.querySelector('svg') ? ':svg' : '') + ':' + c.textContent.trim()), !!(top.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING), [...document.querySelectorAll('.rowbtns .btn')].map(b => b.textContent)]; }),
-      [['A#/add:＋ アカウントを追加', 'BUTTON:svg:'], true, ['すべて更新', '一覧を共有', 'グループ設定']]);
-    assert.deepEqual(await page.locator('.favtop .sort').evaluate(b => { const r = b.getBoundingClientRect(); return [r.width, r.height, b.querySelectorAll('svg path').length >= 1]; }), [44, 44, true]);
+    assert.deepEqual(await page.evaluate(() => { const top = document.querySelector('.favtop'), box = document.querySelector('.favlist, .grouplist'); return [[...top.children].map(c => c.tagName + (c.getAttribute('href') || '') + ':' + c.textContent.trim()), !!(top.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING), [...document.querySelectorAll('.rowbtns .btn')].map(b => b.textContent)]; }),
+      [['A#/add:＋ アカウントを追加'], true, ['すべて更新', '一覧を共有', 'グループ設定']]);
+    /* (the small button: on the heading's own line, at its right end; three lines, no word) */
+    assert.deepEqual(await page.locator('.favhead .sort').evaluate(b => { const r = b.getBoundingClientRect(), h1 = document.querySelector('.favhead h1').getBoundingClientRect(), main = document.querySelector('#main').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.querySelector('#main')).paddingRight) || 0;
+      return [r.width, r.height, b.textContent, b.querySelectorAll('svg path').length >= 1, r.top < h1.bottom && r.bottom > h1.top, r.left > h1.left, Math.abs(r.right - (main.right - pad)) <= 1]; }), [44, 44, '', true, true, true, true]);
     /* 「並べ替え」: each row has three buttons in the place of its others (to the top, up, down), is no
        way to the account's screen, and moves among its like; one that would move nothing is not to be pressed. */
     await go('#/favs');
-    await page.click('.favtop .sort');
+    await page.click('.favhead .sort');
     const buttons = h => page.locator(row(h) + ' .move').evaluateAll(l => l.map(b => [b.className.replace('rm move ', ''), b.getAttribute('aria-label'), b.disabled]));
-    assert.deepEqual([await page.getAttribute('.favtop .sort', 'aria-label'), await page.getAttribute('.favtop .sort', 'aria-pressed'), await page.locator('.idol.fav.sorting').count(), await page.locator('.idol.fav a.main, .idol.fav .sight, .idol.fav .rename').count()], ['完了', 'true', 2, 0]);
+    assert.deepEqual([await page.getAttribute('.favhead .sort', 'aria-label'), await page.getAttribute('.favhead .sort', 'aria-pressed'), await page.locator('.idol.fav.sorting').count(), await page.locator('.idol.fav a.main, .idol.fav .sight, .idol.fav .rename').count()], ['完了', 'true', 2, 0]);
     assert.deepEqual(await buttons('sample_idol'), [['top', 'ほしぞらパレット を先頭へ', true], ['up', 'ほしぞらパレット を上へ', true], ['down', 'ほしぞらパレット を下へ', false]]);
     assert.deepEqual((await buttons('sample_actor')).map(b => b[2]), [false, false, true]);
     await page.click(row('sample_actor') + ' .move.up');
@@ -1984,8 +1986,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click(row('sample_idol') + ' .move.down');
     assert.deepEqual(await names('.favlist'), ['森野さんぷる', 'ほしぞらパレット']);
     await shot('21-favourites-in-order');
-    await page.click('.favtop .sort');
-    assert.deepEqual([await page.getAttribute('.favtop .sort', 'aria-label'), await page.locator('.idol.fav.sorting').count(), await page.locator('.idol.fav a.main').count(), await names('.favlist')], ['並べ替え', 0, 2, ['森野さんぷる', 'ほしぞらパレット']]);
+    await page.click('.favhead .sort');
+    assert.deepEqual([await page.getAttribute('.favhead .sort', 'aria-label'), await page.locator('.idol.fav.sorting').count(), await page.locator('.idol.fav a.main').count(), await names('.favlist')], ['並べ替え', 0, 2, ['森野さんぷる', 'ほしぞらパレット']]);
     /* The reader's first favourite stands first: in the event they announce together, in the day at a
        glance, among the day's round pictures in the calendar, and in today's list of the favourites. */
     assert.deepEqual(await who(), ['森野さんぷる、ほしぞらパレット', '森野さんぷる・ほしぞらパレット', [true, false]]);
@@ -1993,7 +1995,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('.homefoot .chips .chip.fav a').evaluateAll(l => l.map(a => a.firstChild.textContent)), ['森野さんぷる', 'ほしぞらパレット']);
     /* Kept on the device; and the rows are rows again when the screen is opened anew. */
     await go('#/favs');
-    await page.click('.favtop .sort');
+    await page.click('.favhead .sort');
     await go('#/');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.reload();
@@ -2011,9 +2013,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await names('.favlist'), await page.locator('#main .sec h2').allInnerTexts(), await names('.grouplist'), (await text('.hero .count')).replace(/\s+/g, '').replace('/100', '')], [['森野さんぷる'], ['グループ', 'アカウント'], ['ほしぞらパレット'], '2']);
     assert.deepEqual(await page.locator('#main .sec, #main .box').evaluateAll(l => l.map(x => (x.classList.contains('sec') ? x.textContent : x.className.replace('box ', '')))), ['グループ', 'grouplist', 'アカウント', 'favlist']);
     await shot('21-favourites-and-groups');
-    await page.click('.favtop .sort');
+    await page.click('.favhead .sort');
     assert.deepEqual([(await buttons('sample_actor')).map(b => b[2]), (await buttons('sample_idol')).map(b => b[2])], [[true, true, true], [true, true, true]]);   // one of its like: nowhere to move
-    await page.click('.favtop .sort');
+    await page.click('.favhead .sort');
     assert.equal((await who())[0], 'ほしぞらパレット、森野さんぷる');
     await go('#/');
     assert.deepEqual(await page.locator('.homefoot .chips .chip.fav a').evaluateAll(l => l.map(a => a.firstChild.textContent)), ['ほしぞらパレット', '森野さんぷる']);
@@ -2024,9 +2026,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.uncheck('dialog.form-box .members .pick input');
     await page.click('dialog.form-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
-    await page.click('.favtop .sort');
+    await page.click('.favhead .sort');
     await page.click(row('sample_idol') + ' .move.top');
-    await page.click('.favtop .sort');
+    await page.click('.favhead .sort');
     assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count()], [['ほしぞらパレット', '森野さんぷる'], 0]);
   });
 
