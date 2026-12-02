@@ -65,12 +65,12 @@ test("an account's own words are kept as text, not too long", () => {
   assert.deepEqual([aboutOf(' a\u0000b\n c '), aboutOf(5), aboutOf(null), [...aboutOf('あ'.repeat(900))].length, [...aboutOf('👩‍🎤'.repeat(300))].length <= 400], ['a b\n c', '', '', 400, true]);
 });
 
-test("the favourites as they are listed: the accounts in the reader's order, the groups' own accounts apart from them", () => {
+test("the favourites as they are listed: the groups' own accounts first, the accounts apart from them, each in the reader's order", () => {
   const list = [{ h: 'Group_A' }, { h: 'a', group: 'group_a' }, { h: 'solo' }, { h: 'me_g', own: true }, { h: 'b', group: 'ME_G', hidden: true }, { h: 'c', group: 'gone' }, { h: 'self', group: 'self' }];
   const names = l => l.map(a => a.h);
   const got = listed(list);
   /* (an account out of sight is listed as any other; a group that is not among the favourites, or an account's own name, is no group) */
-  assert.deepEqual([names(got.favs), names(got.groups), names(got.all)], [['a', 'solo', 'b', 'c', 'self'], ['Group_A', 'me_g'], ['a', 'solo', 'b', 'c', 'self', 'Group_A', 'me_g']]);
+  assert.deepEqual([names(got.favs), names(got.groups), names(got.all)], [['a', 'solo', 'b', 'c', 'self'], ['Group_A', 'me_g'], ['Group_A', 'me_g', 'a', 'solo', 'b', 'c', 'self']]);
   assert.deepEqual([listed(null).all, listed([null, {}, { h: 'x' }]).favs.length], [[], 1]);
 });
 

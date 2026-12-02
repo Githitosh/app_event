@@ -371,8 +371,10 @@ its own). The button 「グループ設定」 is there as soon as there is a fav
 The favourites are in the reader's order, and the groups are listed apart from them (the owner asked for
 it, 2026-12-02: 「グループと分けて表示して、お気に入りは表示順変えられるようにして。その順番が、優先して
 カレンダーやイベントのアイコンの最初に表示されるように紐付けしておいて」). On the favourites' screen the
-accounts stand in one box, and the groups' own accounts (an account another favourite is a member of) in
-a second one, under the heading 「グループ」 (`listed` in `src/lib/groups.mjs`). 「並べ替え」 at the foot
+groups' own accounts (an account another favourite is a member of) stand in one box, under the heading
+「グループ」, and the accounts in a second one under it, under the heading 「アカウント」: the groups above
+(the owner, the same day: 「お気に入りは、グループを上にして」); with no group there is one list and no
+heading (`listed` in `src/lib/groups.mjs`). 「並べ替え」 at the foot
 turns the rows into rows to be put in order: each has three buttons in the place of its others (to the
 top, up, down), is no way to the account's screen, and moves among its like (`moved`; `moveAccount` in
 `src/app/core.mjs`); 「完了」 turns them back, and so does opening another screen. They are buttons, not
@@ -381,8 +383,9 @@ finger where the page can follow it. The order is the order the favourites are k
 backup keeps it). It says who stands first where several favourites stand together (`inOrder` in
 `src/app/core.mjs`): an event's round pictures and names, the names of the day at a glance, a day's
 round pictures in the strip of days and in the calendar, and today's list of the favourites: the
-accounts in the reader's order, then the groups' own accounts in theirs (the order of the favourites'
-screen, from its top to its foot). So a group's own account stands after the accounts in an event. It
+groups' own accounts in the reader's order, then the accounts in theirs (the order of the favourites'
+screen, from its top to its foot: keep the two the same). So a group's own account stands before the
+accounts in an event. It
 is also the order in which the favourites' announcements are put together (`rebuild`): of two wordings
 of one event the first favourite's leads, as before; a group's own account still speaks before its
 members (`mergeAll`).

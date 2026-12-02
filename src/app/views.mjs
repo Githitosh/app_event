@@ -951,9 +951,10 @@ async function editGroups() {
   hooks.route(true); hooks.status();
 }
 
-/* The favourites' screen. The accounts are listed in the reader's order, and the groups' own accounts
-   apart from them, under a heading of their own (the owner asked for it, 2026-12-02: 「グループと分けて
-   表示して、お気に入りは表示順変えられるように」). 「並べ替え」 turns the rows into rows to be put in order:
+/* The favourites' screen. The groups' own accounts are listed first, under a heading of their own, and
+   the accounts under them, under theirs (the owner asked for it, 2026-12-02: 「グループと分けて表示して、
+   お気に入りは表示順変えられるように」, and then 「グループを上にして」); with no group there is one list
+   and no heading. 「並べ替え」 turns the rows into rows to be put in order:
    each has three buttons (to the top, up, down) in the place of the others, and moves among its like;
    「完了」 turns them back. A row that was moved stays under the finger where the page can follow it. The
    order is kept with the favourites, and says who stands first where several favourites stand together
@@ -1008,9 +1009,10 @@ export function favs() {
   return [
     h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num', text: String(S.accounts.length) }))),
     S.accounts.length ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
-    lists.favs.length ? h('div', { class: 'box favlist', style: 'margin-top:16px' }, lists.favs.map(row)) : null,
     lists.groups.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.groupsTitle') })) : null,
     lists.groups.length ? h('div', { class: 'box grouplist' }, lists.groups.map(row)) : null,
+    lists.groups.length && lists.favs.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.accountsTitle') })) : null,
+    lists.favs.length ? h('div', { class: 'box favlist', style: lists.groups.length ? null : 'margin-top:16px' }, lists.favs.map(row)) : null,
     h('div', { class: 'rowbtns' },
       h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
       ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,

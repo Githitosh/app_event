@@ -97,16 +97,17 @@ export function guessGroups(accounts, about = null) {
 }
 
 /* The favourites as the favourites' screen lists them (the owner asked for it, 2026-12-02: 「グループと
-   分けて表示して、お気に入りは表示順変えられるように」): the accounts, in the reader's order; and apart from
-   them the groups' own accounts (an account another favourite is a member of), in theirs.
-   → { favs, groups, all }; `all`: the two one after the other. That is the order in which the favourites
-   stand where several stand together (an event's round pictures and names, a day's round pictures in the
-   calendar): the reader's first favourite first. */
+   分けて表示して、お気に入りは表示順変えられるように」): the groups' own accounts (an account another
+   favourite is a member of), in the reader's order, above (the owner, the same day: 「グループを上にして」);
+   and apart from them the accounts, in theirs.
+   → { favs, groups, all }; `all`: the two one after the other, the groups first. That is the order in
+   which the favourites stand where several stand together (an event's round pictures and names, a day's
+   round pictures in the calendar): what stands higher on the favourites' screen stands first. */
 export function listed(accounts) {
   const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a])), leads = new Set();
   for (const a of list) { const g = a.group ? by.get(low(a.group)) : null; if (g && g !== a) leads.add(g); }
   const favs = list.filter(a => !leads.has(a)), groups = list.filter(a => leads.has(a));
-  return { favs, groups, all: [...favs, ...groups] };
+  return { favs, groups, all: [...groups, ...favs] };
 }
 /* The favourites with one of them moved among its like (an account among the accounts, a group's own
    account among the groups'): `how` is 'up', 'down' or 'top'. The others of its list keep their order;
