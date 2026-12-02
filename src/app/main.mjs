@@ -5,7 +5,7 @@
    inside it. */
 import './compat.mjs';
 import { h } from './dom.mjs';
-import { S, DEMO, hooks, nav, t, W, key, todayIso, restore, save, saved, rebuild, refresh, picturesWaiting, remindSoon, run, pic, dig, dirty } from './core.mjs';
+import { S, DEMO, hooks, nav, t, W, key, todayIso, restore, save, saved, rebuild, refresh, picturesWaiting, remindSoon, nextTurn, run, pic, dig, dirty } from './core.mjs';
 import { home, weekend, search, calendar, favs, account, add } from './views.mjs';
 import { settings, edits, later, page, welcome } from './settings.mjs';
 import * as native from './native.mjs';
@@ -142,6 +142,21 @@ function route(keepPlace) {
   nav.lastPath = pathname; nav.lastHash = location.hash;
   /* What was read is on the screen now. */
   dirty.now = false; showStatus();
+  watchTurn();
+}
+/* Time passes while the app is open: an event that is over leaves today's screen, and at midnight in
+   Japan today is another day (the owner, 2026-12-03: an event is not listed under today once its end
+   has passed; a day gone by is faint in the calendar). The screen is drawn again at that moment, when
+   nobody is reading an event or typing; else a little later. Set anew each time a screen is drawn. */
+let turnTimer = 0;
+function watchTurn() {
+  clearTimeout(turnTimer);
+  const turn = () => {
+    const busy = main.querySelector('details[open]') || document.querySelector('dialog[open]') || /^(?:INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (busy) turnTimer = setTimeout(turn, 30e3); else route(true);
+  };
+  /* (a wait of days is cut short: a timer does not count that far, and the phone may have slept) */
+  turnTimer = setTimeout(turn, Math.min(Math.max(nextTurn() - Date.now(), 0) + 1000, 6 * 3600e3));
 }
 Object.assign(hooks, { status: showStatus, redraw, route, shell });
 window.addEventListener('hashchange', () => route());
@@ -176,7 +191,8 @@ try {
      changed is on the device before the phone may put the app to sleep. */
   native.onResume(async () => {
     S.online = await native.online();
-    if (S.today !== todayIso()) route(true);
+    /* (the day may have changed, or an event may be over, while the app was at the back) */
+    if (S.today !== todayIso() || nextTurn(0) <= Date.now()) route(true);
     refresh(false); remindSoon(); showStatus();
   });
   native.onPause(() => { save(); saved(); });

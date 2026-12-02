@@ -7,7 +7,8 @@
    and no script of Google's is loaded by the page.
 
    Times are Japan time. An event with no time written is an all-day event; so is a run of several
-   days. An event with a time lasts two hours (nobody writes when a show ends).
+   days. An event with a time lasts an hour when no end is written (the owner, 2026-12-03; two hours
+   before).
 
    In the app (app_event) the same shapes also make a calendar file (ics.mjs), which needs no network at
    all, and the description is written in the language the reader chose (LABELS; Japanese when none is
@@ -20,10 +21,14 @@ const nextDay = iso => new Date(dayMs(iso) + DAY).toISOString().slice(0, 10);
 const compact = iso => iso.replace(/-/g, '');
 const CLOCK = /^(\d{2}):(\d{2})$/;
 
+/* An event with no end time is an hour long, whatever it is: a meal, a stream, a concert (the owner,
+   2026-12-03: 「どのような予定でも、終了時刻ないものは、デフォルトで1時間にして。配信や他の予定も」;
+   two hours before). */
+export const LENGTH = 3600e3;
 /* When the event is: { allDay, start, end } — days 'YYYY-MM-DD' (end is the day after the last) when
    allDay, else moments (ms). The time is the start, else the doors, else the only act's own time. It
    ends at its end time when it has one (the owner asked for it, 2026-12-02: a start time and an end
-   time; an end at or before the start is in the night after), else two hours on. */
+   time; an end at or before the start is in the night after), else an hour on (LENGTH). */
 export function when(e) {
   const turn = e.acts && e.acts.length === 1 ? e.acts[0].turn : '';
   const m = CLOCK.exec(e.start || e.open || turn || '');
@@ -31,10 +36,15 @@ export function when(e) {
   /* 25:00 is one in the night of the next day */
   const start = dayMs(e.date) - JST + (Number(m[1]) * 60 + Number(m[2])) * 60e3;
   const last = CLOCK.exec(e.end || '');
-  if (!last) return { allDay: false, start, end: start + 2 * 3600e3 };
+  if (!last) return { allDay: false, start, end: start + LENGTH };
   const end = dayMs(e.date) - JST + (Number(last[1]) * 60 + Number(last[2])) * 60e3;
   return { allDay: false, start, end: end > start ? end : end + DAY };
 }
+/* The moment an event is over: its end (above); with no time, or over several days, the end of its
+   last day in Japan. And whether it is over at a moment. An event that is over is no longer among what
+   is to come (today's screen, the lists, the search); the calendar keeps it. */
+export const endOf = e => { const w = when(e); return w.allDay ? dayMs(w.end) - JST : w.end; };
+export const over = (e, now = Date.now()) => now >= endOf(e);
 
 /* The words of a description, in the two languages of the app. */
 export const LABELS = {

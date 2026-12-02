@@ -770,8 +770,13 @@ export function calendar(params) {
      small ones. A day with no event has none. */
   const faces = h('div', { class: 'dayfaces', role: 'list', 'aria-label': t('cal.faces'), hidden: true });
   /* The days gone by keep their events (the owner asked for it, 2026-12-02: an event that is over is
-     not taken away from the calendar). They are faint, the day in the calendar and what is listed of it. */
-  const eventsOn = day => (day >= S.today ? S.events.filter(e => onDay(e, day)) : [...pastEvents(), ...S.events].filter(e => onDay(e, day)));
+     not taken away from the calendar). They are faint, the day in the calendar and what is listed of it.
+     Today has all its events, also the ones that are over by the clock (they are in no other list any
+     more), and nothing of today is faint: a day is faint from the day after on (the owner, 2026-12-03:
+     「カレンダーのところでは、時間関係なく今日の日では、文字は薄くせず全て記載しておいて。日を跨いだら、
+     昨日は薄くしておいて」). */
+  const byTime = (a, b) => (a.start || a.open || '99').localeCompare(b.start || b.open || '99') || a.title.localeCompare(b.title, 'ja');
+  const eventsOn = day => (day > S.today ? S.events.filter(e => onDay(e, day)) : [...pastEvents(), ...S.events].filter(e => onDay(e, day)).sort(byTime));
   const draw = () => {
     const y = Number(S.calMonth.slice(0, 4)), m = Number(S.calMonth.slice(5, 7)), sel = S.calDay;
     title.textContent = W.monthTitle(y, m);

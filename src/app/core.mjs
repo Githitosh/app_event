@@ -22,6 +22,7 @@ import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
 import { packList, unpackList } from '../lib/packed.mjs';
 import { plan } from '../lib/reminders.mjs';
+import { over, endOf } from '../lib/calendar.mjs';
 import { cleanName } from '../lib/names.mjs';
 import { PREFS } from '../lib/places.mjs';
 import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, photoOf, photosOf, fitPhoto, PHOTO_SIDE, PHOTO_MOST, OWN_MOST } from '../lib/own.mjs';
@@ -380,14 +381,25 @@ export function rebuild() {
   /* An event of the reader's own that was put away (edits, under its own key) is left out too. */
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden);
   const groups = groupsOf(S.accounts);
-  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits, groups), own, S.today, out, groups).filter(e => !away.has(e.pref));
+  /* What is to come: an event whose end has passed is over, and is in no list but the calendar's (the
+     owner, 2026-12-03: 「終了時刻過ぎたら今日のところには掲載しないで」; with no end time written it is
+     an hour long: lib/calendar.mjs). */
+  const now = Date.now();
+  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits, groups), own, S.today, out, groups).filter(e => !away.has(e.pref) && !over(e, now));
   gone = null;
   remindSoon();
 }
-/* The events that are over (the owner asked for it, 2026-12-02: the calendar keeps the days gone by).
-   They are in no list but the calendar's: S.events is what is to come, as before. Made when the calendar
-   asks for them, once for each time the events are made anew; with the same corrections, and without
-   what was put away or out of sight, as the events to come. */
+/* The next moment at which the screens are no longer right: an event to come is over, or the day in
+   Japan changes (main.mjs draws them again then, at a quiet moment). */
+export function nextTurn(now = Date.now()) {
+  const midnight = Date.parse(addDays(todayIso(), 1) + 'T00:00:00Z') - JST;
+  return Math.min(midnight, ...S.events.map(endOf).filter(t => t > now));
+}
+/* The events that are over (the owner asked for it, 2026-12-02: the calendar keeps the days gone by):
+   the days gone by, and what of today is over already (2026-12-03). They are in no list but the
+   calendar's: S.events is what is to come. Made when the calendar asks for them, once for each time the
+   events are made anew; with the same corrections, and without what was put away or out of sight, as
+   the events to come. */
 let gone = null;
 export function pastEvents() {
   if (gone) return gone;
@@ -395,7 +407,9 @@ export function pastEvents() {
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden), since = addDays(S.today, -PAST_DAYS);
   const groups = groupsOf(S.accounts);
   gone = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), since, S.edits, groups), own, since, out, groups)
-    .filter(e => (e.until || e.date) < S.today && !away.has(e.pref));
+    /* (what is not among the events to come: its day is gone by, or its end has passed. 「23:59 夜食」 is
+       yesterday's from midnight on, though its hour is not over yet.) */
+    .filter(e => ((e.until || e.date) < S.today || over(e)) && !away.has(e.pref));
   return gone;
 }
 /* The events put away by hand, each once (an event that two favourites announced is kept under two

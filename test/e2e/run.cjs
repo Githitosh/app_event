@@ -342,7 +342,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const [popup] = await Promise.all([context.waitForEvent('page'), page.click('.later .gcal')]);
     const link = new URL(popup.url());
     assert.equal(link.origin + link.pathname, 'https://calendar.google.com/calendar/r/eventedit');
-    assert.deepEqual([link.searchParams.get('action'), link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['TEMPLATE', '直した題名', '20261205T093000Z/20261205T113000Z', '新宿BLAZE 2F　東京都']);
+    assert.deepEqual([link.searchParams.get('action'), link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['TEMPLATE', '直した題名', '20261205T093000Z/20261205T103000Z', '新宿BLAZE 2F　東京都']);
     assert.match(link.searchParams.get('details'), /^B列 12番\n[\s\S]*\n\nアカウント：ほしぞらパレット（出番 19:20〜）、森野さんぷる（出番 20:00〜）\n開場 17:30 ／ 開始 18:30\n/);
     await popup.close();
     await page.clock.runFor(1500);
@@ -727,7 +727,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('details.ev[open] .edit .links .btn').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集', '非表示']);   // put away as any event is; no button deletes it
     const link = new URL(await page.locator('details.ev[open] .gcal').getAttribute('href'));
     assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location'), link.searchParams.get('details')],
-      ['友だちとライブ', '20261226T093000Z/20261226T113000Z', '東京ドーム　東京都', '19時に入口\nB列 12番\n\nアカウント：ほしぞらパレット\n開始 18:30']);
+      ['友だちとライブ', '20261226T093000Z/20261226T103000Z', '東京ドーム　東京都', '19時に入口\nB列 12番\n\nアカウント：ほしぞらパレット\n開始 18:30']);
     assert.equal(await text('details.ev[open] .time span'), '開始');
     await page.locator('details.ev[open]').scrollIntoViewIfNeeded();
     await shot('10-own-event');
@@ -2106,6 +2106,46 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('details.ev[open] .edit .undo');
     await page.waitForFunction(c => [...document.querySelectorAll('#main details.ev .time')].some(x => x.textContent.replace(/\s+/g, '') === c + '推測'), clock);
     POSTS.sample_idol.splice(-2);
+  });
+
+  await step("an event whose end has passed leaves today's screen by itself; the calendar keeps all of today, not faint, and the day gone by faint", async () => {
+    /* The owner asked for it (2026-12-03): an event with no end time is an hour long, whatever it is; once
+       its end has passed it is not listed under today; the calendar has all of today in its usual ink,
+       whatever the hour, and a day is faint from the day after on. The plan read in the step before
+       (「カップ麺食べる」, with 「23:59 夜食」 on the same day) is such an event. */
+    const jst = ms => new Date(ms + 9 * 3600e3).toISOString(), clock = () => page.evaluate(() => Date.now());
+    const today = jst(await clock()).slice(0, 10), tomorrow = jst(Date.parse(today + 'T00:00:00+09:00') + 86400e3).slice(0, 10);
+    const names = () => page.locator('#main details.ev h3').allInnerTexts(), counted = async () => [Number((await text('.hero .count')).replace(/\D+/g, '')), await text(`.days .day[data-day="${today}"] .c`)];
+    await go('#/');
+    await page.click(`.days .day[data-day="${today}"]`);
+    const before = await names(), n = before.length;
+    assert.ok(before.includes('カップ麺食べる') && before.includes('夜食'), JSON.stringify(before));
+    assert.deepEqual(await counted(), [n, n + '件']);
+    const start = (await text('#main details.ev:has(h3:text-is("カップ麺食べる")) .time')).slice(0, 5), end = Date.parse(`${today}T${start}:00+09:00`) + 3600e3;
+    /* Half a minute before the hour is over it is still there; a minute later it has gone, with nothing
+       pressed: the heading's number and the day's number in the strip follow. */
+    await page.clock.fastForward(end - await clock() - 30e3);
+    assert.ok((await names()).includes('カップ麺食べる'));
+    await page.clock.fastForward(60e3);
+    await page.waitForFunction(() => ![...document.querySelectorAll('#main details.ev h3')].some(x => x.textContent === 'カップ麺食べる'));
+    assert.deepEqual([await names(), await counted()], [before.filter(x => x !== 'カップ麺食べる'), [n - 1, (n - 1) + '件']]);
+    /* It is not among what is to come any more (the search), and the calendar still has it: all of
+       today's events in the order of their times, nothing of today faint. */
+    await go('#/search?q=' + encodeURIComponent('カップ麺'));
+    assert.equal(await page.locator('details.ev').count(), 0);
+    await go('#/calendar?d=' + today);
+    const cell = day => page.locator(`.cal-day[data-day="${day}"]`).evaluate(d => [d.classList.contains('today'), d.classList.contains('past'), (d.querySelector('.c') || {}).textContent || '', getComputedStyle(d.querySelector('.d')).opacity]);
+    const faint = () => page.evaluate(() => [...document.querySelectorAll('#main .gone')].length);
+    assert.deepEqual([await names(), await cell(today), await faint()], [before, [true, false, String(n), '1'], 0]);
+    assert.equal(await page.locator('#main details.ev:has(h3:text-is("カップ麺食べる"))').evaluate(d => getComputedStyle(d).opacity), '1');
+    await shot('23-today-over');
+    /* Midnight in Japan, the calendar still open: today is the next day, and the day gone by is faint,
+       with all its events (「23:59 夜食」 too, whose hour is not over yet: it is yesterday's). */
+    await page.clock.fastForward(Date.parse(tomorrow + 'T00:00:00+09:00') - await clock() + 5e3);
+    await page.waitForFunction(d => (document.querySelector('.cal-day.today') || { dataset: {} }).dataset.day === d, tomorrow);
+    assert.deepEqual([await names(), await cell(today), (await faint()) > 0], [before, [false, true, String(n), '0.45'], true]);
+    await go('#/');
+    assert.deepEqual([await text('.hero .date'), (await names()).includes('夜食')], [`${Number(tomorrow.slice(0, 4))}年${Number(tomorrow.slice(5, 7))}月${Number(tomorrow.slice(8))}日(${'日月火水木金土'[new Date(tomorrow + 'T00:00:00Z').getUTCDay()]})`, false]);
   });
 
   await step("where an account is added: a word is looked for among what the device knows, and a favourite is chosen to see who goes with it, each with a button that adds it", async () => {

@@ -46,7 +46,7 @@ test('as the screens show it: no post, the memo the reader wrote, the favourite 
   assert.doesNotMatch(describe(e, () => 'ほしぞら', memoOf(e), LABELS.en), /Read from/);
   assert.match(describe({ ...e, own: undefined }, () => 'ほしぞら', '', LABELS.ja), /読み取った情報です/);
   const link = new URL(googleLink(e, () => 'ほしぞら', memoOf(e), LABELS.ja));
-  assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['友だちの ライブ', '20261212T093000Z/20261212T113000Z', '東京ドーム　東京都']);
+  assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['友だちの ライブ', '20261212T093000Z/20261212T103000Z', '東京ドーム　東京都']);
   assert.match(icsOf([e], { now: 0 }), /UID:own1733000000000-20261212@[\s\S]*SUMMARY:友だちの ライブ[\s\S]*LOCATION:東京ドーム/);
 });
 

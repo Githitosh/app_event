@@ -332,6 +332,31 @@ going first (`trimPast`); the reader's own events stay a year too, and when ther
 one, the one longest over makes room. A correction, an event put away and a calendar mark are kept as
 long as their event is. What was let go before this (a day after its day) is not had back.
 
+An event is over when its end has passed, and an event with no end time is an hour long (the owner,
+2026-12-03, with a picture of today's screen at 7:40 that still listed what was eaten at 0:30:
+「ラーメン食べるとかの投稿、終了時刻書いてない場合に記載され続けるが、長時間食べ続けるのはおかしい。
+どのような予定でも、終了時刻ないものは、デフォルトで1時間にして。配信や他の予定も。終了時刻過ぎたら
+今日のところには掲載しないで。カレンダーのところでは、時間関係なく今日の日では、文字は薄くせず全て記載
+しておいて。日を跨いだら、昨日は薄くしておいて」).
+
+- The length: an hour, whatever the event is: a meal, a stream, a concert (`LENGTH`, `when`, `endOf`,
+  `over` in `src/lib/calendar.mjs`): from its start, else the doors, else the only act's own time. With an
+  end time written by the reader it ends then. With no time at all, or over several days, it is over
+  when its last day is. Google Calendar and a calendar file get an hour too (two hours before; what was
+  handed over before has not "changed since": `signature` has no length in it).
+- What is over is not among what is to come (`S.events`: `rebuild` in `src/app/core.mjs`): today's screen
+  with its heading's number, its strip of days and the day at a glance, the weekend, the lists, the
+  search, the account's own screen, the favourites' numbers, the reminders and the calendar files.
+- The calendar has it (`pastEvents`): today has all its events, in the order of their times, and
+  nothing of today is faint, whatever the hour. A day is faint from the day after on, as before
+  (「23:59 夜食」 is yesterday's from midnight on, though its hour is not over yet).
+- The screens follow by themselves (`watchTurn` in `src/app/main.mjs`, `nextTurn` in `src/app/core.mjs`): at
+  the moment the next event to come is over, and at midnight in Japan, the screen is drawn again, when
+  nobody is reading an event or typing, else a little later; and when the app comes back to the front.
+- A concert that lasts three hours leaves today's screen an hour after it began, unless the reader
+  writes its end time: the owner's word is "whatever the event". The terms' risk (9) says so. Do not
+  make the length depend on the kind of event, or bring the two hours back, without asking.
+
 The same event told by several accounts is one event, with all of them in it (the owner, 2026-12-02: the
 members of a group, each with an account of their own, announce the group's event; kept as favourites
 they stood apart). `addEvent` in `src/lib/merge.mjs` makes one of what is on the same day at the same
@@ -577,7 +602,7 @@ an event read (`end` in `src/lib/own.mjs`, among the corrections in `src/lib/mer
 `src/lib/backup.mjs`); no post is read for it. Under the event's time the row then says when it ends
 (「〜21:00」) in the place of 「開始」; Google Calendar and a calendar file get the event from its start to
 its end (`when` in `src/lib/calendar.mjs`: an end at or before the start is in the night after; with no
-end time it is two hours long, as before; a run of days is whole days), and the description says it
+end time it is an hour long: the owner, 2026-12-03, below; two hours before; a run of days is whole days), and the description says it
 (「開始 18:30 ／ 終了 21:00」). An event with no end time is told to a calendar as before (`signature`):
 what was handed over before has not "changed since". The time the doors open is not asked for in an
 event of the reader's own any more (what was written for one before is kept); in the editing of an

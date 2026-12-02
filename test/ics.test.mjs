@@ -8,14 +8,14 @@ const act = (h, turn = '') => ({ h, turn, post: `https://x.com/${h}/status/101`,
 const ev = (more = {}) => ({ id: 'ab12cd34', date: '2026-12-05', until: '', open: '17:30', start: '18:00', title: 'サンプルフェス; 冬, 2026', venue: '新宿BLAZE', pref: '東京都', price: '前売 ¥3,000', kind: 'フェス', ticket: 'https://t.livepocket.jp/e/s', link: '', acts: [act('sample_idol', '19:20')], ...more });
 const unfold = text => text.replace(/\r\n /g, '');
 
-test('one event with a time: a moment, two hours long, with its place and where it was read from', () => {
+test('one event with a time: a moment, an hour long, with its place and where it was read from', () => {
   const text = icsOf([ev()], { now: Date.parse('2026-11-30T00:00:00Z'), nameOf: () => 'さんぷる', name: 'イベント予定帳' });
   assert.ok(text.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:'));
   assert.ok(text.endsWith('END:VEVENT\r\nEND:VCALENDAR\r\n'));
   const lines = unfold(text).split('\r\n');
   assert.ok(lines.includes('UID:ab12cd34-20261205@eventbook.githitosh.github.io'));
   assert.ok(lines.includes('DTSTAMP:20261130T000000Z'));
-  assert.ok(lines.includes('DTSTART:20261205T090000Z') && lines.includes('DTEND:20261205T110000Z'));   // 18:00 in Japan
+  assert.ok(lines.includes('DTSTART:20261205T090000Z') && lines.includes('DTEND:20261205T100000Z'));   // 18:00 in Japan
   assert.ok(lines.includes('SUMMARY:サンプルフェス\\; 冬\\, 2026'));
   assert.ok(lines.includes('LOCATION:新宿BLAZE　東京都'));
   assert.ok(lines.includes('URL:https://x.com/sample_idol/status/101'));
