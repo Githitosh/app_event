@@ -460,6 +460,18 @@ storage may fill (the line under the top bar says when something could not be ke
 so). A group is looked for only around the account that was read (`guessGroups(…, about)`): every
 favourite against every other, each time one is read, would be slow with many.
 
+Where an account is added is the favourites' screen with a box open at its top (the owner asked for
+it, 2026-12-02: 「お気に入りのアカウントを追加のボタンを押すと、タブが開くように表示して。つまり、追加の
+検索画面の下にはスクロールすると、お気に入りのグループやアカウントが見れるようにして。そうすると確認
+しながら検索できる」; before, it was a screen of its own, with no favourites on it). 「＋ アカウントを
+追加」 opens the box in its own place, under the heading 「お気に入り」: the fields, and what was found,
+stand in it; under it the groups and the accounts are listed as on the favourites' screen, so that what
+is added is seen there at once. The bar at the top of the open box (「アカウントを追加」) closes it again,
+as the bar of any box that is opened to be used does. It is the same screen under the address of the
+adding (`add` hands its fields to `favs` in `src/app/views.mjs`), so that the button at the top bar
+(「@追加」), a list shared as a link and a search that is gone back to open it too. Do not make the
+adding a screen of its own again without asking.
+
 Where an account is added (the owner asked for it, 2026-12-02: 「アカウント検索は、アカウント名だけで
 なく、通常のキーワード検索ができ、検索結果が下に表示されるようにして。検索欄をもう一個つくり、お気に入りに
 登録されているものを選ぶと、そのアカウントのグループやグループのアカウントが表示され、表示全てに追加ボタン

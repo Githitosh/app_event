@@ -1014,7 +1014,9 @@ async function editGroups() {
    (core.mjs inOrder). It is left when another screen is opened. */
 let sorting = false;
 if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { sorting = false; });
-export function favs() {
+/* `adding`: what stands in the box where an account is added, when that box is open (add(), below:
+   the same screen under the address of the adding). */
+export function favs(adding = null) {
   const ofX = S.accounts.filter(a => !a.own);
   const groups = groupsNow();
   const lists = listedNow();
@@ -1070,8 +1072,15 @@ export function favs() {
     h('section', { class: 'hero favhead' }, h('h1', null, t('favs.title'), h('span', { class: 'count num', text: String(S.accounts.length) })),
       S.accounts.length > 1 && !DEMO ? h('button', { class: 'icon-btn sort', type: 'button', 'aria-pressed': String(sorting), 'aria-label': t(sorting ? 'favs.sort.done' : 'favs.sort'), title: t(sorting ? 'favs.sort.done' : 'favs.sort'),
         onclick: () => { sorting = !sorting; hooks.route(true); } }, icon(LINES)) : null),
-    h('div', { class: 'favtop' }, h('a', { class: 'btn', href: '#/add', text: t('favs.add') })),
-    S.accounts.length ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
+    /* 「＋ アカウントを追加」 opens a box in its own place, as a tab is opened (the owner, 2026-12-02): the
+       bar at the top of the open box closes it again, as the bar of any box that is opened to be used
+       does; under the box the favourites are listed as before, to be looked at while an account is
+       looked for. */
+    adding ? h('div', { class: 'box ownbox addbox' },
+      h('div', { class: 'dayhead' }, h('h3', null, h('button', { class: 'shut', type: 'button', 'aria-expanded': 'true', onclick: () => { location.hash = '#/favs'; } }, h('span', { text: t('add.title') }), icon(CHEV, 'chev')))),
+      h('div', { class: 'addbody' }, adding))
+      : h('div', { class: 'favtop' }, h('a', { class: 'btn', href: '#/add', 'aria-expanded': 'false', text: t('favs.add') })),
+    S.accounts.length || adding ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
     /* The heading 「グループ」 has the button that sets the groups up at the right end of its line (the
        owner asked for it, 2026-12-02: 「グループ設定ボタンは、グループの文字の行の右端につけて」; before,
        it stood among the buttons at the foot). So the heading is there as soon as there is a favourite,
@@ -1258,13 +1267,17 @@ export function add(params) {
     lookFurther(chosen.h);
     out.replaceChildren(h('div', { class: 'sec' }, h('h2', { text: t('add.related', shownName(chosen)) }), h('span', { class: 'n num', text: t('add.many', list.length) })), rows(list), onXRow(xWord));
   }
-  return [
-    h('section', { class: 'hero' }, h('h1', { text: t('add.title') }),
-      h('p', { class: 'lead', text: t('add.lead') }),
-      askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go'), typed: v => { onX.href = onXFor(String(v || '').trim() ? v : xWord); } }),
-      h('div', { class: 'rowbtns onxrow' }, onX),
-      h('p', { class: 'hint', text: t('add.hint') }),
-      S.accounts.length ? pickBox() : null),
+  /* Where an account is added is the favourites' screen with its box open (the owner asked for it,
+     2026-12-02: 「お気に入りのアカウントを追加のボタンを押すと、タブが開くように表示して。つまり、追加の
+     検索画面の下にはスクロールすると、お気に入りのグループやアカウントが見れるようにして。そうすると確認
+     しながら検索できる」): the fields and what was found stand in a box at the top, and under it the
+     favourites' groups and accounts, as on their own screen. */
+  return favs([
+    h('p', { class: 'lead', text: t('add.lead') }),
+    askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go'), typed: v => { onX.href = onXFor(String(v || '').trim() ? v : xWord); } }),
+    h('div', { class: 'rowbtns onxrow' }, onX),
+    h('p', { class: 'hint', text: t('add.hint') }),
+    S.accounts.length ? pickBox() : null,
     out,
-  ];
+  ]);
 }
