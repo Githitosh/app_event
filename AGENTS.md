@@ -630,6 +630,62 @@ that says that something of an event has changed, that it is put off or called o
 - The notices of an account are kept with what was read of it (`notes`), for what a picture adds later.
 - The terms' risks name it (a notice not followed, followed for another event, misread).
 
+## A plan told in passing is an event too
+
+The owner asked for it (2026-12-03, with three posts of the owner's own: 「23:59 夜食（テスト）」,
+「0時30分にラーメン（テスト8）」, 「お腹すいた。カップ麺食べる（テスト9）」): 「こんな感じで、時間と予定など
+書くだけで、イベントに記入されるようにして。文章読み取り、何かする予定あれば、それをカレンダーに記載する
+ようにして」, 「テスト9のように時間がなくても、おおよその時間をつけて、カップ麺食べるという予定が入るように
+して。時間はその投稿の日時から推定して。だいたいでよくて、今回なら、0時30分という風に、推測の場合は、
+開始と書かず、推測とかいて」, 「このように、時間なしでも、お気に入りアカウントなどの何気ない投稿の予定も
+入るようにして」.
+
+A post that announces nothing (as before) may still say what its writer is going to do. Such a plan is
+read from the post's words (`plansIn` in `src/lib/extract.mjs`), marked `plan`, and is an event like the
+others: in the lists, the calendar, the search, Google Calendar, the calendar files and the reminders.
+
+- Its day: the day written, 明日 / 明後日 / 今日, else the day of the post; the day after, when the time
+  it gives was over more than an hour before the post (「0時30分にラーメン」 posted at 23:50).
+- Its time: the time written. 7時 written after noon, with 19時 still to come, is 19時; 夜8時 is 20時;
+  午後 and pm as everywhere. A time that says until when (23:59まで) is none.
+- No time written (the owner: 「時間はその投稿の日時から推定して。だいたいでよくて」): the time is told
+  from when the post was written: the next half hour, a quarter of an hour on at least (0:02 → 0:30;
+  0:16 → 1:00), not before the part of the day the words name (朝 7時, 昼 12時, 夕方 17時, 夜 19時). It is
+  marked `guess`: the row says 「推測」 under the time, in the place of 「開始」 (`ev.guess`; "Guess" in
+  English), and a calendar's description says 「推測 00:30」. A start time written by the reader is no
+  guess any more. A plan for another day (明日ラーメン食べる) has no time, but for such a word.
+- What a plan is: with a time, what stands beside the time, whatever word it is (夜食, ラーメン, 歯医者).
+  With no time, a sentence that ends in doing something: the verbs of doing and the things done that
+  are listed in `src/lib/extract.mjs`, in the forms that say what is to come (食べる, 食べます,
+  食べてくる, 食べよう, 食べに行く, 行ってきます, 散歩する, 配信します, …の予定). So 「眠い」,
+  「ありがとうございます」, 「元気出る」 are no plans. Nor is what is over (食べた), only wanted (食べたい),
+  asked (食べる？), said to the reader (来てね), a habit (毎日), for some day (今度, 来週, 次は), or hung
+  on a reason or a condition (明日早いから寝る, 暇なら行く). The time said of the moment itself (もう3時か)
+  is no plan either. A remark that only says the post is a test (「（テスト9）」) is no part of the name.
+- An empty answer is better than a wrong one. Nothing is read from a post that looks back, from a
+  notice of a change, from a line about tickets or goods (21時からチケ発), from a post of many words
+  (120 letters), or from an announcement whose day is not in its words (OPEN / START, タイムテーブル; an
+  event named with 決定, 解禁, 詳細: the picture has the day). A post that names an event (ライブ …)
+  tells a plan with no time only with a word of now (今から, 行ってきます).
+- Each sentence with a time of its own is a plan (「18時 美容院 ⏎ 20時 ごはん」: two; eight at most for a
+  post). The second and the later ones are kept under a key of their own (`<post id>_<n>:<day>`:
+  `editKey` in `src/lib/merge.mjs`), so that each is corrected and put away by itself. With no time
+  written, a post tells one plan.
+- A plan is an event of its own (`addEvent`): no rule joins it to the day's other events (the account's
+  concert at the same hour, a group's event at about the same time) or to another plan; only the same
+  account's plan of the same day under the same name is the same plan, told twice. By hand it is made
+  one with another event as any event is. A plan of a group's own account has no members in it.
+- The picture of such a post is read as before (a post of few words with a flyer: 「遊びに行く！」), and
+  when it gives an event, the plan is let go (`amended`). The words of a picture tell no plan, and a
+  picture adds nothing to one (`announcedIn`: the announcements only).
+- `RULES` is 9: what was kept of the accounts' words is read anew (their pictures are not).
+- The terms' risk (9) names it: a sentence that is no plan read as one, a plan put on another day, a
+  guessed time that is not the real one.
+
+Do not widen this without asking: a noun alone with no time (ラーメン) is no plan, and the lists of
+words are not every verb (する, ある, なる, 思う): every post would become an event. Seen on the real
+posts of two accounts kept for the checks (96 posts): one plan (「今からちょっとだけ配信する」).
+
 ## Events are read here
 
 `src/lib/extract.mjs` reads the events from the posts' words, with no outside service. Any kind of account

@@ -5,12 +5,16 @@
    a place, or a word for an event of any kind (ライブ, コンサート, 舞台, トークショー, サイン会, 個展 …):
    idols, singers, actors, comedians, writers alike. What is not sure is left empty; a post that only
    looks back on a day that has passed gives nothing.
+   A post that announces nothing may still say what its writer is going to do (「23:59 夜食」,
+   「カップ麺食べる」): one plan is read from it (below: "a plan told in passing").
 
      extractEvents(text, postedAt) → [{ date, until, open, start, turn, title, venue, pref, price, kind, auto }]
        date   'YYYY-MM-DD' in Japan time
        until  the last day, when the post names a period (a run of a play, an exhibition); else ''
        open / start / turn   'HH:MM' or ''   (doors, start, this act's own time)
-       auto   true when the title was not written in the post and is only the kind of event */
+       auto   true when the title was not written in the post and is only the kind of event
+       plan   true for a plan told in passing; guess: true when its time is told from the time of the post
+     announcedIn(text, postedAt)   the same without the plans: what the words of a picture are read with */
 import { prefOf, prefOfPlace, venueIn } from './places.mjs';
 
 const DAY = 86400e3;
@@ -400,8 +404,195 @@ function build(date, lines, at, rest, listed, whole, hint = {}) {
   };
 }
 
-/* The events a post announces. `postedAt` is when it was posted (ISO time or Date). */
-export function extractEvents(raw, postedAt) {
+/* ---------- a plan told in passing ----------
+   The owner asked for it (2026-12-03: 「時間と予定など書くだけで、イベントに記入されるようにして。文章
+   読み取り、何かする予定あれば、それをカレンダーに記載するようにして」, 「時間なしでも、お気に入りアカウント
+   などの何気ない投稿の予定も入るようにして」). A post that announces nothing (above) may still say what
+   its writer is going to do: 「23:59 夜食」, 「0時30分にラーメン」, 「お腹すいた。カップ麺食べる」. Such a
+   plan is marked `plan`. Each sentence with a time of its own is a plan (「18時 美容院 ⏎ 20時 ごはん」:
+   two; `n` tells the second and the later ones of a post apart, for what is corrected by hand); with
+   no time written, the first sentence that tells a plan is the post's one plan.
+
+   Its day: the day written, 明日 / 明後日 / 今日, else the day of the post (the day after, when the time
+   it gives was over more than an hour before the post: 「0時30分にラーメン」 posted at 23:50).
+   Its time: the time written (7時 written after noon, with 19時 still to come, is 19時; 夜8時 is 20時).
+   With no time written, the time is told from when the post was written (the owner: 「時間はその投稿の
+   日時から推定して。だいたいでよくて」): the next half hour, a quarter of an hour on at least (0:02 → 0:30),
+   not before the part of the day the words name (朝 7時, 昼 12時, 夕方 17時, 夜 19時), and marked `guess`:
+   the row says 「推測」, not 「開始」. A plan for another day has no time then, but for such a word.
+   What it is: with a time, what stands beside the time; with none, a sentence that ends in doing
+   something (食べる, 行ってきます, 配信します, 散歩する, …の予定: the words listed below, so that 「眠い」,
+   「ありがとうございます」 or 「元気出る」 is no plan). Not what is over (食べた), not wanted only (食べたい),
+   not asked (食べる？), not said to the reader (来てね), not a habit (毎日), not for some day (今度, 来週,
+   次は), not hung on a reason or a condition (明日早いから寝る, 暇なら行く).
+
+   An empty answer is better than a wrong one: nothing is read from a post that looks back, from an
+   announcement whose day is not in its words (OPEN / START, タイムテーブル; an event named with 決定,
+   解禁, 詳細: the picture has the day), from a line about tickets, or from a post of many words. */
+const PLAN_MOST = 120, PLANS_MOST = 8;
+const PLAN_T = /(?<![\d:.])(\d{1,2})(?::(\d{2})(?![\d:])|\s?時(?![間代点期限計報刻差給速折々])\s?(?:(\d{1,2})\s?分|(\d{2})(?!\d)|(半))?)/g;
+/* 23:59まで, 5時まで: until then, not when something begins. */
+const UNTIL = /^\s?(?:頃|ごろ|くらい|ぐらい|過ぎ|すぎ)?\s?(?:まで|迄|締切|〆切)/;
+function planTime(line) {
+  PLAN_T.lastIndex = 0;
+  let m;
+  while ((m = PLAN_T.exec(line))) {
+    const H = Number(m[1]), M = m[5] ? 30 : Number(m[2] ?? m[3] ?? m[4] ?? 0);
+    if (H <= 29 && M <= 59 && !UNTIL.test(line.slice(m.index + m[0].length))) return { H, M, i: m.index, end: m.index + m[0].length };
+  }
+  return null;
+}
+/* The part of the day a word names: the hours written with it that are of the afternoon (夜8時 is 20時),
+   and the hour a plan with no time is not put before. */
+const PARTS = [
+  { re: /朝|モーニング/, pm: [99, 0], at: 7 }, { re: /昼|ランチ/, pm: [1, 5], at: 12 },
+  { re: /夕方/, pm: [3, 7], at: 17 }, { re: /夜|晩|夕飯|夕食|ディナー/, pm: [5, 11], at: 19 },
+];
+const partOf = (s, text) => PARTS.find(p => p.re.test(s)) || (/今夜|今晩/.test(text) ? PARTS[3] : null);
+const MORNING = /午前|(?<![a-z])a\.?m\.?(?![a-z])|朝|起き|起床|モーニング|明け方|未明|深夜|夜中/i;
+const PLAN_DAYS = /明後日|あさって|明日|あした|本日|今日|今夜|今晩|このあと|この後/g;
+const FILLER = /^(?:(?:今から|いまから|これから|そろそろ|とりあえず|さて|よし|では|じゃあ|じゃ|もう|まだ|まず|さっそく|早速|あとで|後で|現在|ただいま|いま|今|やっと|ついに|はい)(?:は|の|も|に|、|,)?\s*)+/;
+/* The time said of the moment itself (もう3時か, 現在22時): no plan. */
+const CLOCK_TALK = /もう|まだ|やっと|現在|ただいま|いま|今(?![日夜晩から])|気づけば|気付けば/;
+const NOT_NOW = /昨日|昨夜|昨晩|今朝|さっき|先ほど|先程|一昨日|おととい|先週|先月|去年|毎日|毎朝|毎晩|毎週|毎回|毎月|毎年|いつも|普段|ふだん/;
+/* (and a week's timetable, 「月 21:00 雑談 ⏎ 火 22:00 歌枠」: its days are not today) */
+const SOMEDAY = /再?来週|今週|来月|来年|今度|いつか|そのうち|週末|[月火水木金土日]曜|(?:^|\n)\s*[月火水木金土日][\s:(]|スケジュール|schedule|近々|近いうち|将来|老後|年内|今年中|今月中|年末|年始|次は|次回|次こそ|今後|絶対|必ず|いつでも/i;
+const ASKED = /\?|何|なに|なん[でのだか]|どこ|どれ|どっち|どう|誰|だれ|いつ(?!も)|なぜ/;
+const TO_YOU = /一緒に|みんな|皆|みなさ|ぜひ|是非|ください|下さい|してね|来てね|きてね|見てね|ましょう|どうぞ|お願い|会いに|待ってて|おいで/;
+/* (a line about tickets or goods, in the words fans use: 21時からチケ発) */
+const WARES = /チケ|物販|グッズ|特典|抽選|当落|先行|完売|sold\s?out/i;
+const UNSURE = /もし|[っいしんえけせてねべめれ]たら|だら|なら(?![ぶべびん])|れば|かも|たぶん|多分|おそらく|[いだるたす]から|ので|けど|のに/;
+/* What is over, is not done, is only wanted, is being done now. (うた, ぶた: names that end like 食べた.) */
+const NOT_TO_COME = /(?:[\p{Script=Han}\p{Script=Hiragana}]た|[いん]だ|ました|でした|ない|ません|たい|て[るた]|で[るた]|ている|でいる|ています|でいます)(?:[よねわなー~]|けど|のに)*$/u;
+const notToCome = s => NOT_TO_COME.test(s) && !/(?:うた|ぶた|ふた|はた)$/.test(s);
+/* An announcement whose day is not in its words; a post that names an event and says no "now". */
+const BILL = /(?<![a-z])(?:open|start)(?![a-z])|開場|開演|出番|タイテ|タイムテーブル|time\s?table/i;
+const ANNOUNCING = /決定|解禁|開催|詳細|お知らせ|告知|情報|発表|チケット|ticket|予約|出演|発売|販売|受付/i;
+const NOW = /今から|いまから|これから|このあと|この後|今日|本日|今夜|今晩|そろそろ|もうすぐ|まもなく|行ってきます|いってきます|行ってくる|いってくる|向かいます|向かう/;
+
+/* The words a plan ends in. Verbs of doing, written by hand: the forms that say what is to come
+   (食べる, 食べます, 食べてくる, 食べよう, 食べに行く, 食べる予定) are made from each. */
+const ROWS = { く: ['き', 'いて', 'こ'], ぐ: ['ぎ', 'いで', 'ご'], す: ['し', 'して', 'そ'], つ: ['ち', 'って', 'と'], ぬ: ['に', 'んで', 'の'], ぶ: ['び', 'んで', 'ぼ'], む: ['み', 'んで', 'も'], る: ['り', 'って', 'ろ'], う: ['い', 'って', 'お'] };
+const GO = '(?:行く|いく|行きます|いきます|行ってくる|行ってきます|いってきます|行こう?)';
+const forms = (dict, one) => {
+  const stem = dict.slice(0, -1), [i, te, o] = one ? ['', 'て', 'よ'] : ROWS[dict.slice(-1)];
+  const went = !one && dict.endsWith('行く') ? stem + 'って' : stem + te;
+  return `${dict}(?:(?:予定|つもり)(?:です|だ)?|ことに(?:した|する|します|しました))?|${stem + i}ます|${went}(?:くる|きます|こよう?)|${stem + o}(?:う|っと)?|${stem + i}に${GO}`;
+};
+const ONE = v => forms(v, true), FIVE = v => forms(v, false);
+/* (done without saying what: 寝る, 帰ります) */
+const BY_ITSELF = [...['寝る', '起きる', '出かける', '出掛ける', 'でかける', '着替える'].map(ONE), ...['帰る', '走る', '泳ぐ', '休む', '歩く', '引っ越す'].map(FIVE)].join('|');
+/* (done to something, or somewhere: カップ麺食べる, 映画観る, コンビニ行く) */
+const WITH_WHAT = [...['食べる', 'たべる', '見る', '観る', '浴びる', '片付ける', '炒める', '茹でる', '煮る', '揚げる', '借りる', '届ける', '調べる', '染める', '預ける', '鍛える', '捨てる', '植える', '温める', '仕上げる', '買い替える', '眺める'].map(ONE),
+  ...['行く', '飲む', '呑む', '買う', '作る', 'つくる', '会う', '遊ぶ', '読む', '書く', '描く', '歌う', '踊る', '撮る', '向かう', '洗う', '磨く', '干す', '払う', '登る', '弾く', '焼く', '炊く', '聴く', '並ぶ', '寄る', '泊まる', '戻る', '運ぶ', '探す', '飾る', '塗る', '縫う', '編む', '貼る', '回る', '巡る', '潜る', '滑る', '漕ぐ', '祝う', '食う', '喰う'].map(FIVE),
+  '(?<=[\\p{Script=Han}\\p{Script=Katakana}A-Za-z0-9ー]|に|へ|まで)(?:いく|いきます|いってくる|いってきます)'].join('|');
+/* (a thing done, with する, やる, 行く or 始める: 散歩する, 配信します, ゲームやる, 買い物行ってきます) */
+const DONE = '勉強|大掃除|掃除|洗濯|料理|自炊|散歩|ジョギング|ランニング|ウォーキング|筋トレ|運動|ストレッチ|ヨガ|ジム|買い物|買い出し|仕事|バイト|出勤|出社|退勤|帰宅|外出|お出かけ|おでかけ|出発|移動|自主練|練習|レッスン|リハーサル|リハ|収録|撮影|録音|レコーディング|生配信|配信|歌枠|ゲーム実況|ゲーム|読書|昼寝|仮眠|二度寝|入浴|サウナ|食事|外食|晩酌|飲み会|ランチ|ディナー|朝活|準備|支度|片付け|引っ越し|引越し|旅行|観光|帰省|ドライブ|デート|鑑賞|観劇|観戦|参戦|参加|見学|作業|編集|執筆|制作|作曲|作詞|打ち合わせ|会議|面接|受験|通院|受診|検診|散髪|洗車|釣り|登山|キャンプ|花見|初詣|墓参り|洗い物|皿洗い|断捨離|模様替え|衣替え|仕込み|開店|営業|出店|出張|残業|休憩|早寝|徹夜|スペース|インスタライブ|インライ|ツイキャス|雑談|カラオケ|ボウリング|ショッピング|お参り|参拝';
+const THING = `(?:${DONE})を?(?:する|します|しよう?|しよっと|してくる|してきます|しに${GO}|やる|やります|やろう?|(?:に|へ)?${GO}|(?:する)?(?:予定|つもり)(?:です|だ)?|始める|始めます|はじめる|はじめます)`
+  + `|(?:お?風呂|サウナ|温泉|銭湯|シャワー|プール|岩盤浴)(?:に|へ)?(?:入る|入ります|はいる|入ってくる|入ってきます|入ろう?)`
+  + `|(?:前髪|髪|爪)を?(?:切る|切ります|切ってくる|切ってきます|切りに${GO}|切ろう?)`
+  + `|(?<=[\\p{Script=Han}\\p{Script=Katakana}A-Za-z0-9ー]を?)(?:やる|やります|やろう?|始める|始めます)`;
+/* (what is said after it changes nothing: 食べるぞ, 行くねー) */
+const SAID = '((?:ぞ|ぜ|よ|ね|わ|か)?[ーぅぉぁっ~]*)$';
+const ENDS = { thing: new RegExp(`(?:${THING})${SAID}`, 'u'), itself: new RegExp(`(?:${BY_ITSELF})${SAID}`, 'u'), what: new RegExp(`(?:${WITH_WHAT})${SAID}`, 'u') };
+/* A remark in brackets at the end: (テスト9) only says that the post is a test, and is no part of the name. */
+const REMARK = /\s*\(([^()]{1,12})\)$/;
+const onlyTest = s => /^(?:test|テスト|てすと)\s?\d*$/i.test(String(s || '').trim());
+const plainly = s => String(s || '').replace(PICT, ' ').replace(/(?:^|\s)@[A-Za-z0-9_]{2,15}(?![A-Za-z0-9_])/g, ' ').replace(/#(?=\S)/g, '').replace(/\s+/g, ' ').replace(/(?:\(笑\)|笑|w+|[\s!。…・、,♪☆★])+$/u, '').trim();
+const noDays = s => String(s || '').replace(PLAN_DAYS, ' ').replace(/^\s*(?:は|の|も|に|、|,)\s*/, '').replace(FILLER, '').trim();
+/* (開始, スタート: the word a time is said with is no name) */
+const named = t => [...t].length >= 2 && !GENERIC.test(t) && !/^(?:開始|終了|開場|開演|スタート|start|open|end)$/i.test(t) && (/[\p{Script=Han}\p{Script=Katakana}A-Za-z]/u.test(t) || [...t].length >= 3);
+const cut = t => (x => ([...x].length > 40 ? [...x].slice(0, 39).join('').trimEnd() + '…' : x))(t.replace(/\s*→\s*/g, '→').replace(/~/g, '〜'));
+/* The sentence, when it ends in doing something: the plan's name (without what is said after it), or ''. */
+function doing(sentence) {
+  let s = plainly(sentence), remark = '';
+  const r = REMARK.exec(s);
+  if (r) { s = plainly(s.slice(0, r.index)); remark = onlyTest(r[1]) ? '' : ` (${r[1]})`; }
+  s = noDays(s);
+  if (!s || ASKED.test(s) || TO_YOU.test(s) || UNSURE.test(s)) return '';
+  for (const [k, re] of Object.entries(ENDS)) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const before = s.slice(0, m.index), core = s.slice(0, s.length - m[1].length).replace(/(?:の|する)?(?:予定|つもり)(?:です|だ)?$/, '');
+    /* (食べる alone says nothing of what. 遊びに行く, 飲みに行ってきます say it themselves.) */
+    if (k === 'what' && !/に(?:行|い[くきっ])/.test(m[0]) && !([...before.replace(/[をもにでと、\s]+$/, '')].length >= 2 || /[\p{Script=Han}\p{Script=Katakana}A-Za-z0-9]を?$/u.test(before))) continue;
+    return named(core) ? core + remark : '';
+  }
+  /* 歯医者の予定, 映画のつもり */
+  const m = /^(.{2,}?)(?:の|な)?(?:予定|つもり)(?:です|だ|だよ)?$/.exec(s);
+  return m && named(m[1]) && !notToCome(m[1]) ? m[1] + remark : '';
+}
+/* What stands beside a time: the plan's name, or ''. */
+function beside(text) {
+  let s = plainly(text), remark = '';
+  const r = REMARK.exec(s);
+  if (r) { s = plainly(s.slice(0, r.index)); remark = onlyTest(r[1]) ? '' : ` (${r[1]})`; }
+  /* (the time goes, with the word of the part of the day before it and what joins it to the rest: 夜8時に集合 → 集合) */
+  s = s.replace(PLAN_T, '\u0001').replace(/(?:(?:朝|昼|夕方|夜|晩|深夜|夜中|早朝)の?)?\s*\u0001\s*(?:頃|ごろ|くらい|ぐらい|過ぎ|すぎ|ちょうど)?\s*(?:から|より|には|に|は|~|-|→|、|,|:)?/g, ' ');
+  s = bare(noDays(s.replace(/\s+/g, ' ').trim())).replace(/^(?:の(?=\S)|~|-|→|、|,|:)\s*/, '').replace(/(?:です|だよ|だ|ね|よ)$/, '').trim();
+  return named(s) && !notToCome(s) && !ASKED.test(s) ? s + remark : '';
+}
+/* `day`: the day the post's words name ({ iso, until }), or nothing. → the plans, or []. */
+function plansIn(lines, whole, postedAt, base, day) {
+  const words = whole.replace(/[#@]\S+/g, ' ').replace(PICT, ' ').replace(/\s+/g, '');
+  if ([...words].length > PLAN_MOST || BILL.test(whole)) return [];
+  /* (a notice of a change is about an event announced before: lib/merge.mjs amended) */
+  if (CALLED_OFF.test(whole) || PUT_OFF.test(whole) || CHANGED.test(whole)) return [];
+  const event = SIGNAL.test(whole), now = NOW.test(whole);
+  if (event && ANNOUNCING.test(whole) && !now) return [];
+  /* The sentences that may tell a plan, in their order: not a line about tickets, not a row of tags. */
+  const rows = lines.map(s => undate(noon(s))).filter(s => s.trim() && !selling(s) && !WARES.test(s) && !/^(?:\s*[#@]\S+)+\s*$/.test(s));
+  const said = rows.flatMap(s => s.split(/(?<=[。!?])/)).map(s => s.trim()).filter(s => s && !NOT_NOW.test(s));
+  const text = rows.join('\n');
+  let plus = null;
+  if (!day) for (const [re, n] of RELATIVE) if (re.test(text)) { plus = n; break; }
+  /* (今度, 来週, 土曜: a day that is not told here) */
+  if (!day && plus == null && SOMEDAY.test(text)) return [];
+  const when = new Date(postedAt || Date.now()).getTime() + JST, posted = Math.floor((((when % DAY) + DAY) % DAY) / 60e3);
+  const today = !day && !plus, first = day ? day.iso : addDays(base, plus || 0);
+  const venue = venueOf(lines, '', false), out = [];
+  const put = (date, start, title, guess) => {
+    const name = cut(title);
+    if (out.length < PLANS_MOST && !out.some(p => p.date === date && p.start === start && p.title === name)) out.push({ date, until: (day && day.until) || '', open: '', start, turn: '', title: name, auto: false, venue: venue.replace(/~/g, '〜'), pref: prefOfPlace(venue) || '', price: '', kind: '', plan: true, ...(guess ? { guess: true } : {}) });
+  };
+  said.forEach((s, i) => {
+    const t = planTime(s);
+    if (!t || CLOCK_TALK.test(s) || UNSURE.test(s)) return;
+    const p = partOf(s, text);
+    let H = t.H, date = first;
+    if (p && H >= p.pm[0] && H <= p.pm[1]) H += 12;
+    const m = H * 60 + t.M;
+    if (today && m < posted - 60) {
+      /* 7時 written in the afternoon: 19時, when that is still to come. Else it is the day after. */
+      if (H >= 1 && H <= 11 && !MORNING.test(s) && m + 720 >= posted - 60) H += 12;
+      else if (plus == null) date = addDays(date, 1);
+    }
+    let title = beside(s);
+    /* (the time on a line of its own: 「23:59 ⏎ 夜食」. What stands beside it then is the sentence after it, or before.) */
+    if (!title && !plainly(s.replace(PLAN_T, ' ')).replace(/から|より|に|~|-|:/g, '').trim()) title = [said[i + 1], said[i - 1]].map(x => (x && !planTime(x) ? beside(x) : '')).find(Boolean) || '';
+    if (title) put(date, clock(H, pad(t.M)), title, false);
+  });
+  /* No time written: the first sentence that tells a plan. (Not in a post that names an event and says no "now".) */
+  const s = !out.length && (!event || now) ? said.find(x => doing(x)) : '';
+  if (s) {
+    const p = partOf(s, text);
+    let date = first, start = '';
+    if (today) {
+      /* The next half hour, a quarter of an hour on at least; not before the part of the day named. */
+      let m = Math.max(Math.ceil((posted + 15) / 30) * 30, p ? p.at * 60 : 0);
+      if (m >= 1440 && plus == null) { date = addDays(date, 1); m -= 1440; }
+      if (m < 1440) start = clock(Math.floor(m / 60), pad(m % 60));
+    } else if (p) start = clock(p.at, '00');
+    put(date, start, doing(s), !!start);
+  }
+  /* (the second and the later ones of a post are told apart: lib/merge.mjs editKey) */
+  return out.map((p, n) => (n ? { ...p, n } : p));
+}
+
+/* The events a post announces. `postedAt` is when it was posted (ISO time or Date). `plans`: and, when
+   it announces none, the plan it tells in passing (above). */
+export const announcedIn = (raw, postedAt) => extractEvents(raw, postedAt, false);
+export function extractEvents(raw, postedAt, plans = true) {
   const base = jstDay(postedAt || Date.now());
   const whole = tidy(raw).replace(/https?:\/\/\S+/g, ' ');
   const lines = whole.split('\n').map(s => s.replace(/\s+/g, ' ').trim());
@@ -443,6 +634,7 @@ export function extractEvents(raw, postedAt) {
   const ahead = d => (d.until || d.iso) >= base;
   const out = [];
   const push = e => { if (e && !out.some(o => o.date === e.date && o.venue === e.venue && o.title === e.title)) out.push(e); };
+  const plan = day => { if (plans) for (const p of plansIn(lines, whole, postedAt, base, day)) push(p); };
 
   /* A list of days: two or more lines that begin with a day still to come. */
   const heads = rows.filter(r => r.head && !r.sale && r.dates.some(ahead));
@@ -489,6 +681,8 @@ export function extractEvents(raw, postedAt) {
       if (e && each) { e.venue = places[main.dates.indexOf(d)].replace(/~/g, '〜'); e.pref = prefOfPlace(e.venue) || ''; }
       push(e);
     }
+    /* (12/5 10時 歯医者: a day and a plan, and nothing of an event) */
+    if (!out.length && !RETRO.test(whole)) plan(days[0]);
     return out;
   }
   if (rows.some(r => r.dates.length)) return out;
@@ -503,6 +697,7 @@ export function extractEvents(raw, postedAt) {
     if (e && (e.open || e.start || e.turn || e.venue) && SIGNAL.test(whole)) push(e);
     break;
   }
+  if (!out.length) plan(null);
   return out;
 }
 

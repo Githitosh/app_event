@@ -21,6 +21,9 @@ Fix a title, a day, a time or a venue, and write your own notes into an event's 
 • Reads pictures too
 Announcements whose day and place are only in a picture are read on your device.
 
+• Reads everyday plans too
+A post that only gives a time and something to do, or says what its writer is about to do, becomes an event too. With no time written, an approximate time is told from the time of the post and marked "Guess".
+
 • Calendar and reminders
 Add to Google Calendar, export calendar files (.ics), get reminders. You choose the day (from the day itself to a week before) and the time of each reminder, the day a week begins on, and whose public holidays the calendar marks (Japan, the United States).
 

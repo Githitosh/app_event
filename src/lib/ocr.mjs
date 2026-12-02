@@ -17,7 +17,9 @@
    coloured marks taken out, 10 of 10; in black and white, 10 of 10. But coloured marks taken out loses
    letters written in colour, and black and white loses letters on a middling ground. So each line is
    read three times and the reading two agree on, or else the surest one, is kept. */
-import { extractEvents, jstDay, addDays, nameIn, markedName, labelledName, kindIn, wholeText } from './extract.mjs';
+/* (announcedIn: the announcements only. A plan told in passing is read from a post's own words, never
+   from a picture's, and a post that tells only such a plan names no day for a picture to add to.) */
+import { announcedIn as extractEvents, jstDay, addDays, nameIn, markedName, labelledName, kindIn, wholeText } from './extract.mjs';
 import { knownHall, prefOf, venueIn } from './places.mjs';
 
 /* The ways a picture is made ready: in greys (everything stays); black and white (what is darker than

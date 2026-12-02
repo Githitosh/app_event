@@ -39,14 +39,14 @@ export function when(e) {
 /* The words of a description, in the two languages of the app. */
 export const LABELS = {
   ja: {
-    acts: 'アカウント：', turn: t => `（出番 ${t}〜）`, and: '、', doors: '開場 ', start: '開始 ', end: '終了 ', between: ' ／ ',
+    acts: 'アカウント：', turn: t => `（出番 ${t}〜）`, and: '、', doors: '開場 ', start: '開始 ', guess: '推測 ', end: '終了 ', between: ' ／ ',
     price: '料金：', ticket: 'チケット：', more: '詳細：', post: '投稿：',
     read: '（イベント予定帳が投稿から読み取った情報です。日時・場所は元の投稿でご確認ください）',
     readPicture: '（イベント予定帳が投稿の画像から読み取った情報です。日時・場所は元の投稿でご確認ください）',
     cut: '…（続きは元の投稿にあります）',
   },
   en: {
-    acts: 'With: ', turn: t => ` (on at ${t})`, and: ', ', doors: 'Doors ', start: 'Start ', end: 'End ', between: ' / ',
+    acts: 'With: ', turn: t => ` (on at ${t})`, and: ', ', doors: 'Doors ', start: 'Start ', guess: 'Guess ', end: 'End ', between: ' / ',
     price: 'Price: ', ticket: 'Tickets: ', more: 'Details: ', post: 'Post: ',
     read: '(Read from the post by Event Book. Please check the day and place in the original post.)',
     readPicture: "(Read from the post's picture by Event Book. Please check the day and place in the original post.)",
@@ -60,7 +60,8 @@ export function describe(e, nameOf = h => '@' + h, memo = '', L = LABELS.ja) {
   const lines = [];
   if (String(memo || '').trim()) lines.push(String(memo).trim(), '');
   if ((e.acts || []).length) lines.push(L.acts + e.acts.map(a => nameOf(a.h) + (a.turn ? L.turn(a.turn) : '')).join(L.and));
-  const times = [e.open && L.doors + e.open, e.start && L.start + e.start, e.end && L.end + e.end].filter(Boolean).join(L.between);
+  /* (a start time that was only told from the time of the post is said to be a guess: 推測 00:30) */
+  const times = [e.open && L.doors + e.open, e.start && (e.guess ? L.guess : L.start) + e.start, e.end && L.end + e.end].filter(Boolean).join(L.between);
   if (times) lines.push(times);
   if (e.price) lines.push(L.price + e.price);
   if (e.ticket) lines.push(L.ticket + e.ticket);

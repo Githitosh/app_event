@@ -1,6 +1,6 @@
 /* merge.mjs: from an account's posts to its events, and from several accounts' events to one list.
    No network, no files: the page and the tests use the same code. */
-import { extractEvents, jstDay, addDays, pictureWorth, wholeText, noticeIn } from './extract.mjs';
+import { extractEvents, announcedIn, jstDay, addDays, pictureWorth, wholeText, noticeIn } from './extract.mjs';
 import { eventsInPicture } from './ocr.mjs';
 import { prefOfPlace, PREFS } from './places.mjs';
 
@@ -50,35 +50,45 @@ export const ownName = (title, auto) => { const n = auto ? '' : norm(title); ret
    a group announces for a day on which the group already has an event is that event, when it is at
    about the same time and names no other place: the group was told to the app so that its accounts'
    announcements need not say the same words. Another time of the day, or another place, is something
-   of the account's own, and stands by itself. */
+   of the account's own, and stands by itself.
+   A plan told in passing (`found.plan`: lib/extract.mjs; the owner asked for such plans, 2026-12-03) is
+   an event of its own, with its account alone: 「23:59 夜食」 is no part of the day's concert, nor of
+   the account's other plans of the day. Only the same account's plan of the same day under the same
+   name is the same plan (told twice). No rule joins a plan to an event or an event to a plan; made one
+   by hand, it is one. Its time, when it was only told from the time of the post, is marked (`guess`). */
 export function addEvent(events, found, src, into = null, how = null) {
-  const key = norm(found.venue), alone = !!(how && how.alone), group = how && how.groupOf ? how.groupOf(src.h) : null;
+  const key = norm(found.venue), alone = !!(how && how.alone), group = how && how.groupOf ? how.groupOf(src.h) : null, plan = !!found.plan;
   /* 東京国際フォーラム and 東京国際フォーラム ホールA are one place: one name holds the other. */
   const there = v => { const k = norm(v); return k === key || (k.length >= 4 && key.length >= 4 && (k.includes(key) || key.includes(k))); };
   let e = into;
   /* (An event that was parted from the others by hand is joined by nothing but what is made one with it by hand.) */
-  const seek = fits => { if (!e && !alone) e = events.find(x => !x.alone && fits(x)) || null; };
-  if (key) seek(x => x.date === found.date && x.venue && there(x.venue) && near(x.start || x.open, found.start || found.open));
-  seek(x => x.date === found.date && x.acts.some(a => same(a.h, src.h)) && (!key || !x.venue || there(x.venue)));
+  const seek = fits => { if (!e && !alone) e = events.find(x => !x.alone && !x.plan === !plan && fits(x)) || null; };
   const called = ownName(found.title, found.auto);
-  if (called) seek(x => x.date === found.date && ownName(x.title, x.auto) === called && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
-  if (group) seek(x => x.date === found.date && x.acts.some(a => how.groupOf(a.h) === group) && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
+  if (plan) seek(x => x.date === found.date && x.acts.some(a => same(a.h, src.h)) && norm(x.title) === norm(found.title));
+  else {
+    if (key) seek(x => x.date === found.date && x.venue && there(x.venue) && near(x.start || x.open, found.start || found.open));
+    seek(x => x.date === found.date && x.acts.some(a => same(a.h, src.h)) && (!key || !x.venue || there(x.venue)));
+    if (called) seek(x => x.date === found.date && ownName(x.title, x.auto) === called && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
+    if (group) seek(x => x.date === found.date && x.acts.some(a => how.groupOf(a.h) === group) && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
+  }
   if (!e) {
     e = {
-      id: hash(found.date + '|' + (key || src.h.toLowerCase() + '|' + norm(found.title))),
+      id: hash(found.date + '|' + (plan || !key ? src.h.toLowerCase() + '|' + norm(found.title) : key)),
       date: found.date, until: '', open: '', start: '', end: '', title: found.title, auto: !!found.auto,
       venue: '', pref: '', price: '', kind: '', ticket: '', link: '', acts: [],
     };
     if (alone) e.alone = true;
+    if (plan) e.plan = true;
     events.push(e);
   }
   if (e.auto && !found.auto) { e.title = found.title; e.auto = false; }
   /* The fuller name of the place is kept. */
   if (e.venue && key && norm(e.venue) !== key && key.includes(norm(e.venue))) { e.venue = found.venue; e.pref = found.pref || e.pref; }
   /* (what a picture added to an event that its post names in words is marked: `filled`) */
-  for (const k of ['until', 'open', 'start', 'venue', 'price', 'kind']) if (!e[k] && found[k]) { e[k] = found[k]; if ((found.fill || []).includes(k)) e.filled = true; }
+  /* (a time that was only told from the time of the post is marked: `guess`) */
+  for (const k of ['until', 'open', 'start', 'venue', 'price', 'kind']) if (!e[k] && found[k]) { e[k] = found[k]; if ((found.fill || []).includes(k)) e.filled = true; if (k === 'start' && found.guess) e.guess = true; }
   /* What a notice changed (amended, below) has the last word, whichever announcement was put down first. */
-  for (const k of found.over || []) if (found[k] && ['open', 'start', 'venue'].includes(k)) { e[k] = found[k]; if (k === 'venue') e.pref = found.pref || prefOfPlace(e.venue); }
+  for (const k of found.over || []) if (found[k] && ['open', 'start', 'venue'].includes(k)) { e[k] = found[k]; if (k === 'venue') e.pref = found.pref || prefOfPlace(e.venue); if (k === 'start') delete e.guess; }
   if (found.changed) e.changed = worse(e.changed, found.changed);
   if (!e.pref) e.pref = found.pref || prefOfPlace(e.venue);
   if (!e.ticket && src.ticket) e.ticket = src.ticket;
@@ -88,6 +98,8 @@ export function addEvent(events, found, src, into = null, how = null) {
   /* What the reader changed by hand (applyEdits) wins over what was read, and is marked. */
   if (found.edited && !into) {
     for (const k of ['title', 'until', 'open', 'start', 'end', 'venue', 'pref', 'memo']) if (k in found.edited) e[k] = found[k];
+    /* (the time written by the reader is no guess) */
+    if ('start' in found.edited) delete e.guess;
     /* The row corrected by hand is marked as corrected. A memo written by hand is the memo's own
        matter (noted): it leaves the row as it was read. */
     if (Object.keys(found.edited).some(k => k !== 'memo')) { e.auto = false; e.edited = true; }
@@ -119,15 +131,21 @@ export function addEvent(events, found, src, into = null, how = null) {
    called off is marked, not taken away), and the notice's words go into the memo under the
    announcement's. What the notice's own words would give as an event of its own is that event, and is
    not put down twice. Applied again to the same list it changes nothing more.
-   list: [{ found, src }] of one account; notes: its posts, or the notices kept of them ({ id, at, text, urls, re }). */
+   list: [{ found, src }] of one account; notes: its posts, or the notices kept of them ({ id, at, text, urls, re }).
+
+   And first, whatever the notices: a plan told in passing gives way to what the post's picture says. A
+   post of few words with a flyer (「遊びに行く！」) tells a plan for today in its words, and the day of
+   the event in its picture: once the picture was read and gave an event, the plan is let go. */
 const WORSE = { change: 1, postpone: 2, cancel: 3 };
 const worse = (a, b) => ((WORSE[b] || 0) > (WORSE[a] || 0) ? b : a);
 export const NOTICE_WORDS = '【変更のお知らせ】';
 export const noticesOf = posts => (posts || []).filter(p => p && p.id && p.at && !p.sensitive && noticeIn(p.text, p.at)).map(p => ({ id: String(p.id), at: p.at, text: p.text, urls: p.urls || [], ...(p.re ? { re: String(p.re) } : {}) }));
 export function amended(list, notes) {
+  const idOf = it => (/\/status\/(\d+)$/.exec(String(it.src.post || '')) || [])[1] || '';
+  const drawn = new Set((list || []).filter(it => it && it.found && it.src && it.found.image).map(idOf).filter(Boolean));
+  if (drawn.size) list = list.filter(it => !(it && it.found && it.src && it.found.plan && drawn.has(idOf(it))));
   const all = noticesOf(notes).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   if (!all.length) return list || [];
-  const idOf = it => (/\/status\/(\d+)$/.exec(String(it.src.post || '')) || [])[1] || '';
   let out = (list || []).filter(it => it && it.found && it.src).map(it => ({ found: { ...it.found }, src: { ...it.src } }));
   for (const p of all) {
     const n = noticeIn(p.text, p.at);
@@ -193,7 +211,7 @@ export const PICTURE_POSTS = 10;
 export function picturePosts(posts, handle, now = Date.now(), most = PICTURE_POSTS) {
   const ready = [], ask = [], fill = [], today = jstDay(now);
   const open = [...posts].filter(p => p && p.at && !p.sensitive && (p.pics || []).length)
-    .map(p => [p, extractEvents(p.text, p.at).filter(e => (e.until || e.date) >= today && !e.open && !e.start).map(e => e.date).sort()[0]]).filter(x => x[1])
+    .map(p => [p, announcedIn(p.text, p.at).filter(e => (e.until || e.date) >= today && !e.open && !e.start).map(e => e.date).sort()[0]]).filter(x => x[1])
     .sort((a, b) => a[1].localeCompare(b[1]) || String(b[0].at).localeCompare(String(a[0].at))).map(x => x[0]);
   for (const post of open) {
     const told = post.pics.map(p => p.alt).filter(a => a && a.length > 12).flatMap(a => eventsInPicture(a, post, handle, now));
@@ -204,7 +222,9 @@ export function picturePosts(posts, handle, now = Date.now(), most = PICTURE_POS
     .map(p => [p, pictureWorth(p.text)]).filter(x => x[1] > 0)
     .sort((a, b) => b[1] - a[1] || String(b[0].at).localeCompare(String(a[0].at))).map(x => x[0]);
   for (const post of recent) {
-    if (extractEvents(post.text, post.at).length) continue;
+    /* (a plan told in passing is no announcement: the picture of such a post is still read, and what it
+       says has the last word: amended) */
+    if (announcedIn(post.text, post.at).length) continue;
     const told = post.pics.map(p => p.alt).filter(a => a && a.length > 12).flatMap(a => eventsInPicture(a, post, handle, now));
     if (told.length) ready.push(...told);
     else if (ask.length < most) ask.push(post);
@@ -214,7 +234,7 @@ export function picturePosts(posts, handle, now = Date.now(), most = PICTURE_POS
 export { eventsInPicture };
 
 /* The rules of extract.mjs as a number: what was kept under older rules is not carried over. */
-export const RULES = 8;
+export const RULES = 9;
 /* The days gone by are kept, to be seen in the calendar (the owner asked for it, 2026-12-02: an event
    that is over is not taken away there). Not without end, on a device with little room: an account's
    announcements stay for a year after their day (PAST_DAYS: the app hands it to announcements and
@@ -274,8 +294,9 @@ export const showDay = (e, today) => (e.date < today ? today : e.date);
 
      edits   { [key]: { title?, date?, until?, open?, start?, venue?, pref?, memo?, hidden?, at } }
      key     '<post id>:<the day as it was read>' */
-/* (`day0`: the day as it was first read, of an event that a notice moved to another day: amended) */
-export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + ':' + (found.day0 || found.date);
+/* (`day0`: the day as it was first read, of an event that a notice moved to another day: amended)
+   (`n`: the second and the later plans that one post tells in passing, lib/extract.mjs: '<post id>_<n>:<day>') */
+export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + (found.n ? '_' + found.n : '') + ':' + (found.day0 || found.date);
 /* (`end`: the time an event ends. No post is read for it: the reader writes it in.) */
 const FIELDS = ['title', 'date', 'until', 'open', 'start', 'end', 'venue', 'memo'];
 const DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/, KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
@@ -309,6 +330,8 @@ export function applyEdit(item, edits) {
   if (chosen != null) { if ('venue' in changed || chosen !== (found.pref || prefOfPlace(found.venue))) changed.pref = chosen; }
   else if ('venue' in changed) changed.pref = prefOfPlace(changed.venue);
   if ('title' in changed) found.auto = false;
+  /* (a start time written by the reader is no guess any more) */
+  if ('start' in changed) delete found.guess;
   return { found: { ...found, ...changed, edited: changed }, src: item.src };
 }
 
@@ -371,7 +394,8 @@ export function mergeAll(lists, today, edits = {}, groups = null) {
   if (groupOf) {
     for (const e of events) {
       const g = e.acts.map(a => groupOf(a.h)).find((x, i) => x && isMain(e.acts[i].h));
-      if (!g) continue;
+      /* (a plan the group's own account told in passing is its own: the members are not in it) */
+      if (!g || e.plan) continue;
       for (const m of g.members) if (!e.acts.some(a => same(a.h, m))) e.acts.push({ h: m, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [], member: true });
     }
   }

@@ -32,6 +32,9 @@ test('the link that opens Google Calendar with the event filled in', () => {
   assert.deepEqual([day.searchParams.get('dates'), day.searchParams.get('stz'), day.searchParams.get('location')], ['20261205/20261206', null, null]);
   assert.equal(place(ev({ venue: '東京都 サンプルホール' })), '東京都 サンプルホール');
   assert.match(describe(ev({ image: true })), /投稿の画像から読み取った/);
+  /* A start time that was only told from the time of the post is said to be a guess. */
+  assert.match(describe(ev({ open: '', guess: true })), /^推測 18:00$/m);
+  assert.match(describe(ev({ open: '' })), /^開始 18:00$/m);
 });
 
 test('the memo goes to Google Calendar with the event', () => {
