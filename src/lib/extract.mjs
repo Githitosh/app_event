@@ -132,6 +132,13 @@ function datesIn(line, base) {
       const end = f.end + more[0].length;
       out.push({ i: f.end, end, y: f.y, m: f.m, d: Number(more[2]), w: DOW[more[3].toLowerCase()], joined: /[~-]/.test(more[1]) });
     }
+    /* 12/24.12/25は, 12/11.17は: days strung with a dot (seen on real posts). Only behind a day written
+       with a slash and no weekday; the bare second day only before what goes on about the days. */
+    if (!more && /^\d{1,2}\/\d{1,2}$/.test(line.slice(f.i, f.end))) {
+      const rest = line.slice(f.end), whole = /^\.(\d{1,2})\/(\d{1,2})(?![\d/:.])/.exec(rest), bare = whole ? null : /^\.(\d{1,2})(?=\s?(?:は|の|に|も|と|、|,|両日|[(\[【「『]))/.exec(rest);
+      if (whole) out.push({ i: f.end, end: f.end + whole[0].length, y: f.y, m: Number(whole[1]), d: Number(whole[2]), w: null });
+      else if (bare && Number(bare[1]) > f.d && Number(bare[1]) <= 31) out.push({ i: f.end, end: f.end + bare[0].length, y: f.y, m: f.m, d: Number(bare[1]), w: null });
+    }
   }
   for (const f of out) f.iso = resolve(f.y, f.m, f.d, f.w, base);
   /* 12/5(土)〜12/14(月), 12/5(土)〜7(月), 12/5 12:00〜12/14 18:00: a period. Its last day is kept with its
@@ -221,6 +228,8 @@ function cleanVenue(s) {
   v = v.replace(/\s+(?:open|start|開場|開演|出番)\s*$/i, '');
   v = v.replace(/\s*\d{1,2}\s?(?::|時)\s?\d{0,2}.*$/, '');
   v = v.replace(/\s*(?:にて|で開催|で行われ|でお待ち|で会い|にお越し|まで|です|!|。|\/\/).*$/, '');
+  /* 「@ サンプルホール に出演するで」, 「@ サンプルホール では、…」, 「@ A / vol.3 @ B」 (seen on real posts) */
+  v = v.replace(/\s*(?:に出演|に登場|に参加|に出ます|を開催|では[、,\s]|でも[、,\s]).*$/, '').replace(/\s+\/(?:\s.*)?$/, '');
   v = v.replace(/\s+[#@]\S.*$/, '').replace(/\s*[(\[【][^)\]】]{0,3}$/, '');
   v = bare(v);
   if (v.length > 30) v = bare(v.replace(/\s*\([^()]*\)$/, ''));
@@ -241,7 +250,7 @@ function venueOf(lines, dateRest, listed) {
     /* "@ 新宿BLAZE", "at Zepp Shinjuku", "＠渋谷〇〇": an at-sign with a space or a Japanese name after it
        is a place; "@name" in plain letters is an account. */
     /* "at" in the middle of a line is a place only before a Japanese name: "Live at anywhere" is a title. */
-    const m = /(?:^|[\s(])@\s+(\S[^\n@]{1,40})/.exec(s) || /^[^\p{L}\p{N}]*at\s+(\S[^\n@]{1,40})/iu.exec(s || '')
+    const m = /(?:^|[\s(」』】)\]])@\s+(\S[^\n@]{1,40})/.exec(s) || /^[^\p{L}\p{N}]*at\s+(\S[^\n@]{1,40})/iu.exec(s || '')
       || /\sat\s+([^\x00-\x7F][^\n@]{1,40})/i.exec(s) || /@([^\x00-\x7F\s][^\n@]{1,40})/.exec(s);
     const v = m && cleanVenue(m[1]);
     if (v) return v;
@@ -264,7 +273,8 @@ function venueOf(lines, dateRest, listed) {
     if (v) return v;
   }
   /* In a list of days, what stands after the day is the place when it names a district. */
-  if (listed && dateRest) {
+  /* (12/11『サンプルリーグ vol.2 名古屋』: a name in quotes is the event's, whatever city it ends with) */
+  if (listed && dateRest && !/^\s*[「『《]/.test(dateRest)) {
     const v = cleanVenue(dateRest);
     if (v && prefOf(v)) return v;
   }
@@ -380,10 +390,12 @@ function build(date, lines, at, rest, listed, whole, hint = {}) {
   const wave = t => t.replace(/~/g, '〜');
   /* 福岡公演, 【大阪】: with no hall named, the city still says which prefecture. */
   const city = (/([^\s、。!?「」『』()【】#]{2,8})公演/.exec(rest + '\n' + text) || [])[1] || (/【([^】\n]{2,6})】/.exec(rest) || [])[1] || '';
+  /* 『サンプルリーグ vol.2 名古屋』: with no hall named, the city the event's name ends with says the prefecture. */
+  const last = venue || !title ? '' : [4, 3, 2].map(n => [...title.replace(PICT, '').trim()].slice(-n).join('')).find(w => placeWord(w)) || '';
   return {
     date: date.iso, until: date.until || '', open: times.open, start: times.start, turn: times.turn,
     title: wave(title || kind || 'イベント'), auto: !title,
-    venue: wave(venue), pref: prefOfPlace(venue) || prefOfPlace(hint.city || '') || (placeWord(city) ? prefOf(city) : ''), price: priceIn(text), kind,
+    venue: wave(venue), pref: prefOfPlace(venue) || prefOfPlace(hint.city || '') || (placeWord(city) ? prefOf(city) : '') || (last ? prefOf(last) : ''), price: priceIn(text), kind,
   };
 }
 
@@ -466,7 +478,16 @@ export function extractEvents(raw, postedAt) {
   if (main) {
     const today = main.dates.filter(ahead).every(d => d.iso === base && !d.until);
     if (today && RETRO.test(whole)) return out;
-    for (const d of main.dates.filter(ahead)) push(build(d, lines, main.i, main.rest, false, whole));
+    /* 12/5.12は『…』vol.2 @ サンプルベース / vol.3 @ サンプルホール: as many places as days on the line,
+       each day has its own, in their order (seen on a real post). */
+    const days = main.dates.filter(ahead);
+    const places = main.dates.length >= 2 ? [...main.rest.matchAll(/(?<=^|[\s(」』】)\]])@\s+(\S[^\n@]{1,40})|@([^\x00-\x7F\s][^\n@]{1,40})/g)].map(m => cleanVenue(m[1] || m[2])) : [];
+    const each = places.length === main.dates.length && places.every(Boolean);
+    for (const d of days) {
+      const e = build(d, lines, main.i, main.rest, false, whole);
+      if (e && each) { e.venue = places[main.dates.indexOf(d)].replace(/~/g, '〜'); e.pref = prefOfPlace(e.venue) || ''; }
+      push(e);
+    }
     return out;
   }
   if (rows.some(r => r.dates.length)) return out;

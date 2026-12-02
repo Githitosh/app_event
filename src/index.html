@@ -240,7 +240,8 @@ h1, h2, h3, p { margin: 0; }
 .edit select { height: 42px; width: 100%; min-width: 0; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); padding: 0 10px; font-size: 16px; font-weight: 400; color: var(--ink); }
 .edit select:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
 .edit .links { grid-column: 1 / -1; margin-top: 2px; }
-/* The events of the day that can be made one with the event being edited: each with a box to tick. */
+/* The events of the day that can be made one with the opened event, under its memo: each with a box to tick. */
+.edit > .joins { margin-bottom: 12px; }
 .edit .joins .pick { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--card); font-size: 14px; font-weight: 400; }
 .edit .joins .pick input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; border-radius: 4px; -webkit-appearance: auto; appearance: auto; accent-color: var(--accent-text); }
 .edit .joins .pick span { min-width: 0; overflow-wrap: anywhere; }

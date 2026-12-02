@@ -369,6 +369,27 @@ test('the prefecture of a place already found: the cities of Japan and places kn
   assert.equal(prefOf('箱根'), '');
 });
 
+test('days strung with a dot, a place behind an at-sign and what follows it, as real posts write them', () => {
+  /* 12/5.12/6は…, 12/5.12は…: two days; the place stands behind an at-sign that follows a bracket, and
+     ends where the sentence goes on. */
+  let e = extractEvents('12/5.12/6は『サンプルクリスマス 2026』@ サンプルホール に出演するで🐙\n\nクリスマス両日出演💝', POSTED);
+  assert.deepEqual(e.map(x => [x.date, x.title, x.venue]), [['2026-12-05', 'サンプルクリスマス 2026', 'サンプルホール'], ['2026-12-06', 'サンプルクリスマス 2026', 'サンプルホール']]);
+  /* As many places as days on the line: each day has its own, in their order. */
+  e = extractEvents('12/5.12は『サンプルリーグ 入れ替え戦』vol.2 @ SAMPLE BASE / vol.3 @ Zepp Shinjuku に出演するで🔥', POSTED);
+  assert.deepEqual(e.map(x => [x.date, x.title, x.venue, x.pref]), [['2026-12-05', 'サンプルリーグ 入れ替え戦', 'SAMPLE BASE', ''], ['2026-12-12', 'サンプルリーグ 入れ替え戦', 'Zepp Shinjuku', '東京都']]);
+  assert.equal(one('12/13は『サンプルフェス in OSAKA』 @なんばHatch に出演するで🐙 大阪ヒロフェス‼️').venue, 'なんばHatch');
+  assert.equal(one('12/20 は「サンプルグレース Vol.9」@ BananaHall に出演するで🐙 大阪3man🎶お楽しみに💖').venue, 'BananaHall');
+  assert.equal(one('12/5『サンプル舞闘会』 @ Zepp Osaka Bayside では、OPEN中、終演後にグッズ販売を行います').venue, 'Zepp Osaka Bayside');
+  assert.equal(one('12/5は『サンプル単独公演』@ BIGCAT を開催するで🐙').venue, 'BIGCAT');
+  /* A day written with its weekday, or a number that is no later day, is not strung on: as before. */
+  assert.deepEqual(extractEvents('12/5(土).6(日) サンプルフェス\n@ 新宿BLAZE', POSTED).map(x => x.date), ['2026-12-05']);
+  assert.deepEqual(extractEvents('12/5.3は ライブ @ 新宿BLAZE', POSTED).map(x => x.date), ['2026-12-05']);
+  /* In a list of days, a name in quotes behind the day is the event's name, not its place; the city it
+     ends with still says the prefecture. */
+  e = extractEvents('12/11『サンプルリーグ入れ替え戦vol.2名古屋🍤』\n12/17『サンプルリーグ vol.3東京🗼』\nに出演します🔥🔥', POSTED);
+  assert.deepEqual(e.map(x => [x.date, x.title, x.venue, x.pref]), [['2026-12-11', 'サンプルリーグ入れ替え戦vol.2名古屋', '', '愛知県'], ['2026-12-17', 'サンプルリーグ vol.3東京', '', '東京都']]);
+});
+
 test('small things', () => {
   assert.deepEqual(tagsOf('#サンプルフェス ＃アイドル #a'), ['サンプルフェス', 'アイドル']);
   assert.equal(tidy('１２／５（土）ＯＰＥＮ １８：００'), '12/5(土)OPEN 18:00');

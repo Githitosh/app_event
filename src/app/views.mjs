@@ -124,7 +124,9 @@ export function eventCard(e, opened) {
     e.kind && e.kind !== 'ライブ' && e.kind !== 'イベント' && !e.title.includes(e.kind) ? h('span', { text: kindOf(e) }) : null,
     e.until ? h('span', { class: 'num', text: W.span(e.date, e.until) }) : null,
     e.price === '入場無料' ? h('span', { class: 'free', text: t('ev.free') }) : null,
-    e.image ? h('span', { class: 'pic', text: t('ev.fromPicture') }) : null,
+    /* (read from a picture, whole; or its post names the day and a picture added the time or the place:
+       the owner asked for pictures to be read for them, 2026-12-02. Either may be misread: it is said.) */
+    e.image ? h('span', { class: 'pic', text: t('ev.fromPicture') }) : e.filled && !e.edited ? h('span', { class: 'pic', text: t('ev.partPicture') }) : null,
     e.edited ? h('span', { class: 'hand', text: t('ev.edited') }) : null,
     sent ? (sent.sig && sent.sig !== signature(e) ? h('span', { class: 'cal wait', text: t('ev.sentChanged') }) : h('span', { class: 'cal', text: t('ev.sent') })) : later ? h('span', { class: 'cal wait', text: t('ev.later') }) : null,
   ].filter(Boolean);
@@ -172,12 +174,60 @@ function editor(e, google, note) {
      event is shown again. Its button stands beside the editing's, not among its fields (the owner asked
      for it, 2026-12-01). */
   const away = async () => { if (await confirmBox(t('edit.hide.ask'), t('dlg.hide'), t('dlg.cancel'), true)) put({ ...(S.edits[own()[0] || keys[0]] || {}), hidden: true }); };
+  /* Events made one by hand (the owner asked for it, 2026-12-02), under the memo of the opened event
+     (the owner, the same day: 「この予定に統合のボタンは、編集画面開いたら表示ではなく、タブ開いたら、
+     メモの下につけて」; before, it stood among the fields of the editing and was kept when the editing
+     was saved). The other events of the day are listed, each with a box to tick: ticked, it is made one
+     with this event, at once (its announcements are marked with one of this event's own), and its
+     accounts are in this event. (An event of the reader's own is not among them: it has no announcement
+     to join by.)
+     What is one with this event already, beside its first account's own announcements, is listed too,
+     ticked: made one with it by hand, or by the rules (the same place, the same name, the same group).
+     Unticked, it is parted from the event, at once, and stays parted (the owner, 2026-12-02: what a
+     member does alone is to stand by itself; where the rules take it for the group's event, the reader
+     says otherwise here). */
+  const joinsBox = () => {
+    const told = new Map();
+    for (const acc of S.accounts) for (const it of listOf(acc.h)) told.set(editKey(it.found, it.src), it);
+    const tick = (label, on, press) => { const input = h('input', { type: 'checkbox', checked: on || null, onchange: () => press(input.checked) }); return h('label', { class: 'pick' }, input, h('span', { text: label })); };
+    const words = (time, name, place, who) => [time ? W.clock(time) : '', name, place, who.join(t('ev.names'))].filter(Boolean).join(' ・ ');
+    const first = e.acts.length ? e.acts[0].h : '';
+    const parts = new Map();
+    for (const a of e.acts) for (const k of a.keys || []) {
+      const byHand = !!(S.edits[k] || {}).join;
+      if (!byHand && key(a.h) === key(first)) continue;
+      const it = told.get(k), id = it ? it.src.h.toLowerCase() + '|' + it.found.title : k;
+      if (!parts.has(id)) parts.set(id, { keys: [], label: it ? words(it.found.start || it.found.open, it.found.title, it.found.venue, [nameOf(it.src.h)]) : t('edits.gone') });
+      parts.get(id).keys.push(k);
+    }
+    const others = [...pastEvents(), ...S.events].filter(x => x.id !== e.id && !x.own && x.date === e.date && keysOf(x).length);
+    if (!parts.size && !others.length) return null;
+    const join = x => {
+      const mine = own()[0];
+      if (!mine) return;
+      for (const k of keysOf(x)) { S.edits[k] = { ...(S.edits[k] || {}), join: mine, at: Date.now() }; delete S.edits[k].apart; }
+      done();
+    };
+    /* (parted: what was made one by hand keeps what was corrected in it before; what the rules had made
+       one carries the event's corrections, which are the event's and are left behind) */
+    const part = ks => {
+      for (const k of ks) {
+        const had = S.edits[k] || {};
+        S.edits[k] = had.join ? { ...Object.fromEntries(Object.entries(had).filter(([f]) => f !== 'join')), apart: true, at: Date.now() } : { ...(had.hidden ? { hidden: true } : {}), apart: true, at: Date.now() };
+      }
+      done();
+    };
+    return h('div', { class: 'f wide joins' }, h('span', { text: t('edit.join') }),
+      [...parts.values()].map(p => tick(p.label, true, on => { if (!on) part(p.keys); })),
+      others.map(x => tick(words(x.start || x.open, titleOf(x), x.venue, x.acts.map(a => nameOf(a.h))), false, on => { if (on) join(x); })));
+  };
   /* (the two are kept together: where the row breaks on a narrow screen, "hide" is still beside "edit") */
-  const closed = () => { shown(true); box.replaceChildren(h('div', { class: 'links' }, google,
+  /* (a day with no other event has no such list: nothing stands in its place) */
+  const closed = () => { shown(true); box.replaceChildren(...[joinsBox(), h('div', { class: 'links' }, google,
     h('span', { class: 'pair' },
       h('button', { class: 'btn small ghost open', type: 'button', onclick: open, text: t('edit.open') }),
       h('button', { class: 'btn small ghost hide', type: 'button', 'aria-label': t('edit.hide'), text: t('edit.hideShort'), onclick: away })),
-    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: clear }) : null)); };
+    e.edited || e.noted ? h('button', { class: 'btn small ghost undo', type: 'button', text: t('edit.revert'), onclick: clear }) : null)].filter(Boolean)); };
   const clock = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
   const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
   /* The memo as the post gives it: a memo left as that is not kept as a correction, and follows the post. */
@@ -198,35 +248,10 @@ function editor(e, google, note) {
     venue.addEventListener('input', () => { if (!chose) pref.value = prefOfPlace(venue.value); });
     const memoField = h('textarea', { name: 'memo', rows: '6', maxlength: '2000' });
     memoField.value = note;
-    /* Events made one by hand (the owner asked for it, 2026-12-02: in the editing, events are chosen and
-       made one with this one). The other events of the day are listed, each with a box to tick: ticked,
-       it is made one with this event when the editing is saved, and its accounts are in this event. What
-       was made one with it before is listed too, ticked: unticked, it is an event of its own again. (An
-       event of the reader's own is not among them: it has no announcement to join by.) */
-    const told = new Map();
-    for (const acc of S.accounts) for (const it of listOf(acc.h)) told.set(editKey(it.found, it.src), it);
-    const tick = (label, on) => { const input = h('input', { type: 'checkbox', checked: on || null }); return { input, row: h('label', { class: 'pick' }, input, h('span', { text: label })) }; };
-    const words = (time, name, place, who) => [time ? W.clock(time) : '', name, place, who.join(t('ev.names'))].filter(Boolean).join(' ・ ');
-    /* What is one with this event already, beside its first account's own announcements: made one with
-       it by hand, or by the rules (the same place, the same name, the same group). Unticked, it is parted
-       from the event, and stays parted (the owner, 2026-12-02: what a member does alone is to stand by
-       itself; where the rules take it for the group's event, the reader says otherwise here). */
-    const first = e.acts.length ? e.acts[0].h : '';
-    const parts = new Map();
-    for (const a of e.acts) for (const k of a.keys || []) {
-      const byHand = !!(S.edits[k] || {}).join;
-      if (!byHand && key(a.h) === key(first)) continue;
-      const it = told.get(k), id = it ? it.src.h.toLowerCase() + '|' + it.found.title : k;
-      if (!parts.has(id)) parts.set(id, { keys: [], ...tick(it ? words(it.found.start || it.found.open, it.found.title, it.found.venue, [nameOf(it.src.h)]) : t('edits.gone'), true) });
-      parts.get(id).keys.push(k);
-    }
-    const others = [...pastEvents(), ...S.events].filter(x => x.id !== e.id && !x.own && x.date === e.date && keysOf(x).length)
-      .map(x => ({ event: x, ...tick(words(x.start || x.open, titleOf(x), x.venue, x.acts.map(a => nameOf(a.h))), false) }));
-    const joins = parts.size || others.length ? h('div', { class: 'f wide joins' }, h('span', { text: t('edit.join') }), [...parts.values()].map(p => p.row), others.map(o => o.row)) : null;
     box.replaceChildren(h('div', { class: 'form' },
       field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.start'), start), field(t('edit.end'), end),
       clock(e.open) ? field(t('edit.doors'), doors) : null,
-      field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('edit.memo'), memoField, true), joins,
+      field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('edit.memo'), memoField, true),
       h('div', { class: 'links' },
         h('button', { class: 'btn small save', type: 'button', text: t('edit.save'), onclick: () => {
           /* Only what was changed here is kept as a correction, beside the corrections made before. So
@@ -234,16 +259,6 @@ function editor(e, google, note) {
              owner's choice), and is not marked as corrected. */
           const before = { title: e.title, date: e.date, until: e.until || '', open: clock(e.open), start: clock(e.start), end: clock(e.end), venue: e.venue || '', pref: e.pref || '' };
           const typed = { title: title.value.trim() || e.title, date: date.value || e.date, until: until.value, open: doors.value, start: start.value, end: end.value, venue: venue.value.trim(), pref: pref.value };
-          /* What was ticked is made one with this event (its announcements are marked with one of this
-             event's own); what was unticked is parted from it. Then the corrections, as before. */
-          const mine = own()[0];
-          if (mine) for (const o of others) if (o.input.checked) for (const k of keysOf(o.event)) { S.edits[k] = { ...(S.edits[k] || {}), join: mine, at: Date.now() }; delete S.edits[k].apart; }
-          /* (parted: what was made one by hand keeps what was corrected in it before; what the rules had
-             made one carries the event's corrections, which are the event's and are left behind) */
-          for (const p of parts.values()) if (!p.input.checked) for (const k of p.keys) {
-            const had = S.edits[k] || {};
-            S.edits[k] = had.join ? { ...Object.fromEntries(Object.entries(had).filter(([f]) => f !== 'join')), apart: true, at: Date.now() } : { ...(had.hidden ? { hidden: true } : {}), apart: true, at: Date.now() };
-          }
           const had = S.edits[own()[0] || keys[0]] || {}, next = {};
           for (const k of CORRECTED) if (k in had) next[k] = had[k];
           const changed = {};

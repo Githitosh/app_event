@@ -3,7 +3,7 @@
    The groups and events are not real. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tidyOcr, eventsInPicture, mergeReadings, prepare, PREPARATIONS, READ_MOST } from '../src/lib/ocr.mjs';
+import { tidyOcr, eventsInPicture, mergeReadings, prepare, PREPARATIONS, LARGER, READ_MOST, familiar, labelledTimes, picturesSay, waysFor, enoughFor } from '../src/lib/ocr.mjs';
 import { picturePosts, addEvent, mergeAll, announcements, memoOf } from '../src/lib/merge.mjs';
 import { readAccount, picture, wake } from '../src/lib/readers.mjs';
 import { hinted, nameIn, pictureWorth, extractEvents } from '../src/lib/extract.mjs';
@@ -90,14 +90,97 @@ test('three readings of one picture: what two agree on, or else the surest', () 
   assert.equal(mergeReadings([[line('a', 30, 0, 10), line('b', 90, 20, 30)]]).text, 'a\nb');
 });
 
-test('a picture made ready in three ways', () => {
-  assert.deepEqual(PREPARATIONS, ['grey', 'ink', 'plain']);
+test('a picture made ready in four ways: the fourth keeps the white letters alone, and is read larger', () => {
+  assert.deepEqual([PREPARATIONS, LARGER], [['grey', 'ink', 'plain', 'bright'], { bright: 2 }]);
+  /* a flyer: white letters, a letter in yellow, on a ground of orange and of dark blue */
+  const flyer = Uint8ClampedArray.from([255, 255, 255, 255, 250, 244, 236, 255, 255, 230, 0, 255, 240, 120, 40, 255, 20, 30, 80, 255]);
+  assert.deepEqual([0, 4, 8, 12, 16].map(i => prepare(flyer.slice(), 'bright')[i]), [0, 0, 255, 255, 255]);   // only what is white in all three colours is ink
   /* dark grey letter, white ground, a yellow mark, a pink letter */
   const px = () => Uint8ClampedArray.from([68, 68, 68, 255, 255, 255, 255, 255, 212, 167, 44, 255, 224, 65, 138, 255]);
   const lum = a => [a[0], a[4], a[8], a[12]];
   assert.deepEqual(lum(prepare(px(), 'grey')), [68, 255, 166, 121]);     // everything stays, in greys
   assert.deepEqual(lum(prepare(px(), 'ink')), [0, 255, 255, 0]);         // the pale mark goes; the pink letter is ink
   assert.deepEqual(lum(prepare(px(), 'plain')), [68, 255, 255, 255]);    // coloured marks go (and coloured letters with them)
+});
+
+test('a time with its word is known: its line is kept against a surer reading that says nothing; and it is mended as flyers are misread', () => {
+  assert.deepEqual([familiar('OPEN 13:30 / START 14:30'), familiar('開演 18:00'), familiar('12月20日(日)'), familiar('PEN. キ記応 5 k'), familiar('16:10〜16:35 (並行B 16:45〜17:45)')], [2, 2, 1, 0, 0]);
+  const got = mergeReadings([[{ text: 'PEN. キ記応 5 k', confidence: 91, y0: 100, y1: 130 }], [{ text: 'ロ 4 思 1', confidence: 88, y0: 102, y1: 128 }], [{ text: 'OPEN 13:30 / START 14:30', confidence: 62, y0: 101, y1: 129 }]]);
+  assert.equal(got.text, 'OPEN 13:30 / START 14:30');
+  /* Behind the word for a time the colon comes out as a letter; 開演 comes out as 開 and another letter,
+     beside the time the doors open. With no such time beside it, nothing is mended. */
+  assert.equal(tidyOcr('開場 14s00 -\n開着 14s45-', AT), '開場 14:00 -\n開演 14:45-');
+  assert.equal(tidyOcr('OPEN 17.30 START 18,00', AT), 'OPEN 17:30 START 18:00');
+  assert.equal(tidyOcr('開着 14:45 まで', AT), '開着 14:45 まで');
+  /* The times a picture gives with their words; a timetable's times have none and are not taken. */
+  assert.deepEqual(labelledTimes('OPEN 13:30 / START 14:30'), { open: '13:30', start: '14:30' });
+  assert.deepEqual(labelledTimes('開場 17:30\n開演 18:00'), { open: '17:30', start: '18:00' });
+  assert.deepEqual(labelledTimes('14:30〜14:55 (並行A 15:05〜16:05)\n16:10〜16:35'), { open: '', start: '' });
+  assert.deepEqual(labelledTimes('OPEN 19:00 / START 18:00'), { open: '', start: '' });            // the other way round: misread
+  assert.deepEqual(labelledTimes('START 25:00 OPEN 9:05'), { open: '09:05', start: '' });
+});
+
+test('a post that names its day in words: its pictures add the time the words leave open, each picture matched to its event first', () => {
+  const said = (p, ...texts) => picturesSay(texts.map(text => ({ text, unsure: [] })), p, 'sample_idol', NOW);
+  const told = r => r.items.map(x => [x.found.date, x.found.open, x.found.start, x.found.venue, x.found.fill.join('+'), x.src.read]);
+  /* One event, one flyer that names no day: the flyer is the event's. What was added is marked, and the
+     words it was read from go with it, short. Another picture could still say otherwise: not done. */
+  const one = post('12/5(土) 『サンプルフェス』に出演します！\n@ 新宿BLAZE');
+  const flyer = 'ザ ン ブ ル フ ェ ス\n4 思 1 ーー\n16:10〜16:35 (並行B 16:45〜17:45)\nOPEN 13:30 / START 14:30\nTICKET ¥3,500-';
+  let r = said(one, flyer);
+  assert.deepEqual([told(r), r.done, r.items[0].found.title, r.items[0].found.image], [[['2026-12-05', '13:30', '14:30', '新宿BLAZE', 'open+start', 'OPEN 13:30 / START 14:30']], false, 'サンプルフェス', undefined]);
+  /* Its second picture says nothing of a time: the same answer. A second picture with another time: nothing is sure, nothing is added. */
+  assert.deepEqual(told(said(one, flyer, 'き ょ う の 衣 装')), told(r));
+  assert.deepEqual(told(said(one, flyer, 'OPEN 17:00 / START 18:00')), []);
+  /* A flyer that surely names another day, or another place, is not this event's. A bare 2/2 among misread letters is no day. */
+  assert.deepEqual(told(said(one, '12月20日(日)\nOPEN 13:30 / START 14:30')), []);
+  assert.deepEqual(told(said(one, '@Zepp Shinjuku\nOPEN 13:30 / START 14:30')), []);
+  assert.deepEqual(told(said(one, '2/2 思 7\n@新宿BLAZE\nOPEN 13:30 / START 14:30')).map(x => x.slice(0, 3)), [['2026-12-05', '13:30', '14:30']]);
+  /* A flyer that names the event's day is the event's, surely: done. It gives the place too, when the words name none. */
+  const bare = post('12/5(土) 『サンプルフェス』に出演します！');
+  r = said(bare, '12月5日(土)\n会場: 新宿BLAZE\nOPEN 17:30 / START 18:00');
+  assert.deepEqual([told(r), r.done, r.items[0].found.pref], [[['2026-12-05', '17:30', '18:00', '新宿BLAZE', 'open+start+venue', 'OPEN 17:30 / START 18:00\n新宿BLAZE']], true, '東京都']);
+  /* Two days, a flyer for each (as on a real post): the flyer that names one event's place is that
+     event's; the other flyer is then the other event's. Until both are read, nothing is taken. */
+  const two = post('12/5.12は『サンプルリーグ』vol.2 @ SAMPLE BASE / vol.3 @ Zepp Shinjuku に出演します');
+  assert.deepEqual(extractEvents(two.text, two.at).map(e => [e.date, e.venue]), [['2026-12-05', 'SAMPLE BASE'], ['2026-12-12', 'Zepp Shinjuku']]);
+  const first = '4 フ ウ 44 SCOWTEG\nOPEN 13:30 / START 14:30', second = '5 オ フ ワ @Zepp Shinjuku\nOPEN 14:30 / START 15:30';
+  r = said(two, first);
+  assert.deepEqual([told(r), r.done], [[], false]);
+  r = said(two, first, second);
+  assert.deepEqual([told(r).map(x => x.slice(0, 4)), r.done], [[['2026-12-05', '13:30', '14:30', 'SAMPLE BASE'], ['2026-12-12', '14:30', '15:30', 'Zepp Shinjuku']], false]);
+  /* An event whose words give its time takes none from a picture. */
+  assert.deepEqual(told(said(post('12/5(土) 『サンプルフェス』\n@ 新宿BLAZE\nOPEN 17:00 / START 18:00'), flyer)), []);
+  /* A post that names no day: as before, the events of the first picture that has any. */
+  r = said(post('12月のスケジュールです！'), 'き ょ う', SCHEDULE);
+  assert.deepEqual([r.items.length, r.done, r.items[0].found.image], [7, true, true]);
+  /* Such a post's pictures are read in every way; a post that names its day needs only the time: the white letters first, and no more once a time with its word was read. */
+  assert.deepEqual([waysFor(post('12月のスケジュールです！')), enoughFor(post('12月のスケジュールです！')), waysFor(one)], [PREPARATIONS, null, ['bright', 'grey', 'ink']]);
+  assert.deepEqual([enoughFor(one)('4 思 1'), enoughFor(one)('開場 14s00')], [false, true]);
+});
+
+test('which posts are read for a time: a day in words and no time, a picture, a day not over; what was added is marked and shown in the memo', () => {
+  const posts = [
+    post('12/5(土) 『サンプルフェス』に出演します！\n@ 新宿BLAZE', { id: '1' }),
+    post('12/3(木) 『はやいほう』に出演します！', { id: '2', at: '2026-11-20T03:00:00.000Z' }),
+    post('12/6(日) 『時間あり』\nOPEN 17:00 / START 18:00', { id: '3' }),
+    post('12/7(月) 『画像なし』に出演します！', { id: '4', pics: [] }),
+    post('11/27(金) 『おわったもの』に出演しました', { id: '5', at: '2026-11-26T03:00:00.000Z' }),
+    post('12月のスケジュールです！', { id: '6' }),
+    post('12/8(火) 『説明つき』に出演します！', { id: '7', pics: [{ url: 'https://pbs.twimg.com/media/CCCCCCCC?format=jpg&name=small', alt: '12月8日(火) 『説明つき』 OPEN 18:00 START 18:30 会場：渋谷Milkyway' }] }),
+  ];
+  const { ready, ask } = picturePosts(posts, 'sample_idol', NOW);
+  /* The nearest day first, before the posts that name no day; a picture's own description needs no reading. */
+  assert.deepEqual([ask.map(p => p.id), ready.map(x => [x.found.date, x.found.open, x.found.venue, x.found.fill.join('+')])], [['2', '1', '6'], [['2026-12-08', '18:00', '渋谷Milkyway', 'open+start+venue']]]);
+  /* What the picture added joins the event its post announced: the event is the post's, marked as added
+     to, with what was read under the post's words in the memo. A time corrected by hand afterwards is the reader's. */
+  const words = announcements(posts, 'sample_idol', NOW), fills = picturesSay([{ text: 'OPEN 13:30 / START 14:30' }], posts[0], 'sample_idol', NOW).items;
+  const e = mergeAll([[...words, ...fills]], '2026-11-29').find(x => x.date === '2026-12-05');
+  assert.deepEqual([e.open, e.start, e.venue, e.title, e.filled, !!e.image, e.acts.length, e.acts[0].keys.length], ['13:30', '14:30', '新宿BLAZE', 'サンプルフェス', true, false, 1, 1]);
+  assert.match(memoOf(e), /^12\/5\(土\) 『サンプルフェス』に出演します！\n@ 新宿BLAZE\n\n【画像から読み取った文章】\nOPEN 13:30 \/ START 14:30$/);
+  assert.equal(mergeAll([words], '2026-11-29').find(x => x.date === '2026-12-05').filled, undefined);
+  const fixed = mergeAll([[...words, ...fills]], '2026-11-29', { [e.acts[0].keys[0]]: { start: '15:00', at: 1 } }).find(x => x.date === '2026-12-05');
+  assert.deepEqual([fixed.start, fixed.open, fixed.edited], ['15:00', '13:30', true]);
 });
 
 test('a schedule in a picture keeps a row whose hall was misread', () => {

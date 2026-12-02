@@ -49,6 +49,25 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   account, the owner's number; each once; always, with no switch: the owner's choice, 2026-11-30), and
   what is read off a picture is kept only with a time or a place beside the day, marked as read from a
   picture.
+- The pictures of a post that names its day are read too, for the time (the owner asked for it,
+  2026-12-02: 「イベントの投稿は、画像貼ってあること多く、画像読み取りで、日時など読んで入力するように
+  して」): a post with a picture whose words name a day that is not over, and no time; ten of them for
+  an account, beside the ten above; the nearest day first; each once. The picture only adds to the
+  post's events what the words leave open (`src/lib/ocr.mjs` picturesSay): the time it gives with its word
+  (OPEN, START, 開場, 開演: a time with no word is a timetable's, and is not taken), and the place when
+  the words name none and the picture names the day. Whose a picture is, is told before anything is
+  taken from it: it names the event's day; or it names no day and the place of one event of the post
+  alone; or one event is left that no picture was taken for, and the pictures nobody claimed name no
+  other day and no other place, and all say the same time. Anything else adds nothing: an empty answer
+  is better than a wrong one (seen on a real post: two days, a flyer for each). What was added is
+  marked on the row (「時刻などは画像から」, until the row is corrected by hand), and the words it was
+  read from stand under the post's in the memo, short. The terms' risk about misreading says so.
+- A flyer's letters are white on photographs and colours, and the three ways a picture was made ready
+  read next to nothing of them (seen on real flyers). A fourth way keeps the white letters alone, as
+  ink on white, and is read twice as large (`bright`, `LARGER`). A post that names its day is read in
+  that way first, and no further once a time with its word was read (`waysFor`, `enoughFor`); any
+  other post in all four. It costs time and battery on a phone: do not add a fifth without asking.
+  What it cannot read (small letters, letters in colours, a day drawn large) stays unread.
 - The public holidays (Japan, the United States) are worked out on the device (`src/lib/holidays.mjs`),
   not fetched: no holiday service, no calendar service.
 - Accounts' pictures: a favourite of X has, at first, a small copy of the account's own picture on X,
@@ -95,8 +114,8 @@ what they need). Either needs Google's API and a sign-in: the owner's decision, 
 
 As on the web page, and to be kept in step with it. Each event has a box of its own: its day as the
 heading, with the link to the post on X beside the day (the owner asked for it there, a line above the
-row), and under it the row, which says what, when, where and who. Opened, an event shows its memo, the
-link to Google Calendar and the editing, and nothing else: what the row says is not said again, and the
+row), and under it the row, which says what, when, where and who. Opened, an event shows its memo, under it the
+day's other events to be made one with it (below), the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and the
 post's picture is not shown. The memo starts as the whole words of the post (`wholeText` in
 `src/lib/extract.mjs`, `memoOf` in `src/lib/merge.mjs`) and, for an event read from a picture, the words
 read off the picture under them. It can be rewritten by hand like the name or the day, and travels to
@@ -294,21 +313,24 @@ they stood apart). `addEvent` in `src/lib/merge.mjs` makes one of what is on the
 place at about the same time, as before, and now also of what is on the same day under the same name of
 its own at about the same time, when the posts do not name two different places (`ownName`: a name any
 event may have, ライブ, ワンマン, 定期公演 vol.8, 生誕祭, is no reason: a wrong joining is worse than none).
-What it does not see as one, the reader makes one by hand (the owner asked for it the same day): in an
-event's editing the other events of its day are listed, each with a box to tick (「この予定に統合」);
-ticked, they are made one with the edited event when it is saved. Its name, day, times and place stay;
+What it does not see as one, the reader makes one by hand (the owner asked for it the same day): in the
+opened event, under its memo, the other events of its day are listed, each with a box to tick
+(「この予定に統合」); ticked, it is made one with that event, at once. (The owner, 2026-12-02: 「この予定に
+統合のボタンは、編集画面開いたら表示ではなく、タブ開いたら、メモの下につけて」. Before, the list stood
+among the fields of the editing, and was kept when the editing was saved: do not put it back there.) Its
+name, day, times and place stay;
 the others' accounts are in it, each with its own words in the memo. It is kept as a mark on the
 announcements made one with it (`join` in `edits`: the key of one of the event's own announcements;
 `mergeAll` lets them join after everything else has found its place). What was made one is listed in
-the editing, ticked, and in the list of events changed by hand (「統合した予定」, 「統合を解除」): unticked or
+the same place, ticked, and in the list of events changed by hand (「統合した予定」, 「統合を解除」): unticked or
 parted, it is an event of its own again, as it was read. Corrections are kept with the event's own
 announcements only; a merged event put away is put away whole; when the event something was made one
 with is not there (put away, gone, its favourite out of sight), it stands by itself again. An event of
 the reader's own is not made one with others.
 
-What the rules joined (the same place, the same name, a group: below) is parted in the editing too
-(2026-12-02, with the groups): every announcement in an event that is not its first account's is listed
-there, ticked, like what was made one by hand. Unticked, it is an event of its own from then on,
+What the rules joined (the same place, the same name, a group: below) is parted there too, under the
+memo of the opened event (2026-12-02, with the groups): every announcement in an event that is not its
+first account's is listed there, ticked, like what was made one by hand. Unticked, it is an event of its own from then on,
 whatever the rules would make of it (`apart` in `edits`; `mergeAll` puts it down after the rules have
 had their say, and nothing joins it but what is made one with it by hand). It is had back in the list of
 events changed by hand (「分けた予定」, 「元に戻す」), and goes into a backup.

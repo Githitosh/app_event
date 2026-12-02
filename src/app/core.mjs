@@ -12,8 +12,8 @@
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
 import { readAccount, ReadFailed, picture, portrait } from '../lib/readers.mjs';
-import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, trimPast, groupsOf, RULES, PAST_DAYS } from '../lib/merge.mjs';
-import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
+import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, editKey, trimPast, groupsOf, RULES, PAST_DAYS } from '../lib/merge.mjs';
+import { PREPARATIONS, LARGER, prepare, mergeReadings, picturesSay, waysFor, enoughFor } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
 import { aboutOf, nearOf, guessGroups, listed, moved, relatedTo, findAccounts } from '../lib/groups.mjs';
@@ -536,7 +536,9 @@ export function keep(entry) {
 export const pic = { jobs: [], ids: new Set(), busy: false, done: 0, total: 0, asked: 0, engine: null, off: false, rest: 0 };
 /* Where the engine finds its parts: all inside the app. (The tests start the engine the same way.) */
 export const ENGINE = at => ({ workerPath: at('vendor/tesseract/worker.min.js'), corePath: at('vendor/tesseract/core'), langPath: at('vendor/tesseract/lang'), gzip: false, workerBlobURL: false, cacheMethod: 'none' });
-async function letters(url) {
+/* `ways`: the ways the picture is made ready, in their order; `enough`: asked after each reading whether
+   what was read will do (lib/ocr.mjs waysFor, enoughFor: a post that names its day needs only the time). */
+async function letters(url, ways = PREPARATIONS, enough = null) {
   if (!pic.engine) {
     try {
       const at = p => new URL(p, document.baseURI).href;
@@ -550,7 +552,7 @@ async function letters(url) {
   const res = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!res.ok) throw new Error('picture ' + res.status);
   const blob = await res.blob();
-  /* The picture is read up to three times, each time made ready in another way (lib/ocr.mjs says why),
+  /* The picture is read up to four times, each time made ready in another way (lib/ocr.mjs says why),
      and each line is kept as two readings agree on it, or else as the surest reads it. When the first
      two readings agree on every line, the third is not needed. */
   let shot = null;
@@ -561,20 +563,33 @@ async function letters(url) {
     c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
     const x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(bmp, 0, 0, c.width, c.height);
-    shot = { c, x, first: x.getImageData(0, 0, c.width, c.height) };
+    shot = { c, x, bmp, first: x.getImageData(0, 0, c.width, c.height) };
   } catch (e) { /* the web view cannot hand the pixels over: the picture is read once, as it is */ }
-  const linesOf = data => ((data && data.blocks) || []).flatMap(b => (b.paragraphs || []).flatMap(p => p.lines || [])).map(l => ({ text: l.text, confidence: l.confidence, y0: l.bbox.y0, y1: l.bbox.y1 }));
+  /* (`k`: how much larger the picture was drawn for this reading: its lines are told where they stand in the picture as it is) */
+  const linesOf = (data, k = 1) => ((data && data.blocks) || []).flatMap(b => (b.paragraphs || []).flatMap(p => p.lines || [])).map(l => ({ text: l.text, confidence: l.confidence, y0: l.bbox.y0 / k, y1: l.bbox.y1 / k }));
   if (!shot) {
     const { data } = await pic.engine.recognize(blob, {}, { blocks: true });
     return mergeReadings([linesOf(data)]);
   }
   const readings = [];
-  for (const how of PREPARATIONS) {
-    const im = new ImageData(new Uint8ClampedArray(shot.first.data), shot.c.width, shot.c.height);
+  for (const how of ways) {
+    /* A flyer's white letters are read larger (lib/ocr.mjs LARGER): drawn again from the picture, as
+       large as a phone can hold (2400 dots on the long side). */
+    const larger = Math.min(LARGER[how] || 1, 2400 / Math.max(shot.c.width, shot.c.height));
+    let c = shot.c, x = shot.x, im;
+    if (larger > 1.2) {
+      c = document.createElement('canvas');
+      c.width = Math.round(shot.c.width * larger); c.height = Math.round(shot.c.height * larger);
+      x = c.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(shot.bmp, 0, 0, c.width, c.height);
+      im = x.getImageData(0, 0, c.width, c.height);
+    } else im = new ImageData(new Uint8ClampedArray(shot.first.data), shot.c.width, shot.c.height);
     prepare(im.data, how);
-    shot.x.putImageData(im, 0, 0);
-    const { data } = await pic.engine.recognize(shot.c, {}, { blocks: true });
-    readings.push(linesOf(data));
+    x.putImageData(im, 0, 0);
+    const { data } = await pic.engine.recognize(c, {}, { blocks: true });
+    readings.push(linesOf(data, c.width / shot.c.width));
+    if (enough && enough(mergeReadings(readings).text)) break;
     const same = readings.length === 2 && readings[0].length === readings[1].length && readings[0].every((l, i) => l.text.replace(/\s+/g, '') === readings[1][i].text.replace(/\s+/g, ''));
     if (same) break;
   }
@@ -595,10 +610,16 @@ export function pictures(hdl, posts, sink) {
       const job = pic.jobs.shift();
       let items = [], failed = false;
       try {
+        /* A post's pictures are read one after another until they have given what they can: an event,
+           for a post that names no day; a time for each of its events, for a post that names its days
+           (lib/ocr.mjs picturesSay: two flyers for two days are both read, and each is matched to its
+           day before its time is taken). */
+        const read = [];
         for (const p of job.post.pics) {
-          const got = await letters(picture(p.url, 'medium'));
-          items = eventsInPicture(got.text, job.post, job.h, Date.now(), PAST_DAYS, got.unsure);
-          if (items.length) break;
+          read.push(await letters(picture(p.url, 'medium'), waysFor(job.post), enoughFor(job.post)));
+          const said = picturesSay(read, job.post, job.h, Date.now(), PAST_DAYS);
+          items = said.items;
+          if (said.done) break;
         }
       } catch (e) { if (e && e.engine) { pic.off = true; break; } failed = true; }
       S.seen[job.post.id] = { v: RULES, at: Date.now(), items, ...(failed ? { failed: true } : {}) };

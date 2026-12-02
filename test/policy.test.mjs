@@ -38,7 +38,7 @@ test('the only addresses that are asked are in lib/readers.mjs; the picture host
        for a post's, portrait() for an account's. */
     if (name === 'src/app/core.mjs') {
       assert.equal((code.match(/\bfetch\(/g) || []).length, 2);
-      assert.match(code, /letters\(picture\(p\.url, 'medium'\)\)/);
+      assert.match(code, /letters\(picture\(p\.url, 'medium'\), waysFor\(job\.post\), enoughFor\(job\.post\)\)/);
       assert.match(code, /const from = portrait\(url\);\n  if \(DEMO \|\| !S\.agreed \|\| !from \|\| !has\(hdl\) \|\| isOwn\(hdl\)\) return;/);
       assert.match(code, /faceJobs\.push\(\{ h: hdl, from \}\)/);
       /* (the one place that fetches an account's picture lets nothing through but an address portrait() made;

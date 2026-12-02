@@ -381,10 +381,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('details.ev[open] .edit .links .btn').allInnerTexts(), ['Add to Google Calendar again ↗', 'Edit', 'Hide', 'Undo changes']);
     /* The description that goes to a calendar is in the language in use; the memo stays as written. */
     assert.match(new URL(await page.locator('details.ev[open] .gcal').getAttribute('href')).searchParams.get('details'), /^B列 12番\n[\s\S]*\n\nWith: ほしぞらパレット \(on at 19:20\), 森野さんぷる \(on at 20:00\)\nDoors 17:30 \/ Start 19:00\n/);
-    await page.click('.edit .open');
-    /* (The event was announced by two accounts: the other one's announcement is listed, ticked, to be parted from it.) */
-    assert.deepEqual(await page.locator('.edit .f > span').allInnerTexts(), ['Title', 'Date', 'Last day (for a run)', 'Start time', 'End time', 'Doors', 'Place', 'Prefecture', 'Memo', 'Merge into this event']);
-    assert.equal(await page.locator('.edit .joins .pick input:checked').count(), 1);
+    /* (The event was announced by two accounts: the other one's announcement is listed under the memo, ticked, to be parted from it.) */
+    assert.deepEqual([await text('details.ev[open] .edit .joins > span'), await page.locator('details.ev[open] .edit .joins .pick input:checked').count()], ['Merge into this event', 1]);
+    await page.click('details.ev[open] .edit .open');
+    assert.deepEqual([await page.locator('.edit .form .f > span').allInnerTexts(), await page.locator('details.ev[open] .edit .joins').count()], [['Title', 'Date', 'Last day (for a run)', 'Start time', 'End time', 'Doors', 'Place', 'Prefecture', 'Memo'], 0]);
     assert.equal(await page.locator('.edit select[name="pref"] option:checked').innerText(), 'Tokyo');
     await page.click('.edit .links .ghost:not(.hide)');
     await shot('09-calendar-en');
@@ -1587,7 +1587,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([(await cell('2026-12-05')).slice(0, 3), (await cell('2026-12-02')).slice(0, 2)], [[true, '1', 2], [true, '1']]);
   });
 
-  await step('events are made one by hand in the editing, and parted again; the list of events changed by hand has them', async () => {
+  await step('events are made one by hand under the memo of the opened event, and parted again; the list of events changed by hand has them', async () => {
     /* (The second favourite now announces something for the day of the first one's concert, under
        another name and with no place: nothing says that the two are one, and they are two events.) */
     POSTS.sample_actor.push({ id: '2003', at: '2026-12-07T03:00:00Z', text: '12月23日(水) クリスマス朗読会\n開演 19:00' });
@@ -1598,48 +1598,60 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const day = async () => (await page.locator('#main details.ev').evaluateAll(l => l.map(d => [d.querySelector('h3').textContent, d.querySelectorAll('.who .av').length, (d.querySelector('.who span:not(.av)') || {}).textContent || '']))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const cell = () => page.locator('.cal-day[data-day="2026-12-23"]').evaluate(d => [d.querySelector('.c').textContent, d.querySelectorAll('.marks .av').length]);
     assert.deepEqual([await day(), await cell(), await text('.daysum .count')], [[['ほしぞらの夜', 1, 'ほしぞらパレット'], ['クリスマス朗読会', 1, '森野さんぷる']], ['2', 2], '2件']);
-    /* The editing of the concert lists the day's other event, with a box to tick (the owner asked for
-       it, 2026-12-02: events are chosen there and made one with the event that is edited). */
-    const edit = async title => {
-      if (!await page.locator(`#main details.ev[open]:has(h3:text-is("${title}"))`).count()) await page.click(`#main details.ev:has(h3:text-is("${title}")) summary`);
-      await page.click('details.ev[open] .edit .open');
-    };
-    const picks = () => page.locator('.edit .joins .pick').evaluateAll(l => l.map(p => [p.textContent, p.querySelector('input').checked]));
-    await edit('ほしぞらの夜');
-    assert.deepEqual([await text('.edit .joins > span'), await picks()], ['この予定に統合', [['19:00 ・ クリスマス朗読会 ・ 森野さんぷる', false]]]);
-    assert.deepEqual(await page.locator('.edit .joins .pick input').evaluate(i => { const s = getComputedStyle(i); return [s.width, s.height]; }), ['20px', '20px']);
-    await page.check('.edit .joins .pick input');
-    await page.locator('.edit .joins').scrollIntoViewIfNeeded();
-    await shot('17-join-form');
-    await page.click('.edit .save');
+    /* The concert, opened, lists the day's other event under its memo, with a box to tick (the owner
+       asked for it, 2026-12-02: events are chosen and made one with this one; and, the same day, there,
+       under the memo, not among the fields of the editing). Ticked, the two are one at once: nothing is
+       to be saved. */
+    const open = async title => { if (!await page.locator(`#main details.ev[open]:has(h3:text-is("${title}"))`).count()) await page.click(`#main details.ev:has(h3:text-is("${title}")) summary`); };
+    /* (an event that is alone on its day has no such list, and nothing stands in its place: under the memo come the buttons) */
+    await page.click('.cal-day[data-day="2026-12-12"]');
+    await page.click('#main details.ev summary');
+    assert.deepEqual(await page.locator('details.ev[open] .edit').evaluate(b => [[...b.childNodes].map(c => c.nodeName + '.' + (c.className || '')), b.textContent.includes('null')]), [['DIV.links'], false]);
+    await page.click('.cal-day[data-day="2026-12-23"]');
+    const picks = () => page.locator('details.ev[open] .edit .joins .pick').evaluateAll(l => l.map(p => [p.textContent, p.querySelector('input').checked]));
+    await open('ほしぞらの夜');
+    assert.deepEqual([await text('details.ev[open] .edit .joins > span'), await picks()], ['この予定に統合', [['19:00 ・ クリスマス朗読会 ・ 森野さんぷる', false]]]);
+    assert.deepEqual(await page.locator('details.ev[open] .edit .joins .pick input').evaluate(i => { const s = getComputedStyle(i); return [s.width, s.height]; }), ['20px', '20px']);
+    /* (under the memo, above the buttons; and not among the editing's fields) */
+    assert.deepEqual(await page.locator('details.ev[open] .body').evaluate(b => [...b.children].map(c => c.className).concat([...b.querySelector('.edit').children].map(c => c.className))), ['memo', 'edit', 'f wide joins', 'links']);
+    await page.locator('details.ev[open] .edit .joins').scrollIntoViewIfNeeded();
+    await shot('17-join-list');
+    await page.click('details.ev[open] .edit .open');
+    assert.equal(await page.locator('details.ev[open] .edit .joins').count(), 0);
+    await page.click('details.ev[open] .edit .form .links .ghost');
+    await page.check('details.ev[open] .edit .joins .pick input');
     await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 1);
+    assert.equal(await page.locator('#main details.ev[open]').count(), 1);                    // (the event stays open: what was done is seen)
     /* One event: the concert's name and place, and both accounts in it, each with its own words in the
        memo. Its row was not corrected, and is not marked so. */
     assert.deepEqual([await day(), await cell(), await text('.daysum .count'), await text('.daysum .names'), await text('#main details.ev .place'), await page.locator('#main details.ev .tags .hand').count()],
       [[['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる']], ['1', 2], '1件', 'ほしぞらパレット・森野さんぷる', '渋谷WWW・東京', 0]);
     assert.match(await text('details.ev[open] .memo .text'), /ほしぞらパレット（@sample_idol）[\s\S]*ほしぞらの夜[\s\S]*森野さんぷる（@sample_actor）[\s\S]*クリスマス朗読会/);
     await shot('17-joined');
-    /* Kept on the device; and the editing lists what was made one with the event, ticked. Unticked, it
+    /* Kept on the device; and the opened event lists what was made one with it, ticked. Unticked, it
        is an event of its own again. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.reload();
     await page.waitForSelector('.hero h1');
     await go('#/calendar?d=2026-12-23');
     assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる']]);
-    await edit('ほしぞらの夜');
+    await open('ほしぞらの夜');
     assert.deepEqual(await picks(), [['19:00 ・ クリスマス朗読会 ・ 森野さんぷる', true]]);
-    await page.uncheck('.edit .joins .pick input');
-    await page.click('.edit .save');
+    await page.uncheck('details.ev[open] .edit .joins .pick input');
     await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 2);
     assert.deepEqual([await day(), await cell()], [[['ほしぞらの夜', 1, 'ほしぞらパレット'], ['クリスマス朗読会', 1, '森野さんぷる']], ['2', 2]]);
-    /* Made one again, the other way round: the event that is edited is the one that stays. Corrected by
+    /* Made one again, the other way round: the event that was opened is the one that stays. Corrected by
        hand afterwards, the one event is corrected; put away, it is put away whole. */
-    await edit('クリスマス朗読会');
+    for (const d of await page.locator('#main details.ev[open] summary').all()) await d.click();
+    await open('クリスマス朗読会');
     assert.deepEqual(await picks(), [['19:00 ・ ほしぞらの夜 ・ 渋谷WWW ・ ほしぞらパレット', false]]);
-    await page.check('.edit .joins .pick input');
+    await page.check('details.ev[open] .edit .joins .pick input');
+    await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 1);
+    assert.equal(await text('#main details.ev h3'), 'クリスマス朗読会');
+    await page.click('details.ev[open] .edit .open');
     await page.fill('.edit input[name="title"]', 'クリスマスの会');
     await page.click('.edit .save');
-    await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 1);
+    await page.waitForFunction(() => document.querySelector('#main details.ev h3').textContent === 'クリスマスの会');
     assert.deepEqual([await day(), await page.locator('#main details.ev .tags .hand').count()], [[['クリスマスの会', 2, 'ほしぞらパレット、森野さんぷる']], 1]);   // (who: in the order of the favourites, whoever's event it was made one with)
     await page.focus('#main details.ev summary');
     await page.keyboard.press('Delete');
@@ -1714,14 +1726,12 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.cal-day[data-day="2026-12-12"]');
     assert.deepEqual(await day(), [['さんぷるの森', 1, '森野さんぷる']]);
     /* Where the rules take for the group's what the member does alone, the reader says otherwise: its
-       announcement is listed in the event's editing, ticked; unticked, it is parted and stays so. The
-       group's event still has its members in it. */
+       announcement is listed in the opened event, under the memo, ticked; unticked, it is parted and
+       stays so. The group's event still has its members in it. */
     await page.click('.cal-day[data-day="2026-12-23"]');
     await page.click('#main details.ev:has(h3:text-is("ほしぞらの夜")) summary');
-    await page.click('details.ev[open] .edit .open');
-    assert.deepEqual(await page.locator('.edit .joins .pick').evaluateAll(l => l.map(p => [p.textContent, p.querySelector('input').checked])), [['19:00 ・ クリスマス朗読会 ・ 森野さんぷる', true]]);
-    await page.uncheck('.edit .joins .pick input');
-    await page.click('.edit .save');
+    assert.deepEqual(await page.locator('details.ev[open] .edit .joins .pick').evaluateAll(l => l.map(p => [p.textContent, p.querySelector('input').checked])), [['19:00 ・ クリスマス朗読会 ・ 森野さんぷる', true]]);
+    await page.uncheck('details.ev[open] .edit .joins .pick input');
     await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 2);
     assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる'], ['クリスマス朗読会', 1, '森野さんぷる']]);
     /* Kept on the device, the group and what was parted; left to the rules again, it is the group's event once more. */

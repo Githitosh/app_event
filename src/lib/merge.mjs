@@ -75,7 +75,8 @@ export function addEvent(events, found, src, into = null, how = null) {
   if (e.auto && !found.auto) { e.title = found.title; e.auto = false; }
   /* The fuller name of the place is kept. */
   if (e.venue && key && norm(e.venue) !== key && key.includes(norm(e.venue))) { e.venue = found.venue; e.pref = found.pref || e.pref; }
-  for (const k of ['until', 'open', 'start', 'venue', 'price', 'kind']) if (!e[k] && found[k]) e[k] = found[k];
+  /* (what a picture added to an event that its post names in words is marked: `filled`) */
+  for (const k of ['until', 'open', 'start', 'venue', 'price', 'kind']) if (!e[k] && found[k]) { e[k] = found[k]; if ((found.fill || []).includes(k)) e.filled = true; }
   if (!e.pref) e.pref = found.pref || prefOfPlace(e.venue);
   if (!e.ticket && src.ticket) e.ticket = src.ticket;
   if (!e.link && src.link) e.link = src.link;
@@ -122,11 +123,24 @@ export function announcements(posts, handle, now = Date.now(), keepPastDays = 1)
    own words no day could be read, and that talks about an event or a schedule, or says next to nothing
    in words (the picture is the message). Those that talk about an event come first, then the newest;
    `most` at most. A picture's description (its alt text), when the writer gave one, is read first: that
-   needs no reading of letters. Returns { ready: [{ found, src }] (from descriptions), ask: [post] }. */
-/* Ten posts for an account: the owner's number. */
+   needs no reading of letters. Returns { ready: [{ found, src }] (from descriptions), ask: [post] }.
+
+   And the posts that name a day in words but no time, with a picture (the owner asked for it,
+   2026-12-02: an event's post often has its time and place only in the picture): the picture is read
+   for what the words leave open (lib/ocr.mjs fillsInPicture). Only for a day that is not over; the
+   nearest day first; `most` of them too, beside the others. They stand first in `ask`. */
+/* Ten posts for an account: the owner's number (ten of each kind since 2026-12-02). */
 export const PICTURE_POSTS = 10;
 export function picturePosts(posts, handle, now = Date.now(), most = PICTURE_POSTS) {
-  const ready = [], ask = [];
+  const ready = [], ask = [], fill = [], today = jstDay(now);
+  const open = [...posts].filter(p => p && p.at && !p.sensitive && (p.pics || []).length)
+    .map(p => [p, extractEvents(p.text, p.at).filter(e => (e.until || e.date) >= today && !e.open && !e.start).map(e => e.date).sort()[0]]).filter(x => x[1])
+    .sort((a, b) => a[1].localeCompare(b[1]) || String(b[0].at).localeCompare(String(a[0].at))).map(x => x[0]);
+  for (const post of open) {
+    const told = post.pics.map(p => p.alt).filter(a => a && a.length > 12).flatMap(a => eventsInPicture(a, post, handle, now));
+    if (told.length) ready.push(...told);
+    else if (fill.length < most) fill.push(post);
+  }
   const recent = [...posts].filter(p => p && p.at && !p.sensitive && (p.pics || []).length && now - Date.parse(p.at) < 21 * 86400e3)
     .map(p => [p, pictureWorth(p.text)]).filter(x => x[1] > 0)
     .sort((a, b) => b[1] - a[1] || String(b[0].at).localeCompare(String(a[0].at))).map(x => x[0]);
@@ -136,12 +150,12 @@ export function picturePosts(posts, handle, now = Date.now(), most = PICTURE_POS
     if (told.length) ready.push(...told);
     else if (ask.length < most) ask.push(post);
   }
-  return { ready, ask };
+  return { ready, ask: [...fill, ...ask] };
 }
 export { eventsInPicture };
 
 /* The rules of extract.mjs as a number: what was kept under older rules is not carried over. */
-export const RULES = 6;
+export const RULES = 7;
 /* The days gone by are kept, to be seen in the calendar (the owner asked for it, 2026-12-02: an event
    that is over is not taken away there). Not without end, on a device with little room: an account's
    announcements stay for a year after their day (PAST_DAYS: the app hands it to announcements and
