@@ -2,7 +2,8 @@
    The groups and events are not real. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractEvents, tagsOf, tidy, jstDay } from '../src/lib/extract.mjs';
+import { extractEvents, tagsOf, tidy, jstDay, noticeIn } from '../src/lib/extract.mjs';
+import { announcements, amended, noticesOf, mergeAll, memoOf } from '../src/lib/merge.mjs';
 import { prefOf, prefOfPlace, venueIn, PREFS, TOWNS_TWICE } from '../src/lib/places.mjs';
 import { CITIES, SPOTS } from '../src/lib/towns.mjs';
 
@@ -388,6 +389,64 @@ test('days strung with a dot, a place behind an at-sign and what follows it, as 
      ends with still says the prefecture. */
   e = extractEvents('12/11『サンプルリーグ入れ替え戦vol.2名古屋🍤』\n12/17『サンプルリーグ vol.3東京🗼』\nに出演します🔥🔥', POSTED);
   assert.deepEqual(e.map(x => [x.date, x.title, x.venue, x.pref]), [['2026-12-11', 'サンプルリーグ入れ替え戦vol.2名古屋', '', '愛知県'], ['2026-12-17', 'サンプルリーグ vol.3東京', '', '東京都']]);
+});
+
+test('a notice about an event announced before: what it says has changed, a day put off, an event called off', () => {
+  const none = { days: [], to: '', open: '', start: '', turn: '', venue: '' };
+  assert.equal(noticeIn('12/5(土) 『サンプルフェス』に出演します！', POSTED), null);
+  assert.equal(noticeIn('12/5(土) サンプルフェス\n雨天の場合は中止となる場合があります', POSTED), null);
+  assert.deepEqual(noticeIn('⚠️お詫びと訂正⚠️\nフライヤーの日付に誤りがありました。\n正しくは12/6開催となります。', POSTED), { ...none, kind: 'change', days: ['2026-12-06'], to: '2026-12-06' });
+  assert.deepEqual(noticeIn('【開演時間変更のお知らせ】\n12/5(土)の公演は、開場17:30／開演18:30 に変更となりました。', POSTED), { ...none, kind: 'change', days: ['2026-12-05'], open: '17:30', start: '18:30' });
+  /* A timetable that changed: the act's own time, with its sign; the other times have no word and are not taken. */
+  assert.deepEqual(noticeIn('【お知らせ】\nタイムテーブルが変更となりました。\n🎤13:55〜14:15\n📸14:30〜15:45', POSTED), { ...none, kind: 'change', turn: '13:55' });
+  assert.deepEqual(noticeIn('12/5(土)の公演は、12/20(日)に延期となりました。', POSTED), { ...none, kind: 'postpone', days: ['2026-12-05', '2026-12-20'], to: '2026-12-20' });
+  assert.deepEqual(noticeIn('【公演延期のお知らせ】\n振替公演：12/20(日)', POSTED), { ...none, kind: 'postpone', days: ['2026-12-20'], to: '2026-12-20' });
+  assert.deepEqual(noticeIn('【公演中止のお知らせ】\n12/5(土)『サンプルフェス』は中止となりました。', POSTED), { ...none, kind: 'cancel', days: ['2026-12-05'] });
+  assert.deepEqual(noticeIn('会場が新宿BLAZEに変更となりました', POSTED), { ...none, kind: 'change', venue: '新宿BLAZE' });
+  /* A day on a line about tickets is not the event's. */
+  assert.deepEqual(noticeIn('チケット発売日が12/1に変更となりました', POSTED), { ...none, kind: 'change' });
+});
+
+test('a notice changes the event it is about: the one its post quotes, or the one on the day it names', () => {
+  const NOW = Date.parse(POSTED);
+  const post = (id, at, text, more = {}) => ({ id, h: 'sample_idol', name: 'さんぷる', at, text, urls: [], sensitive: false, pics: [], ...more });
+  const first = post('100', '2026-11-20T03:00:00.000Z', '12/5(土) 『サンプルフェス』に出演します！\n@ 新宿BLAZE\nOPEN 17:00 / START 18:00');
+  const list = posts => amended(announcements(posts, 'sample_idol', NOW), posts);
+  const events = (posts, edits = {}) => mergeAll([list(posts)], '2026-11-29', edits);
+  const row = e => [e.date, e.open, e.start, e.venue, e.changed || ''];
+  /* It quotes the announcement: the times it gives with their words are the event's; the event is marked,
+     and the notice's words stand under the announcement's in the memo. */
+  const later = post('101', '2026-11-25T03:00:00.000Z', '【開演時間変更のお知らせ】\n開場 17:30 / 開演 18:30 に変更となりました。', { re: '100' });
+  let e = events([first, later]);
+  assert.deepEqual([e.length, row(e[0]), e[0].title, e[0].acts[0].keys], [1, ['2026-12-05', '17:30', '18:30', '新宿BLAZE', 'change'], 'サンプルフェス', ['100:2026-12-05']]);
+  assert.match(memoOf(e[0]), /OPEN 17:00 \/ START 18:00\n\n【変更のお知らせ】\n【開演時間変更のお知らせ】\n開場 17:30 \/ 開演 18:30 に変更となりました。$/);
+  assert.deepEqual(noticesOf([first, later]), [{ id: '101', at: '2026-11-25T03:00:00.000Z', text: later.text, urls: [], re: '100' }]);
+  /* Applied again, nothing more changes; the notices kept do the same as the posts. */
+  assert.deepEqual(amended(list([first, later]), [first, later]), list([first, later]));
+  assert.deepEqual(amended(announcements([first], 'sample_idol', NOW), noticesOf([first, later])), list([first, later]));
+  /* What it changed has the last word, whoever's announcement of the event was put down first; a time
+     corrected by hand afterwards is the reader's. */
+  const other = announcements([post('900', '2026-11-21T03:00:00.000Z', '12/5(土) サンプルフェス\n@ 新宿BLAZE\nSTART 18:00', { h: 'sample_actor' })], 'sample_actor', NOW);
+  assert.deepEqual(row(mergeAll([other, list([first, later])], '2026-11-29')[0]), ['2026-12-05', '17:30', '18:30', '新宿BLAZE', 'change']);
+  assert.equal(events([first, later], { '100:2026-12-05': { start: '19:00', at: 1 } })[0].start, '19:00');
+  /* It quotes nothing, and names the day: the account's event on that day, announced before it. Its own
+     words do not make a second event. */
+  e = events([first, post('102', '2026-11-26T03:00:00.000Z', '12/5(土)の公演は、開演時間が変更となりました。\n開演 18:30')]);
+  assert.deepEqual([e.length, row(e[0])], [1, ['2026-12-05', '17:00', '18:30', '新宿BLAZE', 'change']]);
+  /* A day put off: the event moves to the new day and keeps its place and its name; what the reader
+     corrected in it by hand stays with it (kept under the day as it was first read). */
+  e = events([first, post('103', '2026-11-26T03:00:00.000Z', '【延期のお知らせ】\n12/20(日)に延期となりました。', { re: '100' })], { '100:2026-12-05': { venue: '渋谷WWW', at: 1 } });
+  assert.deepEqual([e.length, row(e[0]), e[0].title, e[0].acts[0].keys], [1, ['2026-12-20', '17:00', '18:00', '渋谷WWW', 'postpone'], 'サンプルフェス', ['100:2026-12-05']]);
+  /* An event called off is marked, not taken away. */
+  e = events([first, post('104', '2026-11-26T03:00:00.000Z', '【公演中止のお知らせ】\n12/5(土)『サンプルフェス』は中止となりました。')]);
+  assert.deepEqual([e.length, row(e[0])], [1, ['2026-12-05', '17:00', '18:00', '新宿BLAZE', 'cancel']]);
+  /* Two days in one post, and the notice names one of them: only that day changes. */
+  const two = post('200', '2026-11-20T03:00:00.000Z', '12/5.12/6は『サンプルクリスマス』@ サンプルホール に出演するで');
+  e = events([two, post('201', '2026-11-26T03:00:00.000Z', '12/6(日)の開演は 19:00 に変更となりました', { re: '200' })]);
+  assert.deepEqual(e.map(row), [['2026-12-05', '', '', 'サンプルホール', ''], ['2026-12-06', '', '19:00', 'サンプルホール', 'change']]);
+  /* A notice that is about nothing the device knows changes nothing. */
+  e = events([first, post('105', '2026-11-26T03:00:00.000Z', '12/9(水)の配信は時間が変更となりました。開始 21:00')]);
+  assert.deepEqual(row(e.find(x => x.date === '2026-12-05')), ['2026-12-05', '17:00', '18:00', '新宿BLAZE', '']);
 });
 
 test('small things', () => {

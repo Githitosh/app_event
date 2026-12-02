@@ -175,7 +175,7 @@ const RE = {
   startAfter: new RegExp(`${T}\\s?(?:start|開演|スタート)`, 'i'),
   turn: new RegExp(`${TURN_W}${SEP}${T}`, 'i'),
   /* 🎤 LIVE：11:05〜11:25, ライブ: 13:55-14:15: the act's own time on a bill of several. */
-  stage: new RegExp(`(?:(?<![a-z])live|ライブ|ステージ|(?<![a-z])stage|🎤)\\s*(?:時間)?\\s*:\\s*${T}`, 'iu'),
+  stage: new RegExp(`(?:(?:(?<![a-z])live|ライブ|ステージ|(?<![a-z])stage|🎤)\\s*(?:時間)?\\s*:|🎤)\\s*${T}`, 'iu'),
   bare: new RegExp(`(?<!\\d)(?<!\\d:)${T}\\s?(?:~|-|から|より)`, 'i'),
 };
 /* pm 7:00, 午後7時, 7:00pm are the evening: written as 19:00 before the times are read. am and 午前 are dropped. */
@@ -184,7 +184,8 @@ const noon = text => String(text || '')
   .replace(/(?<![\d:])(\d{1,2})((?::\d{2})?)\s?p\.?m\.?(?![a-z])/gi, (m, h, mm) => (Number(h) < 12 ? Number(h) + 12 : h) + (mm || ':00'))
   .replace(/(?:午前|(?<![a-z])a\.?m\.?)\s?(?=\d{1,2}\s?(?::|時))/gi, '')
   .replace(/(?<![\d:])(\d{1,2})((?::\d{2})?)\s?a\.?m\.?(?![a-z])/gi, (m, h, mm) => h + (mm || ':00'));
-function timesIn(raw) {
+/* `bare`: a time with no word beside it is taken for the start (not in a notice: there only what is said). */
+function timesIn(raw, bare = true) {
   const text = noon(raw);
   const out = { open: '', start: '', turn: '' };
   let m = RE.both.exec(text);
@@ -194,7 +195,7 @@ function timesIn(raw) {
   if (!out.start && (m = RE.start.exec(text))) out.start = clock(m[1], m[2]);
   if (!out.start && (m = RE.startAfter.exec(text))) out.start = clock(m[1], m[2]);
   if ((m = RE.turn.exec(text)) || (m = RE.stage.exec(text))) out.turn = clock(m[1], m[2]);
-  if (!out.open && !out.start && !out.turn && (m = RE.bare.exec(text))) out.start = clock(m[1], m[2]);
+  if (bare && !out.open && !out.start && !out.turn && (m = RE.bare.exec(text))) out.start = clock(m[1], m[2]);
   return out;
 }
 
@@ -503,6 +504,34 @@ export function extractEvents(raw, postedAt) {
     break;
   }
   return out;
+}
+
+/* A notice about an event that was announced before (the owner asked for it, 2026-12-02: 「変更の
+   お知らせなどあれば、その投稿から対応させて修正かけて」): that something of it changed, that it is put
+   off, that it is called off. Which event it is about is not told here (lib/merge.mjs amended: the post
+   it quotes or answers, or the day it names).
+   → null, or { kind: 'cancel' | 'postpone' | 'change', days (the days it names), to (the day the event
+   is moved to, or ''), open, start, turn (the times it gives with their words), venue (the place it is
+   moved to) }. Only what is said is taken: a time with no word is none, and a day on a line about
+   tickets is none. */
+const CALLED_OFF = /中止|開催を?見送|開催見合わせ/, MAYBE_OFF = /中止(?:の可能性|となる(?:場合|可能性)|になる(?:場合|可能性)|する(?:場合|可能性)|の場合)/;
+const PUT_OFF = /延期/, CHANGED = /変更|訂正|正しくは|誤りが|誤って|誤った|修正|振替/;
+export function noticeIn(raw, postedAt) {
+  const base = jstDay(postedAt || Date.now());
+  const whole = tidy(raw).replace(/https?:\/\/\S+/g, ' ');
+  const kind = CALLED_OFF.test(whole) && !MAYBE_OFF.test(whole) ? 'cancel' : PUT_OFF.test(whole) ? 'postpone' : CHANGED.test(whole) ? 'change' : '';
+  if (!kind) return null;
+  const lines = whole.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(s => s && !selling(s));
+  const days = [];
+  let to = '';
+  for (const s of lines) for (const d of datesIn(s, base)) {
+    days.push(d.iso);
+    /* 正しくは11/30, 振替公演:12/20(日), 12/5(土) → 12/20(日); 12/20(日)に延期, 12/20へ変更 */
+    if (/(?:正しくは|変更後|振替(?:公演|日程|日)?|延期(?:日程|後)|→|⇒|➡)\s*[:は]?\s*$/.test(s.slice(0, d.i)) || /^\s*(?:に|へ)\s?(?:変更|延期|振替)/.test(s.slice(d.end))) to = d.iso;
+  }
+  const times = timesIn(lines.join('\n'), false);
+  const moved = /会\s?場(?:が|は|を)?\s*[:→]?\s*(\S.{1,40}?)\s?(?:に|へ)\s?変更/.exec(lines.join('\n'));
+  return { kind, days: [...new Set(days)], to, open: times.open, start: times.start, turn: times.turn, venue: moved ? cleanVenue(moved[1]) : '' };
 }
 
 /* The kind of event a text names (ワンマンライブ, 生誕祭 …), or ''. */

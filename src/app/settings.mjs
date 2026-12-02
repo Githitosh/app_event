@@ -5,7 +5,7 @@
    Nothing on these screens needs a connection. */
 import { h, icon, CHEV, confirmBox, toast } from './dom.mjs';
 import {
-  S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, remind, keysOf, titleOf, todayIso, removeOwn,
+  S, DEMO, VERSION, REMINDERS, hooks, t, W, lang, setLang, nameOf, listOf, rebuild, save, saved, wipe, refresh, refreshAnew, remind, keysOf, titleOf, todayIso, removeOwn,
 } from './core.mjs';
 import { calendarFile, googleFor, waiting } from './views.mjs';
 import { editKey } from '../lib/merge.mjs';
@@ -99,6 +99,9 @@ function dataCard() {
   const later = S.events.filter(waiting).length;
   return fold('set-data', t('set.data'), h('p', { text: t('set.data.lead') }),
     DEMO ? null : [
+      /* Everything read anew (the owner asked for this button, 2026-12-02): every favourite, and the
+         pictures of their posts too, which an update otherwise reads once and never again. */
+      h('div', { class: 'rowbtns' }, h('button', { class: 'btn ghost', type: 'button', id: 'anew', text: t('set.anew'), onclick: () => refreshAnew() })),
       h('div', { class: 'rowbtns' },
         h('button', { class: 'btn ghost', type: 'button', id: 'backup-out', text: t('set.backup.out'), onclick: writeBackup }),
         h('button', { class: 'btn ghost', type: 'button', id: 'backup-in', text: t('set.backup.in'), onclick: () => picker.click() }), picker),

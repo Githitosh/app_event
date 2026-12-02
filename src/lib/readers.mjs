@@ -79,11 +79,18 @@ export function portrait(url) {
 }
 /* The pictures of a post, four at most: [{ url (small), alt }]. */
 const pictures = list => (Array.isArray(list) ? list : []).map(p => ({ url: picture(p && p.url), alt: String((p && (p.altText || p.alt_text)) || '') })).filter(p => p.url).slice(0, 4);
-const shape = (id, h, name, ms, text, sensitive, urls, pics) => ({
+/* `re`: the account's own earlier post that this one quotes or answers (a notice that something of an
+   event changed is written so: lib/merge.mjs amended). */
+const shape = (id, h, name, ms, text, sensitive, urls, pics, re) => ({
   id: String(id), h: String(h), name: String(name || ''),
   at: Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : '',
   text: String(text || ''), urls: urls || linksIn(text), sensitive: !!sensitive, pics: pictures(pics),
+  ...(re && /^\d{1,25}$/.test(String(re)) ? { re: String(re) } : {}),
 });
+const facetsOf = st => (st.raw_text && Array.isArray(st.raw_text.facets)
+  ? st.raw_text.facets.filter(f => f && f.type === 'url' && f.replacement).map(f => ({ short: f.original || f.replacement, full: f.replacement, shown: f.display || '' }))
+  : null);
+const whenOf = st => (st.created_timestamp ? st.created_timestamp * 1000 : Date.parse(st.created_at || ''));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NEAR_MOST = 20;
@@ -121,12 +128,16 @@ const TIMELINE = {
         if (st.quote && st.quote.author) point(st.quote.author.screen_name, st.quote.author.name, st.quote.author.description);
         if (!face) face = portrait(st.author.avatar_url);
         if (about == null && typeof st.author.description === 'string') about = st.author.description;
-        out.push(shape(st.id, st.author.screen_name, st.author.name,
-          st.created_timestamp ? st.created_timestamp * 1000 : Date.parse(st.created_at || ''), st.text, st.possibly_sensitive,
-          st.raw_text && Array.isArray(st.raw_text.facets)
-            ? st.raw_text.facets.filter(f => f && f.type === 'url' && f.replacement).map(f => ({ short: f.original || f.replacement, full: f.replacement, shown: f.display || '' }))
-            : null,
-          st.media && st.media.photos));
+        /* Its own earlier post that it quotes, or answers: which event a notice is about. The post
+           quoted comes whole with the answer, and is the account's own: it is read as one of its posts
+           (it may have moved down the account's page, out of what was asked for). */
+        const q = st.quote && st.quote.id && st.quote.author && same(st.quote.author.screen_name, st.author.screen_name) ? st.quote : null;
+        const re = q ? q.id : to ? (st.replying_to && (st.replying_to.post || st.replying_to.status)) || st.replying_to_status || '' : '';
+        out.push(shape(st.id, st.author.screen_name, st.author.name, whenOf(st), st.text, st.possibly_sensitive, facetsOf(st), st.media && st.media.photos, re));
+        if (q && !seen.has(String(q.id)) && !q.reposted_by) {
+          seen.add(String(q.id));
+          out.push(shape(q.id, st.author.screen_name, st.author.name, whenOf(q), q.text, q.possibly_sensitive, facetsOf(q), q.media && q.media.photos));
+        }
       }
       cursor = (d.cursor && d.cursor.bottom) || '';
       if (!cursor || !list.length) break;

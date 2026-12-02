@@ -128,6 +128,8 @@ export function eventCard(e, opened) {
     /* (read from a picture, whole; or its post names the day and a picture added the time or the place:
        the owner asked for pictures to be read for them, 2026-12-02. Either may be misread: it is said.) */
     e.image ? h('span', { class: 'pic', text: t('ev.fromPicture') }) : e.filled && !e.edited ? h('span', { class: 'pic', text: t('ev.partPicture') }) : null,
+    /* (a notice changed it, put it off or called it off: the owner asked for such notices to be followed, 2026-12-02) */
+    e.changed ? h('span', { class: 'pic note-' + e.changed, text: t('ev.' + (e.changed === 'cancel' ? 'calledOff' : e.changed === 'postpone' ? 'putOff' : 'changed')) }) : null,
     e.edited ? h('span', { class: 'hand', text: t('ev.edited') }) : null,
     sent ? (sent.sig && sent.sig !== signature(e) ? h('span', { class: 'cal wait', text: t('ev.sentChanged') }) : h('span', { class: 'cal', text: t('ev.sent') })) : later ? h('span', { class: 'cal wait', text: t('ev.later') }) : null,
   ].filter(Boolean);

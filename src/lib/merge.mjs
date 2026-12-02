@@ -1,6 +1,6 @@
 /* merge.mjs: from an account's posts to its events, and from several accounts' events to one list.
    No network, no files: the page and the tests use the same code. */
-import { extractEvents, jstDay, addDays, pictureWorth, wholeText } from './extract.mjs';
+import { extractEvents, jstDay, addDays, pictureWorth, wholeText, noticeIn } from './extract.mjs';
 import { eventsInPicture } from './ocr.mjs';
 import { prefOfPlace, PREFS } from './places.mjs';
 
@@ -77,6 +77,9 @@ export function addEvent(events, found, src, into = null, how = null) {
   if (e.venue && key && norm(e.venue) !== key && key.includes(norm(e.venue))) { e.venue = found.venue; e.pref = found.pref || e.pref; }
   /* (what a picture added to an event that its post names in words is marked: `filled`) */
   for (const k of ['until', 'open', 'start', 'venue', 'price', 'kind']) if (!e[k] && found[k]) { e[k] = found[k]; if ((found.fill || []).includes(k)) e.filled = true; }
+  /* What a notice changed (amended, below) has the last word, whichever announcement was put down first. */
+  for (const k of found.over || []) if (found[k] && ['open', 'start', 'venue'].includes(k)) { e[k] = found[k]; if (k === 'venue') e.pref = found.pref || prefOfPlace(e.venue); }
+  if (found.changed) e.changed = worse(e.changed, found.changed);
   if (!e.pref) e.pref = found.pref || prefOfPlace(e.venue);
   if (!e.ticket && src.ticket) e.ticket = src.ticket;
   if (!e.link && src.link) e.link = src.link;
@@ -92,6 +95,8 @@ export function addEvent(events, found, src, into = null, how = null) {
   }
   if (found.key && !act.keys.includes(found.key)) act.keys.push(found.key);
   if (found.turn) act.turn = found.turn;
+  /* (the words of the notice go with the account's words in the memo: memoOf) */
+  if (src.note && (!act.noteAt || String(src.noteAt || '') >= act.noteAt)) { act.note = src.note; act.noteAt = String(src.noteAt || ''); }
   if (!act.at || String(src.at) >= act.at) { act.post = src.post; act.at = src.at; act.text = src.text; act.read = src.read || ''; if ((src.pics || []).length || !act.pics.length) act.pics = src.pics || []; }
   else if (!act.pics.length && (src.pics || []).length) act.pics = src.pics;
   /* Read from a picture's letters only: the page says so and shows the picture. */
@@ -99,6 +104,60 @@ export function addEvent(events, found, src, into = null, how = null) {
   if (!found.image) { e.fromText = true; e.image = false; }
   act.image = !!found.image && !e.fromText;
   return e;
+}
+
+/* A notice about an event that was announced before changes that event (the owner asked for it,
+   2026-12-02: 「変更のお知らせなどあれば、その投稿から対応させて修正かけて」). Seen on real posts: such a
+   notice quotes the announcement (「お詫びと訂正…正しくは11/30開催」, 「タイムテーブルが変更となりました」).
+
+   Whose a notice is: the events of the account's own post that it quotes or answers (`re`: lib/readers.mjs);
+   of several days of that post, the one the notice names. With no such post: the account's event on the
+   day the notice names, announced before it, when there is one such day. Else nobody's: nothing changes.
+   What it changes is only what it says (lib/extract.mjs noticeIn): the times with their words, the place
+   an event is moved to, the day it is moved to (`day0` keeps the day as it was first read: the reader's
+   corrections stay with the event). It is marked (`changed`: 'change', 'postpone', 'cancel'; an event
+   called off is marked, not taken away), and the notice's words go into the memo under the
+   announcement's. What the notice's own words would give as an event of its own is that event, and is
+   not put down twice. Applied again to the same list it changes nothing more.
+   list: [{ found, src }] of one account; notes: its posts, or the notices kept of them ({ id, at, text, urls, re }). */
+const WORSE = { change: 1, postpone: 2, cancel: 3 };
+const worse = (a, b) => ((WORSE[b] || 0) > (WORSE[a] || 0) ? b : a);
+export const NOTICE_WORDS = '【変更のお知らせ】';
+export const noticesOf = posts => (posts || []).filter(p => p && p.id && p.at && !p.sensitive && noticeIn(p.text, p.at)).map(p => ({ id: String(p.id), at: p.at, text: p.text, urls: p.urls || [], ...(p.re ? { re: String(p.re) } : {}) }));
+export function amended(list, notes) {
+  const all = noticesOf(notes).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  if (!all.length) return list || [];
+  const idOf = it => (/\/status\/(\d+)$/.exec(String(it.src.post || '')) || [])[1] || '';
+  let out = (list || []).filter(it => it && it.found && it.src).map(it => ({ found: { ...it.found }, src: { ...it.src } }));
+  for (const p of all) {
+    const n = noticeIn(p.text, p.at);
+    const others = out.filter(it => idOf(it) !== p.id);
+    let targets = p.re ? others.filter(it => idOf(it) === p.re) : [];
+    if (targets.length) {
+      const named = targets.filter(it => n.days.includes(it.found.day0 || it.found.date));
+      if (named.length) targets = named;
+    } else {
+      const before = others.filter(it => String(it.src.at) < String(p.at) && n.days.includes(it.found.day0 || it.found.date));
+      if (new Set(before.map(it => it.found.day0 || it.found.date)).size === 1) targets = before;
+    }
+    if (!targets.length) continue;
+    /* (several days of one post, and the notice names none of them: it is about them all, and says of none what changed) */
+    const one = new Set(targets.map(it => it.found.day0 || it.found.date)).size === 1;
+    for (const it of targets) {
+      const f = it.found, over = new Set(f.over || []);
+      if (one) {
+        for (const k of ['open', 'start']) if (n[k]) { f[k] = n[k]; over.add(k); }
+        if (n.turn) f.turn = n.turn;
+        if (n.venue) { f.venue = n.venue; f.pref = prefOfPlace(n.venue) || ''; over.add('venue'); }
+        if (n.to && n.to !== f.date) { f.day0 = f.day0 || f.date; f.date = n.to; if (f.until && f.until <= f.date) f.until = ''; }
+      }
+      if (over.size) f.over = [...over];
+      f.changed = worse(f.changed, n.kind);
+      it.src.note = wholeText(p.text, p.urls); it.src.noteAt = p.at;
+    }
+    out = others;
+  }
+  return out;
 }
 
 export const sortEvents = events => events.sort((a, b) =>
@@ -155,7 +214,7 @@ export function picturePosts(posts, handle, now = Date.now(), most = PICTURE_POS
 export { eventsInPicture };
 
 /* The rules of extract.mjs as a number: what was kept under older rules is not carried over. */
-export const RULES = 7;
+export const RULES = 8;
 /* The days gone by are kept, to be seen in the calendar (the owner asked for it, 2026-12-02: an event
    that is over is not taken away there). Not without end, on a device with little room: an account's
    announcements stay for a year after their day (PAST_DAYS: the app hands it to announcements and
@@ -215,7 +274,8 @@ export const showDay = (e, today) => (e.date < today ? today : e.date);
 
      edits   { [key]: { title?, date?, until?, open?, start?, venue?, pref?, memo?, hidden?, at } }
      key     '<post id>:<the day as it was read>' */
-export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + ':' + found.date;
+/* (`day0`: the day as it was first read, of an event that a notice moved to another day: amended) */
+export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + ':' + (found.day0 || found.date);
 /* (`end`: the time an event ends. No post is read for it: the reader writes it in.) */
 const FIELDS = ['title', 'date', 'until', 'open', 'start', 'end', 'venue', 'memo'];
 const DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/, KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
@@ -257,7 +317,7 @@ export function applyEdit(item, edits) {
    asked for them there, 2026-11-30). When several accounts announced it, each one's words under its name,
    with the link to its post. */
 export const PICTURE_WORDS = '【画像から読み取った文章】';
-const wordsOf = a => [a.text, a.read ? PICTURE_WORDS + '\n' + a.read : ''].filter(Boolean).join('\n\n');
+const wordsOf = a => [a.text, a.note ? NOTICE_WORDS + '\n' + a.note : '', a.read ? PICTURE_WORDS + '\n' + a.read : ''].filter(Boolean).join('\n\n');
 export function memoOf(e, nameOf = h => '@' + h) {
   if (typeof e.memo === 'string') return e.memo;
   const acts = (e.acts || []).filter(a => a.text || a.read);

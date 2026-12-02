@@ -12,7 +12,7 @@
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
 import { readAccount, ReadFailed, picture, portrait } from '../lib/readers.mjs';
-import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, editKey, trimPast, groupsOf, RULES, PAST_DAYS } from '../lib/merge.mjs';
+import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, editKey, trimPast, groupsOf, amended, noticesOf, RULES, PAST_DAYS } from '../lib/merge.mjs';
 import { PREPARATIONS, LARGER, prepare, mergeReadings, picturesSay, waysFor, enoughFor } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
@@ -33,6 +33,11 @@ const TTL = 30 * 60e3;           // an account read less than half an hour ago i
 const RETRY = 5 * 60e3;          // an account that could not be read is left alone for five minutes
 const PARALLEL = 2, GAP = 500;   // two at a time, half a second between two reads
 const PICTURES = 80;             // pictures whose letters are read in one visit, at most
+/* The posts whose pictures were read are remembered, so that a picture is read once (the owner,
+   2026-12-02: 「一度読み取り掲載したものは、更新の時、再度同じ投稿をこうしんしなくていい。かなり重くなる」).
+   Four thousand of them: with many favourites the four hundred of before were forgotten in turn, and
+   read again. */
+const SEEN_MOST = 4000;
 export const REMINDERS = 48;     // reminders the phone is asked to keep (an iPhone keeps 64 at most)
 const DAY = 86400e3, JST = 9 * 3600e3;
 export const QUERY = new URLSearchParams(location.search);
@@ -148,7 +153,8 @@ export function save() {
   store.set('agreed', S.agreed);
   store.set('accounts', S.accounts);
   for (const a of S.accounts) if (S.cache[key(a.h)]) store.set('cache/' + key(a.h), { ...S.cache[key(a.h)], list: packList(S.cache[key(a.h)].list) });
-  const newest = Object.entries(S.seen).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
+  /* (Which posts' pictures were read: kept long, so that none is read twice: SEEN_MOST.) */
+  const newest = Object.entries(S.seen).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, SEEN_MOST);
   store.set('seen', Object.fromEntries(newest.map(([id, k]) => [id, { ...k, items: packList(k.items) }])));
   /* A correction is kept for two hundred days: its event is long over by then. So are the calendar marks. */
   /* (And as long as its event is kept for the calendar: a correction, or an event put away, must not
@@ -493,7 +499,9 @@ export async function read(hdl) {
   const now = Date.now();
   const had = S.cache[key(hdl)];
   const old = had && had.v === RULES ? had : null;
-  const r = await readAccount(hdl, { pages: old && old.at ? 1 : FIRST_PAGES });
+  /* (everything anew, asked for in the settings: as far back as a first read, and every picture again) */
+  const all = anew.delete(key(hdl));
+  const r = await readAccount(hdl, { pages: !all && old && old.at ? 1 : FIRST_PAGES });
   const got = !r.unread && !r.locked;
   /* Posts that talk about an event but name no day in words: what their pictures say. A picture read
      before is not read again; the others wait their turn (pictures()). */
@@ -501,7 +509,11 @@ export async function read(hdl) {
   /* (A picture read before the words read off it were kept with its events is read once more: the
      memo of its events needs them.) */
   const whole = k => !(k.items || []).some(it => it && it.src && it.src.read == null);
-  const known = p => { const k = S.seen[p.id]; return k && k.v === RULES && whole(k) && (!k.failed || now - k.at < DAY) ? k : null; };
+  /* A post whose picture was read is not read again, whatever has changed in the rules since (the owner,
+     2026-12-02: reading the same posts' pictures at every update made the app heavy; only what was not
+     read yet is read). A picture that could not be had is tried again a day later. Everything is read
+     again only when the reader asks for it (the settings' 「全更新」). */
+  const known = p => { const k = all ? null : S.seen[p.id]; return k && whole(k) && (!k.failed || now - k.at < DAY) ? k : null; };
   /* (The days gone by are kept for the calendar, a year of them: lib/merge.mjs PAST_DAYS.) */
   const fresh = got ? [...announcements(r.posts, r.h, now, PAST_DAYS), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
   return {
@@ -511,17 +523,30 @@ export async function read(hdl) {
     /* (the accounts its posts point to: the ones kept stay when this answer told none) */
     near: Array.isArray(r.near) && r.near.length ? r.near : (had && had.near) || [],
     at: got ? now : (old && old.at) || 0, tried: now,
-    /* An announcement that has moved down the account's page since it was read stays until its day is over. */
-    list: got ? trimPast(carryOver(old && old.list, fresh, r.posts, now, PAST_DAYS), todayIso()) : (old && old.list) || [],
+    /* An announcement that has moved down the account's page since it was read stays until its day is over.
+       A notice among the posts (a change, a day put off, an event called off) changes the event it is
+       about (lib/merge.mjs amended); the notices are kept, for what a picture adds later. */
+    list: got ? amended(trimPast(carryOver(old && old.list, fresh, r.posts, now, PAST_DAYS), todayIso()), r.posts) : (old && old.list) || [],
+    notes: got ? noticesOf(r.posts) : (old && old.notes) || [],
     state: r.locked ? 'locked' : r.unread ? 'unread' : '',
     pending: got ? ask.filter(p => !known(p)).map(p => ({ id: p.id, at: p.at, text: p.text, pics: p.pics.slice(0, 2) })) : (old && old.pending) || [],
   };
 }
-const intoCache = hdl => items => { const c = S.cache[key(hdl)]; if (c) c.list = [...c.list, ...items]; };
+const intoCache = hdl => items => { const c = S.cache[key(hdl)]; if (c) c.list = amended([...c.list, ...items], c.notes); };
+/* Everything anew (the owner asked for it, 2026-12-02: a button in the settings, 「全更新」: 「そのボタン
+   押すと全て改めて更新するようにして」): every favourite is read now, as far back as a first read, and
+   the pictures of its posts are read again, also those read before. What is kept stays until it is read. */
+const anew = new Set();
+export function refreshAnew() {
+  if (DEMO || !S.agreed) return;
+  if (!S.online) return hooks.status();
+  for (const a of S.accounts) if (!a.own) { anew.add(key(a.h)); const c = S.cache[key(a.h)]; if (c) c.tried = 0; }
+  refresh(true);
+}
 export function keep(entry) {
   const a = S.accounts.find(x => key(x.h) === key(entry.h));
   if (a) { a.h = entry.h; if (entry.name) a.name = entry.name; }
-  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], face: portrait(entry.face),
+  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], notes: entry.notes || [], face: portrait(entry.face),
     about: aboutOf(entry.about != null ? entry.about : (S.cache[key(entry.h)] || {}).about),
     near: nearOf(entry.near != null ? entry.near : (S.cache[key(entry.h)] || {}).near) };
   pictures(entry.h, entry.pending, intoCache(entry.h));

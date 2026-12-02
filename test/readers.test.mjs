@@ -290,6 +290,15 @@ test('the accounts an account\'s posts point to come with its posts: whose posts
      Whose post it quoted is told too, with its name and its own words (the members of a group quote one another). */
   assert.deepEqual(r.near, [{ h: 'Group_A', name: 'グループA【公式】', about: '5人組', n: 2 }, { h: 'Taro_A', name: '太郎｜グループA', about: '', n: 2 }, { h: 'venue_x', name: '', about: '', n: 1 }, { h: 'Jiro_A', name: '次郎｜グループA', about: '黄色担当', n: 1 }]);
   assert.deepEqual(r.posts.map(p => p.id), ['9204', '9205', '9207', '9208']);                    // a post passed on is no post of the account's own, as before; one that quotes is
+  /* Which of its own posts a post quotes is told (a notice about an event is written so); a post of somebody else's is none. */
+  assert.deepEqual(r.posts.map(p => p.re || ''), ['', '', '', '9204']);
+  /* Its own post that it quotes comes whole with the answer: when it is not among the posts asked for
+     (it has moved down the account's page), it is read as one of the account's posts all the same. */
+  const old = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [
+    fxPost('9301', '【開演時間変更のお知らせ】開演 18:30 に変更となりました', { quote: { id: '9100', text: '12/5(土) サンプルフェス\n新宿BLAZE\nSTART 18:00', created_timestamp: 1795000000, author: { screen_name: 'Sample_Idol', name: 'ほしぞらパレット' } } }),
+  ], cursor: {} }) });
+  const q = await readAccount('sample_idol', { fetch: old });
+  assert.deepEqual(q.posts.map(p => [p.id, p.re || '', p.text.slice(0, 12), p.at.slice(0, 4)]), [['9301', '9100', '【開演時間変更のお知らせ', '2026'], ['9100', '', '12/5(土) サンプル', '2026']]);
   /* vxTwitter's answer does not tell them; nor does the account's own page. */
   const vx = standIn({ 'https://api.vxtwitter.com/hoshi_group': json(200, { screen_name: 'hoshi_group', name: 'ほしぐみ', latest_tweets: [{ tweetID: '8002', user_screen_name: 'hoshi_group', user_name: 'ほしぐみ', text: '12月13日(日) 定期公演', date_epoch: 1795860000 }] }) });
   assert.equal((await readAccount('hoshi_group', { fetch: vx })).near, null);

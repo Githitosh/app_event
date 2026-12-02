@@ -56,7 +56,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const m = /^\/2\/profile\/([^/]+)\/statuses$/.exec(url.pathname);
     if (url.host === 'api.fxtwitter.com' && m && POSTS[m[1]]) {
       const h = m[1];
-      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h], ...(FACES[h] ? { avatar_url: FACES[h] } : {}), ...(ABOUT[h] != null ? { description: ABOUT[h] } : {}) }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
+      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h], ...(FACES[h] ? { avatar_url: FACES[h] } : {}), ...(ABOUT[h] != null ? { description: ABOUT[h] } : {}) }, created_timestamp: Date.parse(p.at) / 1000, text: p.text,
+        /* (its own earlier post that it quotes, whole, as FxTwitter tells it) */
+        ...(p.quote ? { quote: (q => ({ id: q.id, text: q.text, created_timestamp: Date.parse(q.at) / 1000, author: { screen_name: h, name: NAMES[h] } }))(POSTS[h].find(x => x.id === p.quote)) } : {}) }));
       if (!url.searchParams.get('cursor')) for (const p of REPOSTS[h] || []) results.push({ id: p.id, author: { screen_name: p.who, name: p.name, description: p.about }, reposted_by: { screen_name: h, name: NAMES[h] }, created_timestamp: Date.parse('2026-11-30T03:00:00Z') / 1000, text: p.text });
       return route.fulfill({ json: { code: 200, results, cursor: { bottom: 'older' } }, headers: cors });
     }
@@ -2019,6 +2021,38 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click(row('sample_idol') + ' .move.top');
     await page.click('.rowbtns .sort');
     assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count()], [['ほしぞらパレット', '森野さんぷる'], 0]);
+  });
+
+  await step('a notice that quotes an announcement changes its event; the settings read everything anew', async () => {
+    const ev = '#main details.ev:has(h3:text-is("ほしぞらの夜"))';
+    const seen = async () => [(await text(ev + ' .time')).replace(/\s+/g, ''), await page.locator(ev + ' .tags .note-change').allInnerTexts()];
+    const again = async () => { await go('#/favs'); await page.clock.fastForward(20e3); await page.click('.rowbtns button:has-text("すべて更新")'); await page.waitForFunction(() => !document.querySelector('#reload.spin')); await go('#/calendar?d=2026-12-23'); await page.waitForSelector(ev); };
+    await go('#/calendar?d=2026-12-23');
+    assert.deepEqual(await seen(), ['19:00開始', []]);
+    /* The account says, quoting its announcement of the concert, that it begins later (the owner asked
+       for such notices to be followed, 2026-12-02): the event has the new times, is marked, and has
+       the notice's words under the announcement's in its memo. */
+    POSTS.sample_idol.push({ id: '1090', at: '2026-12-08T01:00:00Z', text: '【開演時間変更のお知らせ】\n開場 19:00 / 開演 19:30 に変更となりました。', quote: '1002' });
+    await again();
+    assert.deepEqual(await seen(), ['19:30開始', ['変更あり']]);
+    await page.click(ev + ' summary');
+    assert.match(await text('details.ev[open] .memo .text'), /開場 18:30 \/ 開演 19:00[\s\S]*【変更のお知らせ】\n【開演時間変更のお知らせ】\n開場 19:00 \/ 開演 19:30 に変更となりました。/);
+    await shot('21-notice');
+    /* The notice taken back on X: the event is as its announcement says again. */
+    POSTS.sample_idol.pop();
+    await again();
+    assert.deepEqual(await seen(), ['19:00開始', []]);
+    /* The settings have a button that reads everything anew (the owner asked for it, 2026-12-02): every
+       favourite of X now, though it was read a moment ago, and as far back as a first read. */
+    await go('#/settings');
+    if (!await page.locator('#set-data[open]').count()) await page.click('#set-data > summary');
+    assert.equal(await text('#set-data #anew'), '全更新');
+    const asked = net.asked.length;
+    await page.click('#set-data #anew');
+    await page.waitForFunction(() => document.querySelector('#reload.spin'));
+    await page.waitForFunction(() => !document.querySelector('#reload.spin'));
+    const count = h => net.asked.slice(asked).filter(a => a === `api.fxtwitter.com/2/profile/${h}/statuses`).length;
+    assert.deepEqual([count('sample_idol'), count('sample_actor')], [2, 2]);
   });
 
   await step("where an account is added: a word is looked for among what the device knows, and a favourite is chosen to see who goes with it, each with a button that adds it", async () => {

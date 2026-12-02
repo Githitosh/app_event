@@ -62,6 +62,15 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   is better than a wrong one (seen on a real post: two days, a flyer for each). What was added is
   marked on the row (「時刻などは画像から」, until the row is corrected by hand), and the words it was
   read from stand under the post's in the memo, short. The terms' risk about misreading says so.
+- A picture is read once (the owner, 2026-12-02: 「一度読み取り掲載したものは、更新の時、再度同じ投稿を
+  こうしんしなくていい。かなり重くなる。未掲載のものだけ更新するようにして」). Which posts' pictures
+  were read is remembered (`S.seen`, four thousand posts), and an update reads only the pictures of
+  posts that were not read yet: also after the rules have changed (`RULES`: what was kept of an
+  account's words is read anew then, its pictures are not). A picture that could not be had is tried
+  again a day later. Everything is read again only when the reader asks for it: the settings have the
+  button 「全更新」 (the owner asked for it the same day: 「設定のところに、全更新ボタン作って。そのボタン
+  押すと全て改めて更新するようにして」; `refreshAnew` in `src/app/core.mjs`): every favourite now, as far
+  back as a first read, and every picture again. Do not make an update read pictures again by itself.
 - A flyer's letters are white on photographs and colours, and the three ways a picture was made ready
   read next to nothing of them (seen on real flyers). A fourth way keeps the white letters alone, as
   ink on white, and is read twice as large (`bright`, `LARGER`). A post that names its day is read in
@@ -551,6 +560,29 @@ What the app has beside these stays (the owner, 2026-11-30: "the calendar and th
 are"): the month calendar with its holidays, a holiday named beside an event's day, the two languages,
 the marks that an event was handed to a calendar (and has changed since, or waits to be handed over),
 reminders, the backup and the calendar file of every event (in the settings).
+
+## A notice changes the event it is about
+
+The owner asked for it (2026-12-02: 「変更のお知らせなどあれば、その投稿から対応させて修正かけて」). A post
+that says that something of an event has changed, that it is put off or called off (`noticeIn` in
+`src/lib/extract.mjs`: 変更, 訂正, 正しくは, 延期, 振替, 中止) changes the event it is about (`amended` in
+`src/lib/merge.mjs`). Seen on real posts: such a notice quotes the announcement.
+
+- Whose it is: the events of the account's own post that it quotes or answers (`re` on a post:
+  `src/lib/readers.mjs`; the post quoted comes whole with the same answer and is read as one of the account's
+  posts, also when it has moved down the account's page); of several days of that post, the one the
+  notice names. With no such post: the account's event on the day the notice names, announced before
+  it, when there is one such day. Else nobody's, and nothing changes.
+- What it changes is only what it says: the times with their words (a time with no word is none), the
+  act's own time (🎤, 出番), the place an event is moved to (会場が…に変更), the day it is moved to
+  (正しくは…, …に延期, 振替公演：…; a day on a line about tickets is none). What it changed has the last
+  word over the other announcements of the event; what the reader corrected by hand has the last word
+  over it. An event moved to another day keeps the reader's corrections (`day0`: the day as first read).
+- The event is marked (「変更あり」, 「延期」, 「中止」: `changed`), and the notice's words stand under
+  the announcement's in the memo (【変更のお知らせ】). An event called off is marked, not taken away:
+  the reader puts it away.
+- The notices of an account are kept with what was read of it (`notes`), for what a picture adds later.
+- The terms' risks name it (a notice not followed, followed for another event, misread).
 
 ## Events are read here
 
