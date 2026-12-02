@@ -6,7 +6,7 @@
    that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
    the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
    the post's picture is not shown. */
-import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, UP, TOP, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
+import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, UP, TOP, LINES, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
   key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, listedNow, inOrder, moveAccount, lookFurther, foundFor, relatedOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
@@ -1061,17 +1061,24 @@ export function favs() {
   };
   return [
     h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num', text: String(S.accounts.length) }))),
+    /* The way to add an account, and the button that puts the favourites in order, stand at the top,
+       above the groups (the owner asked for it, 2026-12-02: at the foot they went down as the
+       favourites grew, and had to be scrolled to). The button for the order is a small one with three
+       lines and no word (the owner: 「三のような、線を3本かいた小さいボタンをつけるだけでいい」); its
+       name is said to a screen reader. */
+    h('div', { class: 'favtop' },
+      h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
+      S.accounts.length > 1 && !DEMO ? h('button', { class: 'icon-btn sort', type: 'button', 'aria-pressed': String(sorting), 'aria-label': t(sorting ? 'favs.sort.done' : 'favs.sort'), title: t(sorting ? 'favs.sort.done' : 'favs.sort'),
+        onclick: () => { sorting = !sorting; hooks.route(true); } }, icon(LINES)) : null),
     S.accounts.length ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
     lists.groups.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.groupsTitle') })) : null,
     lists.groups.length ? h('div', { class: 'box grouplist' }, lists.groups.map(row)) : null,
     lists.groups.length && lists.favs.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.accountsTitle') })) : null,
     lists.favs.length ? h('div', { class: 'box favlist', style: lists.groups.length ? null : 'margin-top:16px' }, lists.favs.map(row)) : null,
-    h('div', { class: 'rowbtns' },
-      h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
-      ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
-      ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null,
-      S.accounts.length && !DEMO ? h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null,
-      S.accounts.length > 1 && !DEMO ? h('button', { class: 'btn sort' + (sorting ? '' : ' ghost'), type: 'button', 'aria-pressed': String(sorting), onclick: () => { sorting = !sorting; hooks.route(true); }, text: t(sorting ? 'favs.sort.done' : 'favs.sort') }) : null),
+    S.accounts.length && !DEMO ? h('div', { class: 'rowbtns' },
+      ofX.length ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
+      ofX.length ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null,
+      h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') })) : null,
   ];
 }
 

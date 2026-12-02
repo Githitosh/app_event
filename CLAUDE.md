@@ -425,10 +425,15 @@ it, 2026-12-02: 「グループと分けて表示して、お気に入りは表�
 groups' own accounts (an account another favourite is a member of) stand in one box, under the heading
 「グループ」, and the accounts in a second one under it, under the heading 「アカウント」: the groups above
 (the owner, the same day: 「お気に入りは、グループを上にして」); with no group there is one list and no
-heading (`listed` in `src/lib/groups.mjs`). 「並べ替え」 at the foot
+heading (`listed` in `src/lib/groups.mjs`). At the top of that screen, above the groups, stand the way
+to add an account (「＋ アカウントを追加」) and, beside it, a small button with three lines and no word
+(the owner asked for it, 2026-12-02: 「アカウントを追加のボタンは、お気に入りグループタブの上において。
+増えると下に行ってスクロールする必要が出る並べ替えのボタンも、上において。三のような、線を3本かいた
+小さいボタンをつけるだけでいい」; before, both stood at the foot, under the lists: do not put them back
+there). That small button (「並べ替え」 to a screen reader)
 turns the rows into rows to be put in order: each has three buttons in the place of its others (to the
 top, up, down), is no way to the account's screen, and moves among its like (`moved`; `moveAccount` in
-`src/app/core.mjs`); 「完了」 turns them back, and so does opening another screen. They are buttons, not
+`src/app/core.mjs`); pressed again (「完了」 to a screen reader; it is shown as pressed meanwhile) it turns them back, and so does opening another screen. They are buttons, not
 a drag: they are sure to work on any phone and with the keys; a row that was moved stays under the
 finger where the page can follow it. The order is the order the favourites are kept in (`S.accounts`; a
 backup keeps it). It says who stands first where several favourites stand together (`inOrder` in

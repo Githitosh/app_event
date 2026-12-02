@@ -22,6 +22,7 @@ export const CHEV = 'M6 9l6 6 6-6';
 export const LEFT = 'M15 6l-6 6 6 6';
 export const UP = 'M6 15l6-6 6 6';
 export const TOP = 'M6 5h12M6 18l6-6 6 6';
+export const LINES = 'M5 7h14M5 12h14M5 17h14';
 export const RIGHT = 'M9 6l6 6-6 6';
 export const CROSS = 'M6 6l12 12M18 6L6 18';
 export const PEN = 'M4 20h4L19.5 8.5l-4-4L4 16v4zM13.5 6.5l4 4';
