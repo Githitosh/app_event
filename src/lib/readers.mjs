@@ -23,8 +23,8 @@
 
    So do the accounts an account's posts point to (`near`; the owner asked for it the same day: a
    favourite's group and that group's members are shown to be added): the accounts whose posts it
-   reposted, with their names and their own words as the answer gives them, and the accounts its own
-   posts name (@name). They are told from the same answer; none of them is asked about.
+   reposted or quoted, with their names and their own words as the answer gives them, and the accounts
+   its own posts name (@name). They are told from the same answer; none of them is asked about.
 
    Reposts and replies to other people are left out. A reader that says "too many" rests ten minutes
    while the other goes on. What no reader answers is said to be unread, never made up. */
@@ -117,6 +117,8 @@ const TIMELINE = {
         if (to && !same(to, st.author.screen_name)) continue;
         seen.add(String(st.id));
         for (const m of String(st.text || '').matchAll(/(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{1,15})(?![A-Za-z0-9_])/g)) point(m[1]);
+        /* (a post it quoted: the members of a group quote one another, and their group) */
+        if (st.quote && st.quote.author) point(st.quote.author.screen_name, st.quote.author.name, st.quote.author.description);
         if (!face) face = portrait(st.author.avatar_url);
         if (about == null && typeof st.author.description === 'string') about = st.author.description;
         out.push(shape(st.id, st.author.screen_name, st.author.name,

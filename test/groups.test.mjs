@@ -151,14 +151,49 @@ test("who goes with a favourite, told from the accounts its posts point to: its 
   assert.deepEqual([kept.length, kept[0].name, [...kept[0].about].length, kept[0].n, kept[1], nearOf(null), nearOf('x')], [20, 'x y', 160, 1, { h: 'b', name: '', about: '', n: 3 }, [], []]);
 });
 
+test('a name written twice, in full and in short: the members carry the short one; a group that passes on nobody\'s posts has its members told from the other favourites\' posts', () => {
+  const G = { h: 'hoshi_info', name: 'ほしぞらパレット【ほしパレ】' };
+  /* A member's name carries the group's short name beside its own: nothing else says so here. */
+  assert.deepEqual(guessGroups([G, { h: 'sora_hp', name: 'そら【ほしパレ】' }, { h: 'umi_hp', name: 'うみ｜ほしパレ' }]), { sora_hp: 'hoshi_info', umi_hp: 'hoshi_info' });
+  /* Two members say nothing of each other. A short name of two letters is found in too many names; a
+     second name that is no short form of the first is somebody else's. */
+  assert.deepEqual(guessGroups([{ h: 'sora_hp', name: 'そら【ほしパレ】' }, { h: 'umi_hp', name: 'うみ【ほしパレ】' }]), {});
+  assert.deepEqual(guessGroups([{ h: 'g2', name: 'ほしぞらパレット【ほし】' }, { h: 'x', name: 'そら【ほし】' }]), {});
+  assert.deepEqual(guessGroups([{ h: 'g3', name: 'ほしぞらパレット【つきのひかり】' }, { h: 'x', name: 'そら【つきのひかり】' }]), {});
+  /* An account whose own name is one name written twice is nobody's member by it; and an account that
+     goes by the short name alone is no member either. */
+  assert.deepEqual(guessGroups([G, { h: 'fan', name: 'ほしパレ' }]), {});
+  assert.deepEqual(guessGroups([G, { h: 'staff', name: 'ほしぞらパレット【ほしパレ】スタッフ' }]), {});
+  /* The group's own account passes on nobody's posts. One member among the favourites quoted another
+     member; a favourite that has nothing to do with the group passed on a third member's post. */
+  const list = [{ ...G, shown: 'ほしぞらパレット【ほしパレ】', about: '5人組', near: [] },
+    { h: 'sora_hp', name: 'そら【ほしパレ】', shown: 'そら', group: 'hoshi_info', near: [{ h: 'umi_hp', name: 'うみ【ほしパレ】', about: '', n: 1 }, { h: 'hall_x', name: 'サンプルホール', about: '', n: 3 }] },
+    { h: 'other', name: 'べつのひと', shown: 'べつのひと', near: [{ h: 'riku_hp', name: 'りく【ほしパレ】', about: '', n: 2 }, { h: 'umi_hp', name: 'うみ【ほしパレ】', about: '', n: 1 }, { h: 'shop_x', name: 'ショップ', about: '', n: 5 }] }];
+  const told = h => relatedTo(list, h).map(x => `${x.h}${x.fav ? '' : '+'}:${x.as}=${x.name}`);
+  /* The group chosen: every account the device has seen that says it is of the group, and nobody else
+     from the others' posts. */
+  assert.deepEqual(told('hoshi_info'), ['umi_hp+:member=うみ【ほしパレ】', 'riku_hp+:member=りく【ほしパレ】', 'sora_hp:member=そら']);
+  /* A member chosen: its group, the group's members wherever they were seen, then what its own posts point to. */
+  assert.deepEqual(told('sora_hp'), ['hoshi_info:group=ほしぞらパレット【ほしパレ】', 'riku_hp+:member=りく【ほしパレ】', 'umi_hp+:member=うみ【ほしパレ】', 'hall_x+:near=サンプルホール']);
+  assert.deepEqual(told('other'), ['shop_x+:near=ショップ', 'riku_hp+:near=りく【ほしパレ】', 'umi_hp+:near=うみ【ほしパレ】']);
+  /* The group's name typed, in short or in full: its members, all of them at once. */
+  const found = words => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.as ? ':' + x.as : ''}`);
+  assert.deepEqual([found('ほしパレ'), found('ほしぞらパレット'), found('そら')],
+    [['hoshi_info', 'sora_hp', 'umi_hp+:member', 'riku_hp+:member'], ['hoshi_info', 'sora_hp', 'umi_hp+:member', 'riku_hp+:member'], ['sora_hp', 'riku_hp+:member', 'umi_hp+:member']]);
+});
+
 test('a word is looked for among what the device knows: the favourites, and the accounts their own words name', () => {
-  const told = (words, list = KNOWN) => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.from ? '<' + x.from : ''}${x.name ? '=' + x.name : ''}`);
+  const told = (words, list = KNOWN) => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.as ? ':' + x.as : ''}${x.from ? '<' + x.from : ''}${x.name ? '=' + x.name : ''}`);
   /* The accounts a favourite's posts point to are found by their names on X, their @names and their own words. */
   const near = [{ h: 'hanako', name: '花子', shown: '花子', about: 'よろしく @taro_a', near: [{ h: 'Group_A_Info', name: 'グループA【公式】', about: '5人組のユニット', n: 6 }, { h: 'Taro_A', name: '太郎｜グループA', about: '', n: 3 }] }];
   assert.deepEqual([told('公式', near), told('ユニット', near), told('taro', near), told('グループA 太郎', near), told('花子', near)],
-    [['Group_A_Info+=グループA【公式】'], ['Group_A_Info+=グループA【公式】'], ['hanako', 'Taro_A+<hanako=太郎｜グループA'], ['Taro_A+=太郎｜グループA'], ['hanako']]);
-  /* A favourite is found by its name on X, the name the reader gave it, its @name, its own words, or its group's name. */
-  assert.deepEqual([told('グループA'), told('はな'), told('ＧＲＯＵＰ_a'), told('よろしく'), told('じぶんの会')], [['Group_A', 'm1', 'unit_b+<m1'], ['m1'], ['Group_A', 'm1', 'unit_b+<m1'], ['solo', 'friend_x+<solo'], ['me_g', 'm9']]);
+    [['Group_A_Info+=グループA【公式】'], ['Group_A_Info+=グループA【公式】'], ['hanako', 'Taro_A+<hanako=太郎｜グループA'], ['Taro_A+=太郎｜グループA'], ['hanako', 'Taro_A+:group=太郎｜グループA']]);   // (a favourite found by its name brings who goes with it: below)
+  /* A favourite is found by its name on X, the name the reader gave it, its @name, its own words, or its group's name.
+     Found by its name, it brings who goes with it (the owner asked for it, 2026-12-02: a group's name typed
+     lists the group's members, all at once): its group's members, told as members, before the rest. Found
+     by its own words only, it brings nobody. */
+  const M = ['m2+:member', 'm3+:member', 'staff_a+:member'];
+  assert.deepEqual([told('グループA'), told('はな'), told('ＧＲＯＵＰ_a'), told('よろしく'), told('じぶんの会')], [['Group_A', 'm1', ...M, 'unit_b+<m1'], ['m1', ...M], ['Group_A', 'm1', ...M, 'unit_b+<m1'], ['solo', 'friend_x+<solo'], ['me_g', 'm9']]);
   /* An account that is no favourite yet is found by its @name in a favourite's words, alone; or, when no @name says the word, with the others those words name. */
   assert.deepEqual([told('@m2'), told('unit'), told('スタッフ'), told('姉妹')], [['Group_A', 'm2+<Group_A'], ['m1', 'unit_b+<m1'], ['Group_A', 'm2+<Group_A', 'm3+<Group_A', 'staff_a+<Group_A'], ['m1', 'unit_b+<m1']]);
   /* Every word typed is to be said; nothing typed, nothing found. Nothing is found in an account that is not X's but its names. */

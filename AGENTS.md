@@ -433,7 +433,7 @@ The accounts a favourite's posts point to are listed there too (the owner asked 
 「お気に入りから選択して、そのアカウントが所属しているグループユニットのアカウントやそのユニットのメンバーの
 アカウントを表示し、その表示されたアカウントの横に追加ボタンを作って簡単に追加できるようにして」; few
 profiles name accounts with an @, and little was listed). The answer that brings an account's posts also
-tells whose posts it passed on (reposts: their author's @name, name and profile words) and whom its own
+tells whose posts it passed on or quoted (their author's @name, name and profile words) and whom its own
 posts name with an @: `near` in `src/lib/readers.mjs` (FxTwitter's answer only; the same answers as before,
 nothing more is asked, and no account is read for it). It is kept with what was read of the account
 (`nearOf` in `src/lib/groups.mjs`: twenty accounts at most, a name and a little of the words of each; not in
@@ -447,6 +447,34 @@ typed in the first field is looked for among these accounts too (`findAccounts`)
 still read only when the reader adds it. The terms' risk (9) says that an account may be listed that has
 nothing to do with the favourite, or be told wrongly as its group or a member; the privacy policy names
 these accounts' names and profile words among what is kept.
+
+A group's members, all at once, and X's own search for the account (the owner asked for it, 2026-12-02,
+with a picture of a real group: 「xから探すはお気に入りでも実行できるようにして。検索ヒットしなかった時も。
+そのアカウント名を検索してユーザー検索できるようにして」, 「グループ名を検索した時、そのグループに所属して
+いるメンバ全員を検索ヒットさせ表示して…複数同時に表示させて。クリックしていき、追加をサクサクできるように
+して」, 「メンバーがうまく表示できない時があるので、xから検索を押すと、現在検索しているアカウントをxで検索して
+ユーザー表示しているところに飛ぶ」). That group's own account passes on nobody's posts and names nobody,
+so nothing was listed for it. What was done, with what the device has and nothing more asked:
+
+- A member is told by its name too when the group's name is one name written twice, in full and in short
+  (「ほしぞらパレット【ほしパレ】」): the members carry the short one beside their own (「そら【ほしパレ】」;
+  `goesBy` in `src/lib/groups.mjs`: the short one has three letters at least, begins as the full one does and
+  has its letters in the full one's order). The favourites' groups are set by themselves by this rule too.
+- Whoever, in the posts of any other favourite, says it is of the favourite chosen or of its group is
+  listed as a member (`relatedTo`): the members pass on and quote one another's posts.
+- A favourite's name typed in the first field (its name on X, the name the reader gave it, its @name)
+  brings who goes with it: its group's account and that group's members, before the rest (`findAccounts`;
+  a favourite found by its own words only brings nobody).
+- The list keeps its rows where they are while it is added from (`taken.order` in `src/app/views.mjs`): a row
+  must not move under the finger; what is found meanwhile comes after them, until the list is opened anew.
+- 「X からさがす ↗」, with a favourite chosen and nothing typed, opens X's own search for that account's
+  name on X, where X lists the accounts it finds (`f=user`); the same button stands under what was listed
+  and under the line that says nothing was found, for the word or the account that was looked for. It is
+  a link, as before: the app asks nobody to search.
+
+Who is listed is still only who the device has seen: a member that neither the group nor a favourite has
+passed on, quoted or named is not known, and X's own list of whom an account follows is not read (that
+would be another way of reading: the owner's decision). The button to X is the way then; the README says so.
 
 An event has a time at which it ends (the owner asked for it, 2026-12-02, with the words above: a start
 time and an end time). It is written in by hand: in an event of the reader's own, and as a correction of

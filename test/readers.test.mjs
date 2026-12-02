@@ -282,11 +282,14 @@ test('the accounts an account\'s posts point to come with its posts: whose posts
     fxPost('9204', '12/5(土) サンプルフェス\n新宿BLAZE\nw/ @Taro_A @venue_x、連絡は mail@example.com まで'),
     fxPost('9205', '自分のこと @sample_idol も書く'),
     fxPost('9206', 'よその人への返事 @someone', { replying_to: { screen_name: 'someone' } }),
+    fxPost('9207', 'メンバーの投稿を引用', { quote: { id: '9300', text: 'きょうのライブ', author: { screen_name: 'Jiro_A', name: '次郎｜グループA', description: '黄色担当' } } }),
+    fxPost('9208', '自分の投稿を引用', { quote: { id: '9204', text: '…', author: { screen_name: 'Sample_Idol', name: 'ほしぞらパレット' } } }),
   ], cursor: {} }) });
   const r = await readAccount('sample_idol', { fetch: fx });
-  /* The most pointed to first; each once, whatever its letters' case; never the account itself; a reply to somebody else is no post of its own. */
-  assert.deepEqual(r.near, [{ h: 'Group_A', name: 'グループA【公式】', about: '5人組', n: 2 }, { h: 'Taro_A', name: '太郎｜グループA', about: '', n: 2 }, { h: 'venue_x', name: '', about: '', n: 1 }]);
-  assert.deepEqual(r.posts.map(p => p.id), ['9204', '9205']);                                    // a post passed on is no post of the account's own, as before
+  /* The most pointed to first; each once, whatever its letters' case; never the account itself; a reply to somebody else is no post of its own.
+     Whose post it quoted is told too, with its name and its own words (the members of a group quote one another). */
+  assert.deepEqual(r.near, [{ h: 'Group_A', name: 'グループA【公式】', about: '5人組', n: 2 }, { h: 'Taro_A', name: '太郎｜グループA', about: '', n: 2 }, { h: 'venue_x', name: '', about: '', n: 1 }, { h: 'Jiro_A', name: '次郎｜グループA', about: '黄色担当', n: 1 }]);
+  assert.deepEqual(r.posts.map(p => p.id), ['9204', '9205', '9207', '9208']);                    // a post passed on is no post of the account's own, as before; one that quotes is
   /* vxTwitter's answer does not tell them; nor does the account's own page. */
   const vx = standIn({ 'https://api.vxtwitter.com/hoshi_group': json(200, { screen_name: 'hoshi_group', name: 'ほしぐみ', latest_tweets: [{ tweetID: '8002', user_screen_name: 'hoshi_group', user_name: 'ほしぐみ', text: '12月13日(日) 定期公演', date_epoch: 1795860000 }] }) });
   assert.equal((await readAccount('hoshi_group', { fetch: vx })).near, null);

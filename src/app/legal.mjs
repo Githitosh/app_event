@@ -309,7 +309,7 @@ const privacy = {
       { h: '2. 端末の中に保存する情報', p: [
         '次の情報は、この端末（本アプリ専用の保存領域）に保存されます。',
         [
-          'お気に入りに登録した X のアカウント名と表示名、そのアカウントのアイコン（プロフィール画像）を小さくしたもの、そのアカウントのプロフィールの文章（グループとメンバーを見分けるために使います）、そのアカウントの投稿に出てくるほかの X のアカウント（リポストされた投稿の投稿者、投稿の中に @ で書かれたアカウント）のアカウント名・表示名・プロフィールの文章の一部（追加の候補として表示するために使います）、グループの設定、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
+          'お気に入りに登録した X のアカウント名と表示名、そのアカウントのアイコン（プロフィール画像）を小さくしたもの、そのアカウントのプロフィールの文章（グループとメンバーを見分けるために使います）、そのアカウントの投稿に出てくるほかの X のアカウント（リポストまたは引用された投稿の投稿者、投稿の中に @ で書かれたアカウント）のアカウント名・表示名・プロフィールの文章の一部（追加の候補として表示するために使います）、グループの設定、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
           '手で直した内容、メモ、表示しないようにした予定、自分で追加した予定',
           '設定（言語、カレンダー、通知）、Googleカレンダーに追加した印',
@@ -367,7 +367,7 @@ const privacy = {
       { h: '2. What is kept on your device', p: [
         "The following is kept on this device (in the App's own storage).",
         [
-          'The names of the X accounts you keep as favorites, a small copy of each such account\'s icon (profile picture), the words of each such account\'s profile (used to tell a group and its members), the other X accounts that appear in each such account\'s posts (the authors of the posts it reposted, and the accounts its posts name with an @): their account names, their names and a part of their profiles\' words (used to show them as accounts you may add), your groups, and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
+          'The names of the X accounts you keep as favorites, a small copy of each such account\'s icon (profile picture), the words of each such account\'s profile (used to tell a group and its members), the other X accounts that appear in each such account\'s posts (the authors of the posts it reposted or quoted, and the accounts its posts name with an @): their account names, their names and a part of their profiles\' words (used to show them as accounts you may add), your groups, and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
           'Your corrections, your notes, the events you hid and the events you added yourself',
           'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',

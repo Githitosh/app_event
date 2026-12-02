@@ -1082,7 +1082,11 @@ export function account(hdl) {
    In the second field a favourite is chosen (the owner, the same day): its group and the group's
    accounts are listed, each with a button that adds it. An account listed is read when it is added,
    not before. */
-const taken = { at: '', h: new Set() };          // (the accounts added from the list that is on the screen)
+/* The list that is on the screen where an account is added: the accounts added from it (`h`), and the
+   order its rows stand in (`order`): a list that is added from, one row after another, keeps its rows
+   where they are (the owner, 2026-12-02: 「クリックしていき、追加をサクサクできるように」); what is found
+   while it is on the screen comes after them. */
+const taken = { at: '', h: new Set(), order: [] };
 export function add(params) {
   const q = params.get('q') || '', of = params.get('of') || '';
   /* A word, not a name: nothing in it is written as an account is (@name, an address), and some part of
@@ -1104,22 +1108,35 @@ export function add(params) {
       a ? h('span', { class: 'kept', text: t('add.kept') })
         : DEMO ? null : h('button', { class: 'btn small take', type: 'button', text: t('add.take'), 'aria-label': t('add.take') + ' @' + x.h, onclick: () => { taken.h.add(key(x.h)); register({ h: x.h, name: x.name || '' }); refresh(false); hooks.route(true); hooks.status(); } }));
   };
-  const rows = list => (list.length ? h('div', { class: 'box' }, list.slice(0, 60).map(rowOf)) : h('p', { class: 'msg', text: t('add.none') }));
+  const settled = list => {
+    const at = new Map(taken.order.map((k, i) => [k, i])), place = x => (at.has(key(x.h)) ? at.get(key(x.h)) : 1e9);
+    const out = list.map((x, i) => ({ x, i })).sort((a, b) => place(a.x) - place(b.x) || a.i - b.i).map(({ x }) => x);
+    taken.order = out.map(x => key(x.h));
+    return out;
+  };
+  const rows = list => (list.length ? h('div', { class: 'box' }, settled(list).slice(0, 60).map(rowOf)) : h('p', { class: 'msg', text: t('add.none') }));
   /* What is listed is what can be added: an account that is a favourite already is not (the owner,
      2026-12-02: 「お気に入りのものを表示しても意味ない」), but for the one that was added from the list
      just now, which stays, and says so. */
-  if (taken.at !== q + '|' + of) { taken.at = q + '|' + of; taken.h.clear(); }
+  /* (the same list drawn again, as when an account was added from it or a read came in: not opened anew) */
+  if (taken.at !== q + '|' + of || nav.lastHash !== location.hash) { taken.at = q + '|' + of; taken.h.clear(); taken.order = []; }
   const fresh = list => list.filter(x => !x.fav || taken.h.has(key(x.h)));
-  const found = words => { const hits = fresh(foundFor(words)); return [
-    h('div', { class: 'sec' }, h('h2', { text: t('add.found', words) }), h('span', { class: 'n num', text: t('add.many', hits.length) })), rows(hits)]; };
-  /* The button that hands the word to X's own search, in the browser: there from the start (the owner,
-     the same day: 「はじめからxから探すというボタンは表示しておいて」), and for the word that stands in
-     the field as it is typed. The app itself asks nobody to search (see above): what X finds is seen on
-     X, and the account is named here. */
-  const onXFor = words => 'https://x.com/search?' + (String(words || '').trim() ? 'q=' + encodeURIComponent(String(words).trim()) + '&' : '') + 'f=user';
-  const onX = h('a', { class: 'btn ghost onx', href: onXFor(q), target: '_blank', rel: 'noopener', text: t('add.onX') });
-  /* The favourites to choose among: all of them, or the ones the field's words are found in. */
+  /* The favourite chosen in the second field. */
   const chosen = S.accounts.find(a => key(a.h) === key(of)) || null;
+  /* The button that hands the word to X's own search, in the browser, where X lists the accounts it
+     finds: there from the start (the owner, 2026-12-02: 「はじめからxから探すというボタンは表示して
+     おいて」), for the word that stands in the field as it is typed; and, with a favourite chosen and
+     nothing typed, for that account's name on X (the owner, the same day: 「xから探すはお気に入りでも
+     実行できるようにして。検索ヒットしなかった時も」). The same button stands under what was found, and
+     under the line that says nothing was: who is not listed here is looked for there. The app itself asks
+     nobody to search (see above): what X finds is seen on X, and the account is named here. */
+  const onXFor = words => 'https://x.com/search?' + (String(words || '').trim() ? 'q=' + encodeURIComponent(String(words).trim()) + '&' : '') + 'f=user';
+  const onXLink = words => h('a', { class: 'btn ghost onx', href: onXFor(words), target: '_blank', rel: 'noopener', text: t('add.onX') });
+  const onXRow = words => h('div', { class: 'rowbtns onxrow' }, onXLink(words));
+  const xWord = chosen ? String((chosen.own ? shownName(chosen) : chosen.name || shownName(chosen)) || chosen.h) : '';
+  const onX = onXLink(q || xWord);
+  const found = words => { const hits = fresh(foundFor(words)); return [
+    h('div', { class: 'sec' }, h('h2', { text: t('add.found', words) }), h('span', { class: 'n num', text: t('add.many', hits.length) })), rows(hits), onXRow(words)]; };
   const pickBox = () => {
     const field = h('input', { class: 'favfind', type: 'search', name: 'fav', placeholder: t('add.fav'), 'aria-label': t('add.fav'), autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'search' });
     const chips = h('div', { class: 'chips favpick' });
@@ -1171,7 +1188,7 @@ export function add(params) {
         if (add.token === token) showOne(r);
       },
         /* (A name that is no account's may have been meant as a word: what the device knows of it is listed too.) */
-        e => { if (add.token === token) out.replaceChildren(h('p', { class: 'msg bad', text: why(e) }), ...(/@|https?:\/\//.test(q) ? [] : found(q))); });
+        e => { if (add.token === token) out.replaceChildren(h('p', { class: 'msg bad', text: why(e) }), ...(/@|https?:\/\//.test(q) ? [onXRow(q)] : found(q))); });
     }
   } else if (names.length > 1) {
     const fresh = names.filter(x => !has(x));
@@ -1183,12 +1200,12 @@ export function add(params) {
     out.replaceChildren(h('p', { class: 'msg bad', text: t('add.bad') }));
   } else if (chosen) {
     const list = fresh(relatedOf(chosen.h));
-    out.replaceChildren(h('div', { class: 'sec' }, h('h2', { text: t('add.related', shownName(chosen)) }), h('span', { class: 'n num', text: t('add.many', list.length) })), rows(list));
+    out.replaceChildren(h('div', { class: 'sec' }, h('h2', { text: t('add.related', shownName(chosen)) }), h('span', { class: 'n num', text: t('add.many', list.length) })), rows(list), onXRow(xWord));
   }
   return [
     h('section', { class: 'hero' }, h('h1', { text: t('add.title') }),
       h('p', { class: 'lead', text: t('add.lead') }),
-      askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go'), typed: v => { onX.href = onXFor(v); } }),
+      askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go'), typed: v => { onX.href = onXFor(String(v || '').trim() ? v : xWord); } }),
       h('div', { class: 'rowbtns onxrow' }, onX),
       h('p', { class: 'hint', text: t('add.hint') }),
       S.accounts.length ? pickBox() : null),

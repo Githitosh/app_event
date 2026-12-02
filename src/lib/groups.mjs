@@ -10,6 +10,8 @@
    An account X is taken for a member of the account Y when X says so and Y does not say as much of X:
 
      - X's name carries Y's whole name beside a name of its own: 「花子（グループA）」 beside 「グループA」;
+       and when Y's name is one name written twice, in full and in short (「ほしぞらパレット【ほしパレ】」),
+       X's name carries the short one beside a name of its own: 「そら【ほしパレ】」;
      - X's words name Y's account (@group_a), and are no list of accounts;
      - Y's words are a list of accounts (three or more), and X's account is in it: a group that names
        its members;
@@ -40,7 +42,24 @@ const SPACES = /[\s_.\-–—]+/g;
 const piecesOf = name => flat(name).replace(SIGNS, '\n').split('\n').map(p => p.replace(PLAIN, ' ').replace(SPACES, ' ').trim()).filter(Boolean);
 /* The name an account goes by, when its name is that and no more (a name in two pieces may be a
    member's: her own and her group's), three letters at least: shorter ones are found in too many words. */
-const wholeName = name => { const p = [...new Set(piecesOf(name))]; return p.length === 1 && [...p[0]].length >= 3 && !/^[\d ]+$/.test(p[0]) ? p[0] : ''; };
+const fits = p => [...p].length >= 3 && !/^[\d ]+$/.test(p);
+/* A name written twice, in full and in short, is one name too: 「ほしぞらパレット【ほしパレ】」 (the owner's
+   picture, 2026-12-02: the members of such a group carry the short one, 「そら【ほしパレ】」). The short
+   one begins as the full one does, and has its letters in the full one's order.
+   → { whole: the name the account goes by (the full one), tag: the short one, or '' } */
+const shortFor = (full, short) => {
+  const a = [...full.replace(/ /g, '')], b = [...short.replace(/ /g, '')];
+  if (b.length >= a.length || a[0] !== b[0]) return false;
+  let i = 0;
+  for (const c of a) if (c === b[i]) i++;
+  return i === b.length;
+};
+const goesBy = name => {
+  const p = [...new Set(piecesOf(name))];
+  if (p.length === 1) return { whole: fits(p[0]) ? p[0] : '', tag: '' };
+  if (p.length === 2) for (const [full, short] of [[p[0], p[1]], [p[1], p[0]]]) if (fits(full) && fits(short) && shortFor(full, short)) return { whole: full, tag: short };
+  return { whole: '', tag: '' };
+};
 /* A text as a name is looked for in it; and the name as it is looked for (written in the Latin alphabet
    it is a word of its own in the text). */
 const textOf = text => { const t = flat(text).replace(SIGNS, ' ').replace(SPACES, ' '); return { t, tight: t.replace(/ /g, '') }; };
@@ -52,7 +71,9 @@ const said = (text, seek) => !!seek && (seek.word ? seek.word.test(text.t) : tex
 /* How much X says that it is of Y (see the head of this file). */
 function says(x, y) {
   let n = 0;
-  if (y.whole && x.pieces.some(p => p !== y.whole) && said(x.nameText, y.seek)) n += 3;
+  /* (an account whose own name is one name written twice says nothing of a group by it) */
+  if (!x.tag && y.whole && x.pieces.some(p => p !== y.whole) && said(x.nameText, y.seek)) n += 3;
+  else if (!x.tag && y.tag && x.pieces.includes(y.tag) && x.pieces.some(p => p !== y.tag && p !== y.whole)) n += 3;
   if (x.named.has(y.k) && x.named.size < 3) n += 2;
   if (y.named.has(x.k) && y.named.size >= 3) n += 2;
   if (n && said(x.aboutText, y.seek)) n += 1;
@@ -61,9 +82,9 @@ function says(x, y) {
 
 /* An account as it is looked at here: its name in pieces, the accounts its own words name. */
 const seen = a => {
-  const name = String(a.name || ''), about = aboutOf(a.about), whole = wholeName(name), named = namedIn(about);
+  const name = String(a.name || ''), about = aboutOf(a.about), { whole, tag } = goesBy(name), named = namedIn(about);
   named.delete(low(a.h));
-  return { k: low(a.h), h: String(a.h), name, about, own: !!a.own, group: low(a.group), fixed: !!a.fixed, pieces: piecesOf(name), whole, named, nameText: textOf(name), aboutText: textOf(about), seek: seekOf(whole) };
+  return { k: low(a.h), h: String(a.h), name, about, own: !!a.own, group: low(a.group), fixed: !!a.fixed, pieces: piecesOf(name), whole, tag, named, nameText: textOf(name), aboutText: textOf(about), seek: seekOf(whole) };
 };
 /* X is of Y, and Y does not say as much of X. */
 const isOf = (x, y) => { const n = says(x, y); return n >= 2 && n > says(y, x); };
@@ -150,8 +171,10 @@ export function moved(accounts, h, how) {
      - the favourite's group and that group's members among the favourites;
      - the accounts its own words name (@name), and the ones its group's words name (a group names its
        members);
-     - the accounts its posts point to, and its group's posts: whose posts it reposted (their names and
-       their own words come with the answer), and whom its own posts name.
+     - the accounts its posts point to, and its group's posts: whose posts it reposted or quoted (their
+       names and their own words come with the answer), and whom its own posts name;
+     - and, in the posts of any other favourite, whoever says it is of the favourite or of its group (a
+       group's own account seldom passes on its members' posts: the members pass on one another's).
 
    Each is then told as the group ('group': the favourite says it is of it, by the rules at the head of
    this file), as a member ('member': it says it is of the favourite, or of the favourite's group), or as
@@ -200,6 +223,26 @@ export function relatedTo(accounts, h) {
   const groups = main ? [seen(main)] : could.length && (could.length === 1 || could[0].n > could[1].n) ? [could[0].y] : [];
   /* (a member: whoever says it is of the favourite itself, or of the favourite's group) */
   const lead = [mine, ...groups];
+  /* In the posts of the other favourites: whoever says it is of the favourite, or of its group. */
+  const far = new Map();
+  for (const a of list) {
+    if (a === me || a === group || a.own) continue;
+    for (const x of nearOf(a.near)) {
+      const k = low(x.h);
+      if (k === mine.k || by.has(k) || known.has(k)) continue;
+      const c = far.get(k) || { h: x.h, name: '', about: '', n: 0 };
+      c.n += x.n;
+      if (!c.name && x.name) c.name = x.name;
+      if (!c.about && x.about) c.about = x.about;
+      far.set(k, c);
+    }
+  }
+  for (const [k, c] of far) {
+    const y = seen(c);
+    if (!lead.some(g => isOf(y, g))) continue;
+    meet(c.h, c.name, c.about, 'near', '', c.n);
+    looked.set(k, y);
+  }
   const out = [];
   for (const [k, x] of known) {
     const y = looked.get(k);
@@ -217,31 +260,47 @@ export function relatedTo(accounts, h) {
    @names, own words or group's name say every word typed; and the accounts a favourite's own words
    name: the ones whose @name says it, or, when none does, the ones named by words that say it; and the
    accounts a favourite's posts point to, by their names on X, their @names and their own words.
-   accounts: [{ h, name, shown, about, group, own, near }] → [{ h, name, fav, from }], the favourites first. */
+   A favourite found by its name (its name on X, the name the reader gave it, its @name) brings who
+   goes with it (the owner, the same day: a group's name typed lists the group's members, all of them
+   at once, to be added one after another): its group's account and that group's members, as
+   `relatedTo` tells them (`as`: 'group' or 'member').
+   accounts: [{ h, name, shown, about, group, own, near }] → [{ h, name, fav, from, as }]: the favourites
+   first, then the groups and the members, then the rest. */
+const WITH_MOST = 10;                            // (a word that so many favourites say is no group's name)
 export function findAccounts(accounts, words) {
   const terms = flat(words).replace(SIGNS, ' ').split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a]));
   const said = text => terms.every(x => text.includes(x));
   const nameOf = a => (a ? [a.shown, a.name].filter(Boolean).join(' ') : '');
-  const out = [], seen = new Set(list.map(a => low(a.h)));
-  for (const a of list) if (said(flat([nameOf(a), a.own ? '' : a.h, a.own ? '' : aboutOf(a.about), nameOf(by.get(low(a.group)))].join(' ')))) out.push({ h: a.h, name: '', fav: true, from: '' });
+  const favs = [], rest = [], had = new Set(list.map(a => low(a.h))), called = [];
+  for (const a of list) {
+    if (!said(flat([nameOf(a), a.own ? '' : a.h, a.own ? '' : aboutOf(a.about), nameOf(by.get(low(a.group)))].join(' ')))) continue;
+    favs.push({ h: a.h, name: '', fav: true, from: '', as: '' });
+    if (said(flat([nameOf(a), a.own ? '' : a.h].join(' ')))) called.push(a);
+  }
+  /* Who goes with the favourites the word is a name of: its group, and that group's members. */
+  const role = new Map();
+  if (called.length <= WITH_MOST) for (const f of called) for (const x of relatedTo(list, f.h)) if (!x.fav && (x.as === 'group' || x.as === 'member') && !role.has(low(x.h))) role.set(low(x.h), x);
   for (const a of list) {
     if (a.own) continue;
-    const about = aboutOf(a.about), named = [...namedIn(about)].filter(k => !seen.has(k));
+    const about = aboutOf(a.about), named = [...namedIn(about)].filter(k => !had.has(k));
     const byName = named.filter(k => said(k));
-    for (const k of byName.length ? byName : said(flat(about)) ? named : []) { seen.add(k); out.push({ h: k, name: '', fav: false, from: a.h }); }
+    for (const k of byName.length ? byName : said(flat(about)) ? named : []) { had.add(k); rest.push({ h: k, name: '', fav: false, from: a.h, as: '' }); }
   }
   for (const a of list) {
     if (a.own) continue;
     for (const x of nearOf(a.near)) {
       const k = low(x.h);
-      if (seen.has(k) || !said(flat([x.name, x.h, x.about].join(' ')))) continue;
-      seen.add(k); out.push({ h: x.h, name: x.name, fav: false, from: '' });
+      if (had.has(k) || !said(flat([x.name, x.h, x.about].join(' ')))) continue;
+      had.add(k); rest.push({ h: x.h, name: x.name, fav: false, from: '', as: '' });
     }
   }
+  for (const [k, x] of role) if (!had.has(k)) { had.add(k); rest.push({ h: x.h, name: x.name, fav: false, from: '', as: x.as }); }
   /* (what is known of an account by its @name alone has its name when the posts' answer gave one) */
   const names = new Map();
   for (const a of list) for (const x of nearOf(a.near)) if (x.name && !names.has(low(x.h))) names.set(low(x.h), x);
-  return out.map(x => (x.fav || x.name || !names.has(low(x.h)) ? x : { ...x, h: names.get(low(x.h)).h, name: names.get(low(x.h)).name }));
+  const told = rest.map(x => ({ ...(x.name || !names.has(low(x.h)) ? x : { ...x, h: names.get(low(x.h)).h, name: names.get(low(x.h)).name }), as: role.has(low(x.h)) ? role.get(low(x.h)).as : '' }));
+  const rank = { group: 0, member: 1, '': 2 };
+  return [...favs, ...told.map((x, i) => ({ x, i })).sort((a, b) => rank[a.x.as] - rank[b.x.as] || a.i - b.i).map(({ x }) => x)];
 }
