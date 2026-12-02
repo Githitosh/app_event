@@ -127,10 +127,10 @@ test('a photo is fitted into the round frame: its middle at first, moved and enl
   assert.deepEqual(fitPhoto(300, 200, { zoom: NaN, x: 'left', y: undefined }), { zoom: 1, cut: 200, x: 150, y: 100 });
 });
 
-test('where there is room for a few round pictures: all of them, or one fewer and "…"', () => {
-  assert.deepEqual(fewOf([], 3), { shown: [], more: false });
-  assert.deepEqual(fewOf(['a', 'b', 'c'], 3), { shown: ['a', 'b', 'c'], more: false });
-  assert.deepEqual(fewOf(['a', 'b', 'c', 'd'], 3), { shown: ['a', 'b'], more: true });
-  assert.deepEqual(fewOf(['a', 'b', 'c', 'd', 'e', 'f']), { shown: ['a', 'b'], more: true });
-  assert.deepEqual([fewOf(null), fewOf('abcd'), fewOf(['a', 'b'], 1)], [{ shown: [], more: false }, { shown: [], more: false }, { shown: [], more: true }]);
+test('where there is room for a few round pictures: the first of them, three at most, and no "…"', () => {
+  assert.deepEqual(fewOf([], 3), []);
+  assert.deepEqual(fewOf(['a', 'b', 'c'], 3), ['a', 'b', 'c']);
+  assert.deepEqual(fewOf(['a', 'b', 'c', 'd'], 3), ['a', 'b', 'c']);
+  assert.deepEqual(fewOf(['a', 'b', 'c', 'd', 'e', 'f']), ['a', 'b', 'c']);
+  assert.deepEqual([fewOf(null), fewOf('abcd'), fewOf(['a', 'b'], 1), fewOf(['a', 'b'], -1)], [[], [], ['a'], []]);
 });

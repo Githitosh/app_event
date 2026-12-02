@@ -289,8 +289,10 @@ behind it) and nothing in it changes. An account of the reader's own has no such
 Under a day's number of events stand the round pictures of the favourites whose events are on it, small
 (the owner asked for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each
 favourite once, in the order of the favourites (the reader's first favourite first: see below); three at
-most, and when there are more, two and three dots (`dayMarks` in `src/app/views.mjs`, `fewOf` in `src/lib/own.mjs`). The dots are drawn, at the
-pictures' middle: the letter "…" stands at the foot of its line in some typefaces. Like the day at a
+most (`dayMarks` in `src/app/views.mjs`, `fewOf` in `src/lib/own.mjs`): when there are more, the first three,
+and nothing stands for the others (the owner, 2026-12-02: 「カレンダーの日付の中のアイコンは最大三つまで
+表示にして、…はなしにして」; before, two and three dots). Every account of a day is seen large under the
+calendar when the day is chosen (below). Do not put the dots back. Like the day at a
 glance they are made from the events as they are shown; they say nothing to a screen reader (the day's
 own words say how many events it has).
 

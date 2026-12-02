@@ -49,13 +49,12 @@ export function avatar(handle, name, size) {
 /* Whose events are on a day, as small round pictures under the day's number of events (the owner asked
    for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each favourite once, in the
    order of the favourites (the owner asked for it, 2026-12-02: the reader's first favourite first); three
-   at most, and when there are more, two and "…". They say nothing to a screen reader: the day's own words
-   say how many events it has. */
+   at most, the first three when there are more, and nothing that says so (the owner, 2026-12-02: no "…").
+   They say nothing to a screen reader: the day's own words say how many events it has. */
 function dayMarks(on) {
   const seen = [];
   for (const e of on) for (const a of e.acts) if (!seen.some(x => key(x) === key(a.h))) seen.push(a.h);
-  const few = fewOf(inOrder(seen, x => x), 3);
-  return h('span', { class: 'marks', 'aria-hidden': 'true' }, few.shown.map(x => avatar(x, nameOf(x), 'tiny')), few.more ? h('span', { class: 'etc', text: '…' }) : null);
+  return h('span', { class: 'marks', 'aria-hidden': 'true' }, fewOf(inOrder(seen, x => x), 3).map(x => avatar(x, nameOf(x), 'tiny')));
 }
 const en = () => lang() === 'en';
 /* A day as a heading: 12月5日(土) / Sat, Dec 5 — the weekday in its own colour. */

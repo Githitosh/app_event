@@ -1099,6 +1099,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* Under a day's number of events stand the round pictures of the favourites whose events are on it,
        small (the owner asked for it, 2026-12-01): in today's strip of days, and in the month's calendar.
        Each favourite once; a day with no event has none. */
+    /* (the round pictures of a day stand within the day: none is cut off or stands over the next day) */
+    const inside = sel => page.locator(sel).evaluate(d => { const r = d.getBoundingClientRect(); return [...d.querySelectorAll('.marks .av')].every(a => { const b = a.getBoundingClientRect(); return b.left >= r.left && b.right <= r.right && b.width > 0; }); });
     const marks = sel => page.locator(sel).evaluate(d => [(d.querySelector('.c') || {}).textContent || '', [...d.querySelectorAll('.marks > *')].map(x => (x.classList.contains('etc') ? '…' : x.classList.contains('photo') ? 'photo' : x.textContent)), (d.querySelector('.marks') || d).getAttribute('aria-hidden')]);
     assert.deepEqual(await marks('.days .day[data-day="2026-12-05"]'), ['1件', ['photo', '森'], 'true']);
     assert.deepEqual(await marks('.days .day[data-day="2026-12-06"]'), ['–', [], 'true']);
@@ -1107,8 +1109,9 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await marks('.cal-day[data-day="2026-12-05"]'), ['1', ['photo', '森'], 'true']);
     assert.equal(await page.locator('.cal-day[data-day="2026-12-06"] .marks').count(), 0);
     assert.deepEqual(await page.locator('.cal-day[data-day="2026-12-05"] .marks .av').first().evaluate(a => { const s = getComputedStyle(a); return [s.width, s.height]; }), ['12px', '12px']);
-    /* More favourites on a day than there is room for: two of them, and three dots. (Two events are
-       written in for the day, each under a name typed there.) */
+    /* More favourites on a day than there is room for: the first three, and nothing in the place of
+       the fourth (the owner, 2026-12-02: three at most, and no "…"). (Two events are written in for the
+       day, each under a name typed there.) */
     for (const [name, who] of [['よていA', '甲'], ['よていB', '乙']]) {
       await page.click('.adder .add-own');
       await page.fill('.ownbox input[name="title"]', name);
@@ -1116,13 +1119,14 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       await page.click('.ownbox .save');
       await page.waitForFunction(t => [...document.querySelectorAll('#main details.ev h3')].some(x => x.textContent === t), name);
     }
-    assert.deepEqual(await marks('.cal-day[data-day="2026-12-05"]'), ['3', ['photo', '森', '…'], 'true']);
+    assert.deepEqual(await marks('.cal-day[data-day="2026-12-05"]'), ['3', ['photo', '森', '甲'], 'true']);
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.dayfaces .face').length, document.querySelectorAll('.marks .etc').length, Math.max(...[...document.querySelectorAll('.cal-day .marks')].map(m => m.children.length))]), [4, 0, 3]);
+    assert.equal(await inside('.cal-day[data-day="2026-12-05"]'), true);
     await shot('10m-calendar-marks');
     await go('#/');
     await page.click('.days .day[data-day="2026-12-05"]');
-    assert.deepEqual(await marks('.days .day[data-day="2026-12-05"]'), ['3件', ['photo', '森', '…'], 'true']);
-    /* The three dots stand at the pictures' middle. */
-    assert.deepEqual(await page.locator('.days .day[data-day="2026-12-05"] .marks').evaluate(m => { const r = x => x.getBoundingClientRect(), a = r(m.querySelector('.av')), e = r(m.querySelector('.etc')); return Math.abs((a.top + a.height / 2) - (e.top + e.height / 2)) < 1; }), true);
+    assert.deepEqual(await marks('.days .day[data-day="2026-12-05"]'), ['3件', ['photo', '森', '甲'], 'true']);
+    assert.equal(await inside('.days .day[data-day="2026-12-05"]'), true);
     await shot('10n-today-marks');
     /* (the two events and the two names taken away again) */
     for (const name of ['よていA', 'よていB']) {
