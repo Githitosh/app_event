@@ -413,7 +413,13 @@ function ownAdder(day = () => S.calDay) {
         followOwn(o); hooks.route(true); hooks.status();
       } }),
       h('button', { class: 'btn small ghost', type: 'button', text: t('edit.cancel'), onclick: closed })));
-    box.replaceChildren(h('div', { class: 'box ownbox' }, h('div', { class: 'dayhead' }, h('h3', { text: t('own.new') })),
+    /* The bar at the top of the open box closes it again, as the bar of any box that is opened to be
+       used does (the owner asked for it, 2026-12-02: 「タブを開いた後、1番上のタブのところを押すと閉じる
+       ように」): the way back is not only the button under all the fields. What was typed is let go, as
+       with that button. */
+    const shut = () => { closed(); const again = box.querySelector('.add-own'); if (again) again.focus({ preventScroll: true }); };
+    box.replaceChildren(h('div', { class: 'box ownbox' },
+      h('div', { class: 'dayhead' }, h('h3', null, h('button', { class: 'shut', type: 'button', 'aria-expanded': 'true', onclick: shut }, h('span', { text: t('own.new') }), icon(CHEV, 'chev')))),
       h('div', { class: 'edit' }, f.form)));
     f.title.focus();
   };

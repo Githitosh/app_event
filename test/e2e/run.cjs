@@ -682,6 +682,15 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('.adder .add-own'), '＋ 予定を追加');
     await page.click('.adder .add-own');
     assert.equal(await text('.ownbox .dayhead h3'), '予定を追加');
+    /* The bar at the top of the open box closes it again (the owner asked for it, 2026-12-02): the whole
+       bar is pressed, and the button that opens the box is back. Nothing was kept. */
+    const bar = await page.locator('.ownbox .dayhead').boundingBox(), press = await page.locator('.ownbox .dayhead .shut').boundingBox();
+    assert.deepEqual([await page.getAttribute('.ownbox .dayhead .shut', 'aria-expanded'), Math.round(press.width) >= Math.round(bar.width) - 1, press.height >= 44, await page.locator('.ownbox .dayhead .shut .chev').count()], ['true', true, true, 1]);
+    await page.fill('.ownbox input[name="title"]', '書きかけ');
+    await page.click('.ownbox .dayhead .shut');
+    assert.deepEqual([await page.locator('.ownbox').count(), await text('.adder .add-own'), await page.evaluate(() => document.activeElement.className), await page.locator('.cal-day[data-day="2026-12-26"] .c').count()], [0, '＋ 予定を追加', 'btn ghost add-own', 0]);
+    await page.click('.adder .add-own');
+    assert.equal(await page.inputValue('.ownbox input[name="title"]'), '');
     assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-26');             // the day chosen on the calendar
     assert.equal(await page.locator('.ownbox .note').count(), 0);                                 // the fields, and no explaining line above them
     /* Whose it is: one of the favourites, or a name typed (the next step); nothing typed, nobody's. */

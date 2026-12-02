@@ -172,7 +172,9 @@ the posts, never written over the reader's), an event is still found by it, and 
 「Xから取得」 (below) or by leaving the name empty.
 
 An event can be written in by hand (the owner asked for it, 2026-12-01): under the calendar is a button
-that adds one for the day chosen, and in its fields whose it is, is chosen among the favourites (or
+that adds one for the day chosen (pressed, it opens a box with the fields; the bar at the top of that
+box closes it again, as the button 「戻る」 under the fields does: the owner asked for it, 2026-12-02,
+「1番上のタブのところを押すと閉じるように」), and in its fields whose it is, is chosen among the favourites (or
 left open). Today's screen has the same button and fields under the last of the day's events, for the
 day chosen in its strip (the owner asked for it there the same day). Such an event is the reader's own (`src/lib/own.mjs`, `S.own`): no post is behind it, it is
 not merged with the events read, it is marked 「自分で追加」, and changed by rewriting. It is put away as
