@@ -396,6 +396,13 @@ html:lang(en) .ev .time b { font-size: 14px; line-height: 1.5; }
 .cal { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
 .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-row + .cal-row { border-top: 1px solid var(--line); }
+/* The month is turned by a flick sideways (the owner asked for it, 2026-12-02): the weeks move with the
+   finger inside the calendar's frame, the days' names stay, and the page still scrolls up and down. */
+.cal { touch-action: pan-y; }
+.cal.sliding .cal-row:not(.cal-head), .cal.eased .cal-row:not(.cal-head) { transform: translateX(var(--slide, 0px)); }
+.cal.eased .cal-row:not(.cal-head) { transition: transform .2s ease; }
+.cal.sliding { -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .cal.eased .cal-row:not(.cal-head) { transition: none; } }
 .cal-head { background: var(--subtle); }
 .cal-wd { text-align: center; font-size: 12px; font-weight: 600; color: var(--sub); padding: 6px 0; }
 .cal-wd.sat { color: var(--c-sat); } .cal-wd.sun { color: var(--c-sun); }

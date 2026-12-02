@@ -18,7 +18,7 @@ import { googleLink, LABELS, signature } from '../lib/calendar.mjs';
 import { syncMemo } from '../lib/memo.mjs';
 import { PREFS, prefOfPlace } from '../lib/places.mjs';
 import { icsOf } from '../lib/ics.mjs';
-import { monthGrid, weekOrder, addMonths } from '../lib/dates.mjs';
+import { monthGrid, weekOrder, addMonths, monthFlick } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
 import { ownKey, withOwn, HUES, photoOf, fitPhoto, fewOf, PHOTO_SIDE, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../lib/own.mjs';
@@ -464,6 +464,8 @@ function slideAway(box, e) {
   box.addEventListener('dragstart', ev => ev.preventDefault());
   box.addEventListener('pointermove', ev => {
     if (!from || ev.pointerId !== from.id) return;
+    /* (a mouse let go outside the box, and back over it with no button held: nothing is slid) */
+    if (!sliding && ev.pointerType === 'mouse' && !(ev.buttons & 1)) { from = null; return; }
     const x = ev.clientX - from.x, y = ev.clientY - from.y;
     if (!sliding) {
       if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return;
@@ -659,6 +661,60 @@ export function search(params) {
   ];
 }
 
+/* The month is turned by a flick sideways on the calendar too (the owner asked for it, 2026-12-02), as a
+   page is: to the left for the month after, to the right for the month before. The weeks move with the
+   finger inside the calendar's frame (the days' names stay). Let go after a fifth of the calendar's
+   width, or after a quick flick (lib/dates.mjs monthFlick), the month is turned, and the new month's
+   weeks come in from the side they were drawn from; let go sooner, the weeks go back. The page scrolls up and down as ever
+   (touch-action: pan-y), and a flick is not a press: no day is chosen at its end. The two buttons above
+   the calendar turn the month as before. `turn(n)`: the month n months on is drawn into the calendar. */
+function flickMonth(grid, turn) {
+  /* (Where the weeks stand: `eased`, they go there in a moment; else they are there at once.) */
+  const place = (x, eased) => {
+    grid.classList.toggle('sliding', !eased);
+    grid.classList.toggle('eased', !!eased);
+    grid.style.setProperty('--slide', Math.round(x) + 'px');
+  };
+  let from = null, dx = 0, sliding = false, slidAt = -1e9, settle = 0;
+  const rest = () => { clearTimeout(settle); grid.classList.remove('sliding', 'eased'); grid.style.removeProperty('--slide'); };
+  const home = () => { clearTimeout(settle); place(0, true); settle = setTimeout(rest, 300); };
+  grid.addEventListener('transitionend', ev => { if (ev.propertyName === 'transform' && grid.classList.contains('eased')) rest(); });
+  grid.addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    from = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, at: ev.timeStamp }; dx = 0; sliding = false;
+  });
+  grid.addEventListener('dragstart', ev => ev.preventDefault());
+  grid.addEventListener('pointermove', ev => {
+    if (!from || ev.pointerId !== from.id) return;
+    /* (a mouse let go outside the calendar, and back over it with no button held: nothing is slid) */
+    if (!sliding && ev.pointerType === 'mouse' && !(ev.buttons & 1)) { from = null; return; }
+    const x = ev.clientX - from.x, y = ev.clientY - from.y;
+    if (!sliding) {
+      if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return;
+      sliding = true; clearTimeout(settle);
+      try { grid.setPointerCapture(ev.pointerId); } catch (err) { /* a pointer that cannot be held is followed while it stays over the calendar */ }
+    }
+    dx = x; place(dx);
+  });
+  const end = ev => {
+    if (!from || ev.pointerId !== from.id) return;
+    const was = sliding, x = dx, on = ev.type === 'pointercancel' ? 0 : monthFlick(dx, ev.timeStamp - from.at, grid.offsetWidth);
+    from = null; sliding = false;
+    if (!was) return;
+    slidAt = ev.timeStamp;
+    if (!on) return home();
+    turn(on);
+    /* The new month's weeks stand beside where the old ones were let go, and come in from there. */
+    place(x + on * grid.offsetWidth);
+    void grid.offsetWidth;
+    home();
+  };
+  grid.addEventListener('pointerup', end);
+  grid.addEventListener('pointercancel', end);
+  /* (The press a browser makes of a slide's end chooses no day.) */
+  grid.addEventListener('click', ev => { if (ev.timeStamp - slidAt < 100) { ev.preventDefault(); ev.stopPropagation(); slidAt = -1e9; } }, true);
+}
+
 /* The month as a calendar: weeks from Monday and Japan's holidays, until the reader chooses otherwise in
    the settings (weeks from Sunday; the United States' federal holidays, or none). The language does not
    choose it. The holidays are worked out on the device (lib/holidays.mjs). */
@@ -695,6 +751,7 @@ export function calendar(params) {
     for (const part of [head, list]) part.classList.toggle('gone', sel < S.today);
   };
   const move = n => { S.calMonth = addMonths(S.calMonth, n); draw(); };
+  flickMonth(grid, move);
   draw();
   return [
     h('section', { class: 'hero cal-top' },

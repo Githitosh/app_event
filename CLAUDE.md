@@ -256,6 +256,17 @@ pictures' middle: the letter "…" stands at the foot of its line in some typefa
 glance they are made from the events as they are shown; they say nothing to a screen reader (the day's
 own words say how many events it has).
 
+The month is turned by a flick sideways on the calendar too (the owner asked for it, 2026-12-02:
+「カレンダーは横にフリックしたら次の月や前の月が、表示されるように」): to the left for the month after, to
+the right for the month before, as a page is turned. The weeks move with the finger inside the
+calendar's frame, and the days' names stay; let go after a fifth of the calendar's width, or after a
+quick flick (`monthFlick` in `src/lib/dates.mjs`), the month is turned and the new month's weeks come in
+from the side they were drawn from; let go sooner, they go back (`flickMonth` in `src/app/views.mjs`). The
+page scrolls up and down as before (`touch-action: pan-y`), a flick is not a press (no day is chosen at
+its end, and the day chosen stays the day it was), and the two buttons above the calendar turn the month
+as before: they are the way with the keys and for a screen reader. Only the month's calendar is turned
+so: today's strip of days is not, and an event's box under the calendar is slid to be put away, as before.
+
 The calendar keeps the days gone by (the owner asked for it, 2026-12-02: an event that is over is not
 taken away there, and the days gone by are all faint). In the month, a day that is over has its number
 of events and its round pictures as any day has, faint; chosen, its events are listed under it, faint

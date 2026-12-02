@@ -271,6 +271,33 @@ try {
     assert.deepEqual([await text('#main .daysum .count'), await text('#main .daysum .places'), await text('#main .daysum .names')], ['1件', '新宿BLAZE', NAME]);
     assert.equal(await count('img'), 0);
     await shot('03-calendar');
+    /* The month is turned by a finger flicked sideways over the calendar (the owner asked for it,
+       2026-12-02; a real finger, as on the photo above, put down again when it did not reach the app):
+       to the left for a month after, to the right for a month before. The day chosen, and its event
+       under the calendar, stay as they were. */
+    const shown = () => page(() => document.querySelector('.cal-day:not(.out)').dataset.day.slice(0, 7));
+    const flick = async (to, turned) => {
+      for (let tries = 1; ; tries++) {
+        if (!front().includes(PKG)) {
+          sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
+          sh(`am start -n ${PKG}/.MainActivity`);
+          await eventually(() => front().includes(PKG), 20e3);
+          await sleep(1000);
+        }
+        const at = await page(() => { const el = document.querySelector('.cal'); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2) * devicePixelRatio, y: (r.top + r.height / 2) * devicePixelRatio, by: r.width * 0.6 * devicePixelRatio }; });
+        sh(`input swipe ${Math.round(at.x - to * at.by / 2)} ${Math.round(at.y)} ${Math.round(at.x + to * at.by / 2)} ${Math.round(at.y)} 250`);
+        let now = '';
+        for (const until = Date.now() + 6e3; !turned(now = await shown()) && Date.now() < until;) await sleep(300);
+        if (turned(now)) return now;
+        if (tries >= 4) throw new Error(`the month was not turned by the finger: ${now} (in front: ${front().replace(/\s+/g, ' ')})`);
+        console.log(`\n   (the finger did not reach the app, try ${tries}; in front: ${front().replace(/\s+/g, ' ')})`);
+      }
+    };
+    const month = await shown();
+    const after = await flick(-1, now => now > month);
+    await shot('03-calendar-flicked');
+    await flick(1, now => now < after);
+    assert.equal(await text('#main details.ev h3'), 'サンプルフェス 冬の陣');
   });
 
   await step('an event is corrected by hand, with a note: its memo follows the correction', async () => {

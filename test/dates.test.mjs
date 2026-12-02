@@ -1,7 +1,7 @@
 /* Days and times as Japanese and English write them, and the month as each calendar shows it. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writer, clock, monthGrid, addMonths, weekStartOf, weekOrder, regionOf } from '../src/lib/dates.mjs';
+import { writer, clock, monthGrid, addMonths, weekStartOf, weekOrder, regionOf, monthFlick } from '../src/lib/dates.mjs';
 
 test('a day, in Japanese and in English', () => {
   const ja = writer('ja'), en = writer('en');
@@ -42,4 +42,14 @@ test('a month as whole weeks, from Monday or from Sunday', () => {
   assert.deepEqual([monthGrid(2026, 2, 0).length, monthGrid(2026, 2, 1).length], [4, 5]);
   assert.deepEqual([monthGrid(2026, 8, 1).length, monthGrid(2028, 2, 0).flat().filter(c => c.inMonth).length], [6, 29]);
   assert.deepEqual([addMonths('2026-12', 1), addMonths('2026-01', -1), addMonths('2026-06', 18)], ['2027-01', '2025-12', '2027-12']);
+});
+
+test('a slide sideways on the calendar turns the month when it went far, or was a flick', () => {
+  /* (a phone's calendar, 358 dots wide: a fifth of it is 71.6 dots) */
+  assert.deepEqual([monthFlick(-72, 800, 358), monthFlick(72, 800, 358)], [1, -1]);         // to the left: the month after; to the right: the month before
+  assert.deepEqual([monthFlick(-71, 800, 358), monthFlick(71, 800, 358), monthFlick(0, 0, 358)], [0, 0, 0]);   // not far enough, and slow: the weeks go back
+  assert.deepEqual([monthFlick(-40, 60, 358), monthFlick(40, 60, 358)], [1, -1]);           // a flick: a short way, fast
+  assert.deepEqual([monthFlick(-40, 130, 358), monthFlick(-40, 140, 358), monthFlick(-23, 10, 358)], [1, 0, 0]);   // fast enough; not fast enough; a twitch is no flick
+  assert.deepEqual([monthFlick(-90, 2000, 1200), monthFlick(-89, 2000, 1200)], [1, 0]);     // on a wide screen 90 dots are enough
+  assert.equal(monthFlick(-30, 0, 358), 1);                                                  // (no time told: as fast as can be)
 });

@@ -89,3 +89,15 @@ export function addMonths(ym, n) {
   const at = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1 + n;
   return `${Math.floor(at / 12)}-${pad((at % 12) + 1)}`;
 }
+
+/* A slide sideways on the calendar: does it turn the month, and which way? `dx`: how far the finger went
+   (to the left: less than nothing), `ms`: in how many thousandths of a second, `width`: how wide the
+   calendar is. → 1 (the month after: to the left, as a page is turned), -1 (the month before), 0 (the
+   weeks go back). It turns when it went far (a fifth of the calendar's width; 90 dots are always enough),
+   or when it was a flick: a short way (24 dots at least), fast (more than three dots in a hundredth of
+   a second, from when the finger was put down). */
+export function monthFlick(dx, ms, width) {
+  const by = Math.abs(dx), far = Math.min(90, width / 5);
+  if (!(by >= far || (by >= 24 && by / Math.max(1, ms) > 0.3))) return 0;
+  return dx < 0 ? 1 : -1;
+}

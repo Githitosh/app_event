@@ -177,6 +177,52 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(await text('.sec:has(.dayline)'), /1月11日\(月\).*成人の日.*0件/s);       // a day with no event: its own line
     await page.click('.cal-top .today');
     assert.equal(await text('.cal-title'), '2026年12月');
+    /* The month is turned by a flick sideways on the calendar too (the owner asked for it, 2026-12-02): to
+       the left for the month after, to the right for the month before. The weeks move with the finger
+       inside the frame and the days' names stay; a short, slow slide goes back; a slide up or down turns
+       nothing; and a flick is not a press: no day is chosen at its end. */
+    const weeks = () => page.locator('.cal .cal-row').evaluateAll(l => l.map(r => { const m = getComputedStyle(r).transform; return m === 'none' ? 0 : Number(m.replace(')', '').split(',')[4]); }));
+    const chosen = () => page.locator('.cal-day[aria-selected="true"]').evaluateAll(l => l.map(d => d.dataset.day));
+    const slide = async (bx, by, letGo = true) => {
+      await page.waitForFunction(() => !document.querySelector('.cal.sliding, .cal.eased'));
+      const box = await page.locator('.cal').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + bx, y + by, { steps: 8 });
+      if (letGo) await page.mouse.up();
+    };
+    const under = await text('.sec:has(.dayline), .daysum');
+    assert.deepEqual(await chosen(), ['2026-12-01']);
+    await slide(-40, 2, false);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.cal .cal-row:not(.cal-head)')).transform.replace(/\s/g, '').endsWith(',-40,0)'));
+    const moved = await weeks();
+    assert.deepEqual([moved[0], [...new Set(moved.slice(1))], await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [0, [-40], true]);
+    await page.waitForTimeout(400);                                                    // (held: this is no flick)
+    await page.mouse.up();
+    await page.waitForFunction(() => !document.querySelector('.cal.sliding, .cal.eased'));
+    assert.deepEqual([await text('.cal-title'), await chosen(), [...new Set(await weeks())]], ['2026年12月', ['2026-12-01'], [0]]);
+    await slide(-200, 3);
+    assert.deepEqual([await text('.cal-title'), await chosen(), await text('.cal-day[data-day="2027-01-01"].hol .hn')], ['2027年1月', [], '元日']);
+    assert.equal(await text('.sec:has(.dayline), .daysum'), under);                    // the day chosen is the day it was
+    await slide(200, -3);
+    assert.deepEqual([await text('.cal-title'), await chosen()], ['2026年12月', ['2026-12-01']]);
+    await slide(200, 2);
+    assert.equal(await text('.cal-title'), '2026年11月');
+    await slide(-200, 2);
+    assert.equal(await text('.cal-title'), '2026年12月');
+    await slide(8, 150);
+    assert.deepEqual([await text('.cal-title'), await chosen()], ['2026年12月', ['2026-12-01']]);
+    /* (a mouse let go under the calendar, and moved over it afterwards with no button held, slides nothing) */
+    await slide(8, 400);
+    const over = await page.locator('.cal').boundingBox();
+    await page.mouse.move(over.x + 40, over.y + 120);
+    await page.mouse.move(over.x + 240, over.y + 124, { steps: 6 });
+    assert.deepEqual([[...new Set(await weeks())], await page.locator('.cal.sliding').count(), await text('.cal-title')], [[0], 0, '2026年12月']);
+    /* (a day is pressed as before, at once after a flick) */
+    await page.click('.cal-day[data-day="2026-12-05"]');
+    assert.deepEqual(await chosen(), ['2026-12-05']);
+    await page.click('.cal-top .today');
+    assert.deepEqual([await text('.cal-title'), await chosen()], ['2026年12月', ['2026-12-01']]);
   });
 
   await step('an event is corrected by hand: marked as edited, and its memo follows the correction', async () => {
