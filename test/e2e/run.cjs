@@ -1992,6 +1992,75 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count()], [['ほしぞらパレット', '森野さんぷる'], 0]);
   });
 
+  await step("where an account is added: a word is looked for among what the device knows, and a favourite is chosen to see who goes with it, each with a button that adds it", async () => {
+    const rows = () => page.locator('.result .idol.found').evaluateAll(l => l.map(r => [r.querySelector('.name').textContent, r.querySelector('.handle').textContent, (r.querySelector('.kept, .take') || {}).textContent || '']));
+    const chips = () => page.locator('.favpick .chip.pick').evaluateAll(l => l.map(c => c.textContent + (c.getAttribute('aria-pressed') === 'true' ? '*' : '')));
+    const look = async words => { await page.fill('.ask textarea', words); await page.click('.ask .btn'); };
+    /* What the accounts say of themselves on X: the group's own account names a member and a sister group. */
+    ABOUT.sample_idol = 'メンバー：@sample_sora ／ 姉妹グループ @sample_moon';
+    await go('#/favs');
+    await page.clock.fastForward(20e3);
+    await page.click('.rowbtns button:has-text("すべて更新")');
+    await page.waitForFunction(() => !document.querySelector('#reload.spin'));
+    /* The first field takes a word too, and its button says so; under it a second field, with the favourites to choose among. */
+    await go('#/add');
+    assert.deepEqual([await page.getAttribute('.ask textarea', 'placeholder'), await text('.ask .btn'), await page.getAttribute('.favfind', 'placeholder'), await chips(), await page.locator('.result > *').count()],
+      ['@アカウント名・キーワード', '検索', 'お気に入りからさがす', ['ほしぞらパレット', '森野さんぷる'], 0]);
+    assert.equal(await text('.favpick'), 'ほしぞらパレット\n森野さんぷる');                       // the favourites, and nothing else written there
+    /* A word that is no account's name: what the device knows is looked through, and what is found is
+       listed under the fields. Nobody is asked: X is not searched from here; a button hands the word to
+       X's own search. */
+    const before = net.asked.length;
+    await look('メンバー');
+    await page.waitForSelector('.result .sec h2');
+    assert.deepEqual([await text('.result .sec h2'), await text('.result .sec .n'), await rows()],
+      ['「メンバー」の検索結果', '3件のアカウント', [['ほしぞらパレット', '@sample_idol', '登録済み'], ['@sample_sora', 'ほしぞらパレット のプロフィールより', '追加'], ['@sample_moon', 'ほしぞらパレット のプロフィールより', '追加']]]);
+    assert.deepEqual([await text('.result .onx'), await page.getAttribute('.result .onx', 'href'), await page.getAttribute('.result .onx', 'target'), net.asked.slice(before)],
+      ['X でさがす ↗', 'https://x.com/search?q=' + encodeURIComponent('メンバー') + '&f=user', '_blank', []]);
+    await shot('22-word-found');
+    await look('姉妹 グループ');                                                         // every word typed is to be said
+    await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.includes('姉妹'));
+    assert.deepEqual((await rows()).map(r => r[0]), ['ほしぞらパレット', '@sample_sora', '@sample_moon']);
+    await look('どこにもない言葉');
+    await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.includes('どこにもない'));
+    assert.deepEqual([await text('.result .sec .n'), await rows(), await text('.result .msg'), await page.locator('.result .onx').count(), net.asked.slice(before)], ['0件のアカウント', [], '見つかりませんでした。', 1, []]);
+    /* A word written as an account's name is taken for one, as before; when there is no such account,
+       what the device knows of the word is listed under the answer. */
+    await look('sora');
+    await page.waitForSelector('.result .msg.bad');
+    await page.waitForSelector('.result .sec h2');
+    assert.deepEqual([await text('.result .sec h2'), (await rows()).map(r => r[0] + '|' + r[2])], ['「sora」の検索結果', ['ほしぞらパレット|登録済み', '@sample_sora|追加']]);
+    /* The second field: the favourites are looked through as it is typed in, and one is chosen. Its group
+       and the accounts its words name are listed, each with the button that adds it. */
+    await go('#/add');
+    await page.fill('.favfind', '森野');
+    assert.deepEqual(await chips(), ['森野さんぷる']);
+    await page.fill('.favfind', '');
+    await page.click('.favpick .chip.pick[data-h="sample_idol"]');
+    await page.waitForSelector('.result .sec h2');
+    assert.deepEqual([await text('.result .sec h2'), await text('.result .sec .n'), await rows(), await chips()],
+      ['ほしぞらパレット のグループとアカウント', '2件のアカウント', [['@sample_sora', 'ほしぞらパレット のプロフィールより', '追加'], ['@sample_moon', 'ほしぞらパレット のプロフィールより', '追加']], ['ほしぞらパレット*', '森野さんぷる']]);
+    await shot('22-who-goes-with-it');
+    await page.click('.favpick .chip.pick[data-h="sample_actor"]');
+    await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.startsWith('森野'));
+    assert.deepEqual(await rows(), [['ほしぞらパレット', '@sample_idol', '登録済み']]);          // (its own words name the other favourite)
+    /* Added by its button, the account is a favourite, and is read as one: the row is a favourite's, with
+       its name on X; and it is found to be the group's member by what it says of itself. Nobody else was read. */
+    await page.click('.favpick .chip.pick[data-h="sample_idol"]');
+    await page.waitForSelector('.result .idol.found[data-h="sample_sora"] .take');
+    const asked = net.asked.length;
+    await page.click('.result .idol.found[data-h="sample_sora"] .take');
+    await page.waitForFunction(() => { const r = document.querySelector('.result .idol.found[data-h="sample_sora"]'); return r && r.querySelector('.kept') && r.querySelector('.name').textContent === 'そらの（ほしぞらパレット）'; });
+    assert.deepEqual([(await rows())[0], [...new Set(net.asked.slice(asked).map(x => x.split('/')[3] || x))]], [['そらの（ほしぞらパレット）', '@sample_sora・ほしぞらパレット のメンバー', '登録済み'], ['sample_sora']]);
+    await go('#/favs');
+    assert.equal((await text('.hero .count')).trim(), '3');
+    /* (the favourites as they were before this) */
+    await page.click('.idol.fav[data-h="sample_sora"] .rm:not(.rename)');
+    await page.click('dialog.ask-box button[value="yes"]');
+    await page.waitForFunction(() => document.querySelectorAll('.idol.fav').length === 2);
+    assert.deepEqual([await page.locator('.idol.fav .name').allInnerTexts(), await page.locator('.grouplist').count()], [['ほしぞらパレット', '森野さんぷる'], 0]);
+  });
+
   await step('the engine that reads pictures starts from the app\'s own files and reads', async () => {
     await page.clock.resume();
     const read = await page.evaluate(async () => {

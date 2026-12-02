@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, UP, TOP, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, listedNow, inOrder, moveAccount, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, listedNow, inOrder, moveAccount, foundFor, relatedOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -536,14 +536,16 @@ export function nothingYet() {
     run ? null : h('a', { class: 'btn', href: '#/add', text: t('empty.none.go') }));
   return null;
 }
-/* The field where an account is named. One name: its events show at once. Several: they are added. */
-function askBox(value) {
-  const field = h('textarea', { rows: 1, placeholder: t('ask.placeholder'), 'aria-label': t('ask.label'), autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search',
+/* The field where an account is named. One name: its events show at once. Several: they are added.
+   (`words`: the field's own words, where it stands on the screen that adds an account: a word that is
+   no account's name is looked for there too.) */
+function askBox(value, words = {}) {
+  const field = h('textarea', { rows: 1, placeholder: words.placeholder || t('ask.placeholder'), 'aria-label': words.label || t('ask.label'), autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search',
     oninput: () => field.classList.toggle('tall', /\n/.test(field.value) || field.value.length > 60),
     onkeydown: ev => { if (ev.key === 'Enter' && !ev.shiftKey && !/\n/.test(field.value) && !ev.isComposing) { ev.preventDefault(); go(); } } });
   field.value = value || '';
   const go = () => { const v = field.value.trim(); if (v) { field.blur(); S.look = null; location.hash = '#/add?q=' + encodeURIComponent(v); if (nav.lastHash === location.hash) hooks.route(); } };
-  return h('div', { class: 'ask' }, field, h('button', { class: 'btn', type: 'button', onclick: go, text: t('ask.go') }));
+  return h('div', { class: 'ask' }, field, h('button', { class: 'btn', type: 'button', onclick: go, text: words.go || t('ask.go') }));
 }
 const counter = n => h('span', { class: 'count num' }, String(n), h('small', { text: t('count.events', n) }));
 const daysOfWeekend = () => { const d = dow(S.today); return d === 0 ? [S.today] : d === 6 ? [S.today, addDays(S.today, 1)] : [addDays(S.today, 6 - d), addDays(S.today, 7 - d)]; };
@@ -1071,11 +1073,53 @@ export function account(hdl) {
 }
 
 /* Naming an account: its events at once, and a button that keeps it. */
+/* Where an account is added. In the first field an account is named (@name, its address on X, or its
+   name alone), or a word is typed that is no account's name (the owner asked for it, 2026-12-02:
+   「アカウント名だけでなく、通常のキーワード検索ができ、検索結果が下に表示されるように」): the word is
+   looked for among what the device knows (the favourites, and the accounts their own words name), and
+   what is found is listed under the fields. X itself is not searched from here (no service is asked: the
+   owner's rule for anything that searches); a button hands the word to X's own search, in the browser.
+   In the second field a favourite is chosen (the owner, the same day): its group and the group's
+   accounts are listed, each with a button that adds it. An account listed is read when it is added,
+   not before. */
 export function add(params) {
-  const q = params.get('q') || '';
+  const q = params.get('q') || '', of = params.get('of') || '';
+  /* A word, not a name: nothing in it is written as an account is (@name, an address), and some part of
+     it could be no account's name. */
+  const worded = !/@[A-Za-z0-9_]|https?:\/\//.test(q) && q.split(/[\s,、]+/).filter(Boolean).some(p => !/^[A-Za-z0-9_]{2,15}$/.test(p));
   /* (The name an account of the reader's own is kept under is no account of X: it is not read.) */
-  const names = namesIn(q).filter(x => !isOwn(x));
+  const names = worded ? [] : namesIn(q).filter(x => !isOwn(x));
   const out = h('div', { class: 'result' });
+  /* An account in a list: a favourite (a way to its own screen), or one that is none yet, with the
+     button that adds it. Added, it is read with the others that are due, as any favourite is. */
+  const rowOf = x => {
+    const a = x.fav ? S.accounts.find(y => key(y.h) === key(x.h)) : null;
+    return h('div', { class: 'idol found', 'data-h': key(x.h) },
+      h(a ? 'a' : 'div', { class: 'main', href: a ? '#/account/' + encodeURIComponent(a.h) : null }, avatar(x.h, a ? shownName(a) : x.h, 'big'),
+        h('div', { class: 't' }, h('div', { class: 'name', text: a ? shownName(a) : '@' + x.h }),
+          h('div', { class: 'handle num', text: a ? (a.own ? t('own.tag') : '@' + a.h) + (a.group && has(a.group) ? '・' + t('favs.memberOf', nameOf(a.group)) : '') : x.from ? t('add.from', nameOf(x.from)) : '' }))),
+      a ? h('span', { class: 'kept', text: t('add.kept') })
+        : DEMO ? null : h('button', { class: 'btn small take', type: 'button', text: t('add.take'), 'aria-label': t('add.take') + ' @' + x.h, onclick: () => { register({ h: x.h, name: '' }); refresh(false); hooks.route(true); hooks.status(); } }));
+  };
+  const rows = list => (list.length ? h('div', { class: 'box' }, list.slice(0, 60).map(rowOf)) : h('p', { class: 'msg', text: t('add.none') }));
+  const found = words => { const hits = foundFor(words); return [
+    h('div', { class: 'sec' }, h('h2', { text: t('add.found', words) }), h('span', { class: 'n num', text: t('add.many', hits.length) })), rows(hits),
+    h('div', { class: 'rowbtns' }, h('a', { class: 'btn ghost onx', href: 'https://x.com/search?q=' + encodeURIComponent(words) + '&f=user', target: '_blank', rel: 'noopener', text: t('add.onX') }))]; };
+  /* The favourites to choose among: all of them, or the ones the field's words are found in. */
+  const chosen = S.accounts.find(a => key(a.h) === key(of)) || null;
+  const pickBox = () => {
+    const field = h('input', { class: 'favfind', type: 'search', name: 'fav', placeholder: t('add.fav'), 'aria-label': t('add.fav'), autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'search' });
+    const chips = h('div', { class: 'chips favpick' });
+    const draw = () => {
+      const all = listedNow().all, words = field.value.trim();
+      const hits = words ? foundFor(words).filter(x => x.fav).map(x => all.find(a => key(a.h) === key(x.h))).filter(Boolean) : all;
+      chips.replaceChildren(...hits.slice(0, 30).map(a => h('button', { class: 'chip pick', type: 'button', 'aria-pressed': String(a === chosen), 'data-h': key(a.h), text: shownName(a),
+        onclick: () => { S.look = null; location.hash = '#/add?of=' + encodeURIComponent(a.h); if (nav.lastHash === location.hash) hooks.route(); } })), ...(hits.length > 30 ? [h('span', { class: 'label', text: '…' })] : []));
+    };
+    field.addEventListener('input', draw);
+    draw();
+    return h('div', { class: 'favfind-box' }, field, chips);
+  };
   /* (The favourites have no limit: the owner, 2026-12-02. Their number is said, and no more.) */
   const addMany = (list, box) => {
     const left = list.filter(x => !has(x));
@@ -1113,20 +1157,27 @@ export function add(params) {
         else pictures(r.h, r.pending, items => { r.list = [...r.list, ...items]; const c = S.cache[key(r.h)]; if (c && has(r.h)) c.list = [...c.list, ...items]; });
         if (add.token === token) showOne(r);
       },
-        e => { if (add.token === token) out.replaceChildren(h('p', { class: 'msg bad', text: why(e) })); });
+        /* (A name that is no account's may have been meant as a word: what the device knows of it is listed too.) */
+        e => { if (add.token === token) out.replaceChildren(h('p', { class: 'msg bad', text: why(e) }), ...(/@|https?:\/\//.test(q) ? [] : found(q))); });
     }
   } else if (names.length > 1) {
     const fresh = names.filter(x => !has(x));
     out.replaceChildren(h('div', { class: 'card' }, h('h2', { text: t('add.many', names.length) }), h('p', { text: names.map(x => '@' + x).join('　') }),
       fresh.length ? h('button', { class: 'btn', type: 'button', text: t('add.many.go', fresh.length), onclick: ev => addMany(fresh, ev.currentTarget.parentNode) }) : h('p', { class: 'msg', text: t('add.many.all') })));
+  } else if (q && worded) {
+    out.replaceChildren(...found(q.trim()));
   } else if (q) {
     out.replaceChildren(h('p', { class: 'msg bad', text: t('add.bad') }));
+  } else if (chosen) {
+    const list = relatedOf(chosen.h);
+    out.replaceChildren(h('div', { class: 'sec' }, h('h2', { text: t('add.related', shownName(chosen)) }), h('span', { class: 'n num', text: t('add.many', list.length) })), rows(list));
   }
   return [
     h('section', { class: 'hero' }, h('h1', { text: t('add.title') }),
       h('p', { class: 'lead', text: t('add.lead') }),
-      askBox(q),
-      h('p', { class: 'hint', text: t('add.hint') })),
+      askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go') }),
+      h('p', { class: 'hint', text: t('add.hint') }),
+      S.accounts.length ? pickBox() : null),
     out,
   ];
 }

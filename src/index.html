@@ -363,6 +363,15 @@ textarea { display: block; width: 100%; min-height: 84px; margin-top: 12px; bord
 .ask { display: flex; gap: 8px; margin-top: 14px; }
 .ask textarea { flex: 1; min-width: 0; min-height: 44px; height: 44px; margin: 0; padding: 9px 12px; background: var(--card); resize: none; line-height: 1.5; }
 .ask textarea.tall { height: 120px; resize: vertical; }
+/* Where an account is added: the second field, in which a favourite is looked for and chosen (its
+   group and the group's accounts are then listed, each with a button that adds it). */
+.favfind { display: block; width: 100%; height: 44px; margin-top: 12px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; outline: none; -webkit-appearance: none; appearance: none; }
+.favfind:focus { border-color: var(--accent-text); }
+.chip.pick { cursor: pointer; font: inherit; font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
+.chip.pick[aria-pressed="true"] { background: var(--soft); border-color: var(--accent-text); color: var(--accent-text); font-weight: 600; }
+.result .sec .n { flex: none; white-space: nowrap; }
+.idol.found .take { flex: none; margin-right: 8px; }
+.idol.found .kept { flex: none; margin-right: 12px; font-size: 13px; color: var(--sub); white-space: nowrap; }
 /* The button that shows an account's events is a pale yellow (the owner's choice), the yellow of the mark's calendar */
 /* Its frame is the grey of the field beside it, and its letters are bold, as every button's are (the
    owner, 2026-12-01: a frame let through in part was too faint to see on a phone). */

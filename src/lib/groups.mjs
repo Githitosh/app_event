@@ -123,3 +123,48 @@ export function moved(accounts, h, how) {
   let n = 0;
   return all.map(a => (mine.includes(a) ? next[n++] : a));
 }
+
+/* Who goes with a favourite (the owner asked for it, 2026-12-02: where an account is added, a favourite
+   is chosen, and its group and the group's accounts are shown, each with a button that adds it).
+   Told from what the device has, and from nothing else: the favourite's group and that group's members
+   among the favourites; the accounts its own words name (@name); and the accounts its group's words
+   name (a group names its members). Nothing is asked for it, and no account is read because it is
+   listed here: one is read when the reader adds it.
+   accounts: [{ h, about, group, own }] → [{ h, fav (it is a favourite), as ('group', 'member' or
+   'named'), from (the favourite whose words name it) }], the group first, then its members, then the
+   accounts named; each once, and never the favourite itself. */
+export function relatedTo(accounts, h) {
+  const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a])), me = by.get(low(h));
+  if (!me) return [];
+  const out = new Map();
+  const put = (k, as, from) => { if (k !== low(me.h) && !out.has(k)) out.set(k, { h: by.has(k) ? by.get(k).h : k, fav: by.has(k), as, from }); };
+  const main = me.group && by.get(low(me.group)) !== me ? by.get(low(me.group)) || null : null;
+  const group = main || (list.some(a => a !== me && low(a.group) === low(me.h)) ? me : null);
+  if (main) put(low(main.h), 'group', '');
+  if (group) for (const a of list) if (a !== group && low(a.group) === low(group.h)) put(low(a.h), 'member', '');
+  for (const src of [me, group]) if (src && !src.own) for (const k of namedIn(aboutOf(src.about))) put(k, 'named', src.h);
+  return [...out.values()];
+}
+
+/* A word looked for among what the device knows (the owner asked for it, 2026-12-02: where an account
+   is added, a word can be typed, not only an account's name, and what is found is listed under it).
+   Nothing is asked outside for it: X is not searched from here. Found are the favourites whose names,
+   @names, own words or group's name say every word typed; and the accounts a favourite's own words
+   name: the ones whose @name says it, or, when none does, the ones named by words that say it.
+   accounts: [{ h, name, shown, about, group, own }] → [{ h, fav, from }], the favourites first. */
+export function findAccounts(accounts, words) {
+  const terms = flat(words).replace(SIGNS, ' ').split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a]));
+  const said = text => terms.every(x => text.includes(x));
+  const nameOf = a => (a ? [a.shown, a.name].filter(Boolean).join(' ') : '');
+  const out = [], seen = new Set(list.map(a => low(a.h)));
+  for (const a of list) if (said(flat([nameOf(a), a.own ? '' : a.h, a.own ? '' : aboutOf(a.about), nameOf(by.get(low(a.group)))].join(' ')))) out.push({ h: a.h, fav: true, from: '' });
+  for (const a of list) {
+    if (a.own) continue;
+    const about = aboutOf(a.about), named = [...namedIn(about)].filter(k => !seen.has(k));
+    const byName = named.filter(k => said(k));
+    for (const k of byName.length ? byName : said(flat(about)) ? named : []) { seen.add(k); out.push({ h: k, fav: false, from: a.h }); }
+  }
+  return out;
+}

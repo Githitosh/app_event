@@ -16,7 +16,7 @@ import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, even
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
-import { aboutOf, guessGroups, listed, moved } from '../lib/groups.mjs';
+import { aboutOf, guessGroups, listed, moved, relatedTo, findAccounts } from '../lib/groups.mjs';
 import { holidayOn } from '../lib/holidays.mjs';
 import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
@@ -303,6 +303,14 @@ export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.is
    first; what is no favourite comes after them, as it stood. `moveAccount`: one of them moved among
    its like ('up', 'down', 'top'). */
 export const listedNow = () => listed(S.accounts);
+/* What the device knows of the favourites, for the screen where an account is added (the owner asked
+   for it, 2026-12-02): a word is looked for among them and the accounts their own words name
+   (`foundFor`), and a favourite is chosen to see who goes with it (`relatedOf`): lib/groups.mjs. Nothing
+   is asked outside for either: an account listed there is read when the reader adds it, not before. */
+const known = () => S.accounts.map(a => ({ h: a.h, name: a.name, shown: shownName(a), about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group }));
+const addable = x => x.fav || namesIn('@' + x.h).length === 1;
+export const foundFor = words => findAccounts(known(), words).filter(addable);
+export const relatedOf = hdl => relatedTo(known(), hdl).filter(addable);
 export function inOrder(list, of = x => x.h) {
   const rank = new Map(listed(S.accounts).all.map((a, i) => [key(a.h), i]));
   const at = x => { const r = rank.get(key(of(x))); return r == null ? 1e9 : r; };

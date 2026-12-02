@@ -20,7 +20,11 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
   round picture (see "An event on the screen"). Nothing else is fetched there: pictures of posts
   (`https://pbs.twimg.com/media/…`) and accounts' own pictures (`https://pbs.twimg.com/profile_images/…`),
   as `src/lib/readers.mjs` tells them (`picture`, `portrait`).
-- Only accounts somebody named are read. Nothing is searched; there are no search suggestions.
+- Only accounts somebody named are read. Nothing is searched outside the device; there are no search
+  suggestions from anybody. (A word typed where an account is added is looked for among what the device
+  knows, and for all of X the reader is handed to X's own search page by a link: see "Where an account
+  is added" below. The app asks no service to search: X's own search needs X's API with a key and a
+  sign-in, which is the owner's decision, and nothing unofficial is ever used for a search.)
 - Gently: two reads at a time, half a second apart; a reader that says "too many" rests ten minutes; an
   account read within half an hour is not read again by itself. Do not make it faster.
 - What cannot be read is said to be unread and what was read before stays. Nothing is made up.
@@ -400,6 +404,25 @@ half a second apart, as before: do not make it faster), and what is kept grows: 
 storage may fill (the line under the top bar says when something could not be kept; the README says
 so). A group is looked for only around the account that was read (`guessGroups(…, about)`): every
 favourite against every other, each time one is read, would be slow with many.
+
+Where an account is added (the owner asked for it, 2026-12-02: 「アカウント検索は、アカウント名だけで
+なく、通常のキーワード検索ができ、検索結果が下に表示されるようにして。検索欄をもう一個つくり、お気に入りに
+登録されているものを選ぶと、そのアカウントのグループやグループのアカウントが表示され、表示全てに追加ボタン
+が表示され、ボタンを押すとお気に入りに追加されるようにして」). The first field takes an account's name as
+before (@name, its address on X, or its name alone), and a word too: what is not written as an account's
+name is looked for among what the device knows (`findAccounts` in `src/lib/groups.mjs`, `foundFor` in
+`src/app/core.mjs`): the favourites (their names on X, the names the reader gave them, their @names,
+their own words, their group's name), and the accounts a favourite's own words name. What is found is
+listed under the fields: a favourite as a way to its own screen (「登録済み」), an account that is none
+yet with the button 「追加」. X itself is not searched from the app: no service is asked (above). Under
+the list a button, 「X でさがす ↗」, opens X's own search for the word in the browser, and that is all the
+app does for a search of X. A name that turns out to be no account's has what the device knows of the
+word listed under the reader's answer. The second field (「お気に入りからさがす」) looks through the
+favourites as it is typed in and shows them to be chosen; one chosen, its group, the group's members,
+and the accounts its own words and its group's words name are listed (`relatedTo`, `relatedOf`), each
+with 「追加」 when it is no favourite yet. An account listed is read when the reader adds it, not
+before: nothing is read because another account names it. Added, it is read with the accounts that are
+due, and its group is found as any favourite's is.
 
 An event has a time at which it ends (the owner asked for it, 2026-12-02, with the words above: a start
 time and an end time). It is written in by hand: in an event of the reader's own, and as a correction of
