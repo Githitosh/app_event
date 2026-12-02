@@ -18,7 +18,6 @@ import { ownItem, joinOwn, hueOf, photosOf, OWN_MOST } from './own.mjs';
 
 export const FORMAT = 'eventbook-backup';
 export const VERSION = 1;
-export const MAX_ACCOUNTS = 100;
 
 const HANDLE = /^[A-Za-z0-9_]{1,15}$/, DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/;
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -121,7 +120,7 @@ export function unpack(text) {
        the reader's own (lib/own.mjs: never read; its name is the one typed, so one without a name is
        none); hue: the colour chosen for its round picture. */
     .filter(a => a.own !== true || cleanName(a.name))
-    .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: a.own === true ? cleanName(a.name) : str(a.name, 100), added: day(a.added), ...(cleanName(a.label) ? { label: cleanName(a.label) } : {}), ...(a.hidden === true ? { hidden: true } : {}),
+    .map(a => ({ h: a.h, name: a.own === true ? cleanName(a.name) : str(a.name, 100), added: day(a.added), ...(cleanName(a.label) ? { label: cleanName(a.label) } : {}), ...(a.hidden === true ? { hidden: true } : {}),
       ...(a.own === true ? { own: true } : {}), ...(hueOf(a.hue) != null ? { hue: a.hue } : {}),
       /* group: the group it is a member of, by the name of the group's own account (lib/merge.mjs groupsOf) */
       ...(typeof a.group === 'string' && HANDLE.test(a.group) && a.group.toLowerCase() !== a.h.toLowerCase() ? { group: a.group.toLowerCase() }
@@ -149,7 +148,7 @@ export function join(mine, theirs) {
   const accounts = [...(mine.accounts || [])];
   let added = 0;
   for (const a of theirs.accounts || []) {
-    if (accounts.some(x => key(x.h) === key(a.h)) || accounts.length >= MAX_ACCOUNTS) continue;
+    if (accounts.some(x => key(x.h) === key(a.h))) continue;
     accounts.push(a); added++;
   }
   const cache = { ...(mine.cache || {}) };

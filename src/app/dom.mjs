@@ -20,6 +20,8 @@ export const icon = (d, cls) => { const s = h('svg', { viewBox: '0 0 24 24', fil
 export const PIN = 'M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21zM12 12.5a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z';
 export const CHEV = 'M6 9l6 6 6-6';
 export const LEFT = 'M15 6l-6 6 6 6';
+export const UP = 'M6 15l6-6 6 6';
+export const TOP = 'M6 5h12M6 18l6-6 6 6';
 export const RIGHT = 'M9 6l6 6-6 6';
 export const CROSS = 'M6 6l12 12M18 6L6 18';
 export const PEN = 'M4 20h4L19.5 8.5l-4-4L4 16v4zM13.5 6.5l4 4';

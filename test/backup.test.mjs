@@ -92,11 +92,13 @@ test('read back in: nothing here is lost, what is missing is added, the newer wi
   assert.equal(all.edits['101:2026-12-05'].title, 'ここで直した');                // corrected later here
   assert.equal(all.edits['102:2026-12-06'].hidden, true);
   assert.deepEqual(Object.keys(all.gcal.sent), ['101:2026-12-05']);
-  /* The file's reading wins when it is the later one; a hundred favourites at most. */
+  /* The file's reading wins when it is the later one. */
   assert.equal(join({ accounts: mine.accounts, cache: { sample_idol: { at: 1, list: [] } } }, state()).cache.sample_idol.at, 1000);
   const many = { accounts: Array.from({ length: 150 }, (x, i) => ({ h: 'acc_' + i, name: '' })) };
-  assert.equal(join(mine, many).accounts.length, 100);
-  assert.equal(unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: many.accounts })).data.accounts.length, 100);
+  /* (The favourites have no limit: the owner, 2026-12-02. Every one of them comes in, once.) */
+  assert.equal(join(mine, many).accounts.length, mine.accounts.length + 150);
+  assert.equal(join(join(mine, many), many).accounts.length, mine.accounts.length + 150);
+  assert.equal(unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: [...many.accounts, ...many.accounts] })).data.accounts.length, 150);
 });
 
 test('a favourite put out of sight is kept so in a backup', () => {

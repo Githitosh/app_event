@@ -1,7 +1,7 @@
 /* A group and its members, told from what the accounts say of themselves on X (lib/groups.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessGroups, aboutOf } from '../src/lib/groups.mjs';
+import { guessGroups, aboutOf, listed, moved } from '../src/lib/groups.mjs';
 
 test("a member's name carries its group's name beside its own", () => {
   assert.deepEqual(guessGroups([
@@ -63,4 +63,48 @@ test("a group of the reader's own making is found by its name", () => {
 
 test("an account's own words are kept as text, not too long", () => {
   assert.deepEqual([aboutOf(' a\u0000b\n c '), aboutOf(5), aboutOf(null), [...aboutOf('あ'.repeat(900))].length, [...aboutOf('👩‍🎤'.repeat(300))].length <= 400], ['a b\n c', '', '', 400, true]);
+});
+
+test("the favourites as they are listed: the accounts in the reader's order, the groups' own accounts apart from them", () => {
+  const list = [{ h: 'Group_A' }, { h: 'a', group: 'group_a' }, { h: 'solo' }, { h: 'me_g', own: true }, { h: 'b', group: 'ME_G', hidden: true }, { h: 'c', group: 'gone' }, { h: 'self', group: 'self' }];
+  const names = l => l.map(a => a.h);
+  const got = listed(list);
+  /* (an account out of sight is listed as any other; a group that is not among the favourites, or an account's own name, is no group) */
+  assert.deepEqual([names(got.favs), names(got.groups), names(got.all)], [['a', 'solo', 'b', 'c', 'self'], ['Group_A', 'me_g'], ['a', 'solo', 'b', 'c', 'self', 'Group_A', 'me_g']]);
+  assert.deepEqual([listed(null).all, listed([null, {}, { h: 'x' }]).favs.length], [[], 1]);
+});
+
+test('a favourite is moved among its like: up, down, to the top', () => {
+  const list = [{ h: 'Group_A' }, { h: 'a', group: 'group_a' }, { h: 'solo' }, { h: 'me_g', own: true }, { h: 'b', group: 'me_g' }, { h: 'c' }];
+  const names = l => l.map(a => a.h).join(' '), shown = l => names(listed(l).favs) + ' | ' + names(listed(l).groups);
+  assert.equal(shown(list), 'a solo b c | Group_A me_g');
+  assert.equal(shown(moved(list, 'B', 'up')), 'a b solo c | Group_A me_g');
+  assert.equal(shown(moved(list, 'solo', 'down')), 'a b solo c | Group_A me_g');
+  assert.equal(shown(moved(list, 'c', 'top')), 'c a solo b | Group_A me_g');
+  assert.equal(shown(moved(list, 'me_g', 'up')), 'a solo b c | me_g Group_A');           // a group among the groups
+  assert.equal(shown(moved(list, 'me_g', 'top')), 'a solo b c | me_g Group_A');
+  /* The other list keeps its places among all the favourites; nothing is lost, and what was given is not changed. */
+  assert.equal(names(moved(list, 'c', 'top')), 'Group_A c a me_g solo b');
+  assert.equal(names(list), 'Group_A a solo me_g b c');
+  /* Moved past an end, or by no way there is, or somebody who is no favourite: as it was. */
+  for (const [h, how] of [['a', 'up'], ['a', 'top'], ['c', 'down'], ['Group_A', 'up'], ['me_g', 'down'], ['solo', 'sideways'], ['nobody', 'up']]) assert.equal(names(moved(list, h, how)), names(list), h + ' ' + how);
+  assert.deepEqual([moved(null, 'a', 'up'), moved([], 'a', 'up')], [[], []]);
+});
+
+test('only the account read just now, and those that speak of it, are looked at', () => {
+  const list = [
+    { h: 'group_a', name: 'グループA' }, { h: 'm1', name: '花子（グループA）' }, { h: 'm2', name: '太郎', about: '@group_a 所属' },
+    { h: 'group_b', name: 'ユニットB' }, { h: 'n1', name: '次郎（ユニットB）' }, { h: 'else', name: 'べつの人' },
+  ];
+  assert.deepEqual(guessGroups(list), { m1: 'group_a', m2: 'group_a', n1: 'group_b' });
+  /* A member read: its own group. A group's own account read: its members. Nothing of the other group. */
+  assert.deepEqual([guessGroups(list, 'M1'), guessGroups(list, 'group_a'), guessGroups(list, 'n1'), guessGroups(list, 'else')], [{ m1: 'group_a' }, { m1: 'group_a', m2: 'group_a' }, { n1: 'group_b' }, {}]);
+  /* Somebody who is no favourite: nothing. An account that could be in two groups alike is in none, whichever of them was read. */
+  const two = [{ h: 'g1', name: 'グループA' }, { h: 'g2', name: 'ユニットB' }, { h: 'm', name: '花子', about: '@g1 @g2' }];
+  assert.deepEqual([guessGroups(list, 'nobody'), guessGroups(two, 'g1'), guessGroups(two, 'm')], [{}, {}, {}]);
+  /* The favourites have no limit: a thousand of them are told quickly when one is read. */
+  const many = Array.from({ length: 1000 }, (x, n) => ({ h: 'acc' + n, name: 'アカウント' + n + '（グループ' + (n % 50) + '番）', about: 'よろしく @acc' + ((n + 1) % 1000) }));
+  many.push({ h: 'grp7', name: 'グループ7番' });
+  const t0 = Date.now(), got = guessGroups(many, 'grp7');
+  assert.deepEqual([Object.keys(got).length, got.acc7, got.acc57, Date.now() - t0 < 2000], [20, 'grp7', 'grp7', true]);
 });

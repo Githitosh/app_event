@@ -16,7 +16,7 @@ import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, even
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
-import { aboutOf, guessGroups } from '../lib/groups.mjs';
+import { aboutOf, guessGroups, listed, moved } from '../lib/groups.mjs';
 import { holidayOn } from '../lib/holidays.mjs';
 import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
@@ -28,7 +28,6 @@ import { ownItem, newOwn, fieldsOf, ownKey, withOwn, newAccount, hueOf, photoOf,
 import { photoOpen, photoCut } from './dom.mjs';
 import * as native from './native.mjs';
 
-export const MAX = 100;          // favourites
 const FIRST_PAGES = 2;           // a first read goes about forty posts back; later reads take the latest twenty
 const TTL = 30 * 60e3;           // an account read less than half an hour ago is not read again by itself
 const RETRY = 5 * 60e3;          // an account that could not be read is left alone for five minutes
@@ -124,7 +123,7 @@ export async function restore() {
      gone by are kept for the calendar: lib/merge.mjs PAST_DAYS). */
   const since = addDays(S.today, -PAST_DAYS);
   S.own = (Array.isArray(own) ? own : []).map(ownItem).filter(o => o && (o.until || o.date) >= since).slice(0, OWN_MOST);
-  S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h)).slice(0, MAX);
+  S.accounts = (Array.isArray(accounts) ? accounts : []).filter(x => x && /^[A-Za-z0-9_]{1,15}$/.test(x.h));
   for (const a of S.accounts) {
     const label = cleanName(a.label); if (label) a.label = label; else delete a.label;
     if (a.own !== true) delete a.own;
@@ -297,6 +296,22 @@ export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.is
    `groupsNow()`: { [the group's own account]: [its members] }, as kept. `setGroups(next)`: the same
    shape, kept in place of what was there: an account is a member of one group at most, a group's own
    account is no member, and nobody is in a group of the reader's own making or of themselves. */
+/* The favourites as they are listed (the owner asked for it, 2026-12-02): the accounts in the reader's
+   order, the groups' own accounts apart from them (lib/groups.mjs listed). That order says who stands
+   first where several favourites stand together: `inOrder(list)` puts a list of them (an event's
+   accounts; `of`: how one of the list tells its account's name) into it, the reader's first favourite
+   first; what is no favourite comes after them, as it stood. `moveAccount`: one of them moved among
+   its like ('up', 'down', 'top'). */
+export const listedNow = () => listed(S.accounts);
+export function inOrder(list, of = x => x.h) {
+  const rank = new Map(listed(S.accounts).all.map((a, i) => [key(a.h), i]));
+  const at = x => { const r = rank.get(key(of(x))); return r == null ? 1e9 : r; };
+  return [...(list || [])].sort((a, b) => at(a) - at(b));
+}
+export function moveAccount(hdl, how) {
+  S.accounts = moved(S.accounts, hdl, how);
+  rebuild(); save();
+}
 export function groupsNow() {
   const out = {};
   for (const a of S.accounts) if (a.group && has(a.group)) (out[key(a.group)] || (out[key(a.group)] = [])).push(key(a.h));
@@ -307,10 +322,10 @@ export function groupsNow() {
    becomes a favourite, and whenever a favourite is read. Only an account that is in no group is given
    one: what the reader set by hand stays as it is, and an account the reader took out of its group
    (`nogroup`) is not put back. Nothing is taken out of a group here. → whether anything was set. */
-function autoGroups() {
+function autoGroups(hdl) {
   if (DEMO) return false;
   /* (an account of the reader's own goes by the name it is shown under: it has no other) */
-  const told = guessGroups(S.accounts.map(a => ({ h: a.h, name: a.own ? shownName(a) : a.name, about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group, fixed: a.nogroup })));
+  const told = guessGroups(S.accounts.map(a => ({ h: a.h, name: a.own ? shownName(a) : a.name, about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group, fixed: a.nogroup })), hdl);
   let set = false;
   for (const a of S.accounts) { const g = told[key(a.h)]; if (g && !a.group && has(g)) { a.group = g; set = true; } }
   return set;
@@ -320,12 +335,11 @@ function autoGroups() {
    `fresh`: { name, members }: a group made there by typing its name (the owner asked for it, 2026-12-02:
    a group is made here too, not only from an account of X). The name typed is an account of the reader's
    own, kept among the favourites as a name typed for an event is (`whose`); a name a favourite is shown
-   under already is that favourite. → 'favs' when the favourites are full (nothing is changed then). */
+   under already is that favourite. */
 export function setGroups(next, fresh = null) {
   next = { ...(next || {}) };
   if (fresh && cleanName(fresh.name) && Array.isArray(fresh.members) && fresh.members.length) {
     const hdl = whose({ who: fresh.name });
-    if (hdl == null) return 'favs';
     if (hdl) next[key(hdl)] = [...(Array.isArray(next[key(hdl)]) ? next[key(hdl)] : []), ...fresh.members];
   }
   const of = new Map(), mains = new Set();
@@ -340,7 +354,6 @@ export function setGroups(next, fresh = null) {
     if (g && mains.has(g)) { a.group = g; delete a.nogroup; } else { delete a.group; if (had) a.nogroup = true; }
   }
   rebuild(); save();
-  return 'ok';
 }
 /* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
    still read, but its events are left out of every list, of the calendar and of the reminders, until it
@@ -408,22 +421,20 @@ export function showArea(pref, on) {
 export const ownOf = id => S.own.find(o => o.id === id) || null;
 /* Whose such an event is: the favourite chosen (`h`), or the name typed in its place (`who`). A name
    typed is the favourite's that is shown under it (or its @name); else it becomes an account of the
-   reader's own, kept among the favourites. → the @name, '' for nobody's, null when the favourites are
-   full. */
+   reader's own, kept among the favourites. → the @name, or '' for nobody's. (The favourites have no
+   limit: the owner, 2026-12-02.) */
 function whose(fields) {
   const name = cleanName(fields.who);
   if (!name) return fields.h || '';
   const same = s => String(s).normalize('NFKC').toLowerCase();
   const had = S.accounts.find(a => same(shownName(a)) === same(name) || same('@' + a.h) === same(name));
   if (had) return had.h;
-  if (S.accounts.length >= MAX) return null;
   const a = newAccount(name, Date.now(), S.today, S.accounts.map(x => x.h));
   if (!a) return '';
   S.accounts.push(a);
   return a.h;
 }
-/* → the event; 'full' (no more events of the reader's own), 'favs' (no more favourites, for the name
-   typed), or null (no event: no name or no day). */
+/* → the event; 'full' (no more events of the reader's own), or null (no event: no name or no day). */
 export function addOwn(fields) {
   /* (No room: an event of the reader's own that is over makes room, the one longest over first.) */
   if (S.own.length >= OWN_MOST) {
@@ -434,7 +445,6 @@ export function addOwn(fields) {
   }
   if (!fieldsOf(fields)) return null;
   const hdl = whose(fields);
-  if (hdl == null) return 'favs';
   const o = newOwn({ ...fields, h: hdl }, Date.now(), S.today, S.own.map(x => x.id));
   if (!o) return null;
   S.own.push(o);
@@ -445,7 +455,6 @@ export function changeOwn(id, fields) {
   const o = ownOf(id);
   if (!o || !fieldsOf(fields)) return null;
   const hdl = whose(fields);
-  if (hdl == null) return 'favs';
   Object.assign(o, fieldsOf({ ...fields, h: hdl }), { at: Date.now() });
   rebuild(); save();
   return o;
@@ -506,7 +515,7 @@ export function keep(entry) {
     about: aboutOf(entry.about != null ? entry.about : (S.cache[key(entry.h)] || {}).about) };
   pictures(entry.h, entry.pending, intoCache(entry.h));
   wantFace(entry.h, entry.face);
-  if (a) autoGroups();
+  if (a) autoGroups(entry.h);
 }
 
 /* ---------- the letters in pictures ----------
@@ -643,7 +652,6 @@ export function refresh(all) {
 /* ---------- favourites ---------- */
 export function register(entry) {
   if (has(entry.h)) { keep(entry); return 'already'; }
-  if (S.accounts.length >= MAX) return 'full';
   S.accounts.push({ h: entry.h, name: entry.name || '', added: S.today });
   if (entry.at || entry.state) keep(entry);
   rebuild(); save();

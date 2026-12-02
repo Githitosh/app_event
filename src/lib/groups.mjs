@@ -65,8 +65,11 @@ function says(x, y) {
    → { [a member's name, in small letters]: its group's own account, in small letters }: what is to be
    set now. Only an account that is in no group, has no members and was not taken out of a group by hand
    is given one; a group's own account is in no group itself; an account of the reader's own is nobody's
-   member by itself. */
-export function guessGroups(accounts) {
+   member by itself.
+   `about`: the account that was read just now (its name). Then only that account, and the accounts that
+   say something of it, are looked at: nothing else can have changed, and the favourites have no limit
+   (every one against every other, each time one is read, would be slow with many). */
+export function guessGroups(accounts, about = null) {
   const all = (accounts || []).filter(a => a && a.h).map(a => ({
     k: low(a.h), name: String(a.name || ''), about: aboutOf(a.about), own: !!a.own, group: low(a.group), fixed: !!a.fixed,
     pieces: piecesOf(a.name), whole: wholeName(a.name), named: namedIn(aboutOf(a.about)),
@@ -74,9 +77,11 @@ export function guessGroups(accounts) {
   const here = new Set(all.map(a => a.k));
   for (const a of all) { if (!here.has(a.group) || a.group === a.k) a.group = ''; a.named.delete(a.k); }
   const leads = new Set(all.map(a => a.group).filter(Boolean));
-  const to = new Map();
+  const to = new Map(), one = about == null ? null : all.find(a => a.k === low(about));
+  if (about != null && !one) return {};
   for (const x of all) {
     if (x.own || x.group || x.fixed || leads.has(x.k)) continue;
+    if (one && x !== one && !says(x, one)) continue;
     let best = null, most = 0, tie = false;
     for (const y of all) {
       if (y === x || y.group) continue;
@@ -89,4 +94,31 @@ export function guessGroups(accounts) {
   /* A group's own account is no member: what would make it one is let go. */
   const mains = new Set(to.values());
   return Object.fromEntries([...to].filter(([k]) => !mains.has(k)));
+}
+
+/* The favourites as the favourites' screen lists them (the owner asked for it, 2026-12-02: 「グループと
+   分けて表示して、お気に入りは表示順変えられるように」): the accounts, in the reader's order; and apart from
+   them the groups' own accounts (an account another favourite is a member of), in theirs.
+   → { favs, groups, all }; `all`: the two one after the other. That is the order in which the favourites
+   stand where several stand together (an event's round pictures and names, a day's round pictures in the
+   calendar): the reader's first favourite first. */
+export function listed(accounts) {
+  const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a])), leads = new Set();
+  for (const a of list) { const g = a.group ? by.get(low(a.group)) : null; if (g && g !== a) leads.add(g); }
+  const favs = list.filter(a => !leads.has(a)), groups = list.filter(a => leads.has(a));
+  return { favs, groups, all: [...favs, ...groups] };
+}
+/* The favourites with one of them moved among its like (an account among the accounts, a group's own
+   account among the groups'): `how` is 'up', 'down' or 'top'. The others of its list keep their order;
+   the other list keeps its places among all the favourites. → the favourites, in their new order. */
+export function moved(accounts, h, how) {
+  const all = (accounts || []).slice(), { favs, groups } = listed(all);
+  const mine = [favs, groups].find(l => l.some(a => low(a.h) === low(h)));
+  if (!mine) return all;
+  const i = mine.findIndex(a => low(a.h) === low(h)), j = how === 'top' ? 0 : how === 'up' ? i - 1 : how === 'down' ? i + 1 : i;
+  if (j === i || j < 0 || j >= mine.length) return all;
+  const next = mine.slice();
+  next.splice(j, 0, next.splice(i, 1)[0]);
+  let n = 0;
+  return all.map(a => (mine.includes(a) ? next[n++] : a));
 }

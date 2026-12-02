@@ -831,7 +831,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('.homefoot .chip.fav').count(), 3);
     await go('#/favs');
     const row = '.idol.fav:has-text("友だちバンド")';
-    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(row + ' .name'), await text(row + ' .handle'), (await text(row + ' .cnt')).replace(/\s+/g, '')], ['3/100', '友だちバンド🎸', '自分で追加', '1件']);
+    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(row + ' .name'), await text(row + ' .handle'), (await text(row + ' .cnt')).replace(/\s+/g, '')], ['3', '友だちバンド🎸', '自分で追加', '1件']);
     const hdl = (await page.getAttribute(row + ' a.main', 'href')).split('/').pop();
     assert.match(hdl, /^me_[0-9a-z]{1,12}$/);
     await shot('10g-own-account-favs');
@@ -858,7 +858,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await page.inputValue('.edit select[name="account"]'), await page.locator('.edit input[name="who"]').isVisible()], [hdl, false]);
     await page.click('.edit .links .ghost');
     await go('#/favs');
-    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), (await text(row + ' .cnt')).replace(/\s+/g, '')], ['3/100', '2件']);
+    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), (await text(row + ' .cnt')).replace(/\s+/g, '')], ['3', '2件']);
     /* The colour of its round picture is the reader's to choose, with its name (the pen): a few
        colours, one of them chosen. Nothing is kept when the box is left without saving. */
     const first = await page.getAttribute(row + ' .av', 'style');
@@ -1614,7 +1614,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.fill('.edit input[name="title"]', 'クリスマスの会');
     await page.click('.edit .save');
     await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 1);
-    assert.deepEqual([await day(), await page.locator('#main details.ev .tags .hand').count()], [[['クリスマスの会', 2, '森野さんぷる、ほしぞらパレット']], 1]);
+    assert.deepEqual([await day(), await page.locator('#main details.ev .tags .hand').count()], [[['クリスマスの会', 2, 'ほしぞらパレット、森野さんぷる']], 1]);   // (who: in the order of the favourites, whoever's event it was made one with)
     await page.focus('#main details.ev summary');
     await page.keyboard.press('Delete');
     await page.waitForFunction(() => !document.querySelector('.cal-day[data-day="2026-12-23"] .c'));
@@ -1629,7 +1629,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       [['直した予定', '統合した予定', '分けた予定'], ['ほしぞらの夜'], '12月23日(水)・「クリスマスの会」に統合', '統合を解除']);   // (what was unticked above stays parted, and is listed as such)
     await shot('17-edits-joined');
     await go('#/calendar?d=2026-12-23');
-    assert.deepEqual(await day(), [['クリスマスの会', 2, '森野さんぷる、ほしぞらパレット']]);
+    assert.deepEqual(await day(), [['クリスマスの会', 2, 'ほしぞらパレット、森野さんぷる']]);
     await go('#/edits');
     await page.click('.idol.joined .btn');
     await page.waitForFunction(() => !document.querySelector('.idol.joined'));
@@ -1680,7 +1680,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* The day of the group's concert: what the member announced for it (another name, no place, the same
        time) is the group's event, under the group's name and place, with both of them in it. */
     await go('#/calendar?d=2026-12-23');
-    assert.deepEqual([await day(), await text('#main details.ev .place'), await text('.daysum .count')], [[['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる']], '渋谷WWW・東京', '1件']);
+    assert.deepEqual([await day(), await text('#main details.ev .place'), await text('.daysum .count')], [[['ほしぞらの夜', 2, '森野さんぷる、ほしぞらパレット']], '渋谷WWW・東京', '1件']);   // (who: the accounts in the favourites' order, then the groups' own)
     await page.click('#main details.ev summary');
     assert.match(await text('details.ev[open] .memo .text'), /ほしぞらの夜[\s\S]*クリスマス朗読会/);
     await shot('18-group-event');
@@ -1697,7 +1697,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.uncheck('.edit .joins .pick input');
     await page.click('.edit .save');
     await page.waitForFunction(() => document.querySelectorAll('#main details.ev').length === 2);
-    assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる'], ['クリスマス朗読会', 1, '森野さんぷる']]);
+    assert.deepEqual(await day(), [['ほしぞらの夜', 2, '森野さんぷる、ほしぞらパレット'], ['クリスマス朗読会', 1, '森野さんぷる']]);
     /* Kept on the device, the group and what was parted; left to the rules again, it is the group's event once more. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.reload();
@@ -1708,7 +1708,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.idol.apart .btn');
     await page.waitForFunction(() => !document.querySelector('.idol.apart'));
     await go('#/calendar?d=2026-12-23');
-    assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、森野さんぷる']]);
+    assert.deepEqual(await day(), [['ほしぞらの夜', 2, '森野さんぷる、ほしぞらパレット']]);
     /* The group's own account put out of sight: the member's announcement stands by itself, as any favourite's. */
     await go('#/favs');
     await page.click(row('sample_idol') + ' .sight');
@@ -1759,7 +1759,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await shot('19-group-by-itself');
     /* What it announces for the day of the group's concert is the group's event. */
     await go('#/calendar?d=2026-12-23');
-    assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、そらの（ほしぞらパレット）'], ['クリスマス朗読会', 1, '森野さんぷる']]);
+    assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'そらの（ほしぞらパレット）、ほしぞらパレット'], ['クリスマス朗読会', 1, '森野さんぷる']]);
     /* An account the reader took out of the group by hand (the step before) is not put back, whatever
        it says of itself on X now. */
     ABOUT.sample_actor = '俳優。ほしぞらパレット（@sample_idol）にも出演';
@@ -1811,7 +1811,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await keepIt('sample_moon');
     assert.deepEqual([await says('sample_luna'), await says('sample_moon'), await says('sample_sora')], ['つきのひかり【公式】 のメンバー', 'グループ（メンバー1人）', 'ほしぞらパレット のメンバー']);
     await go('#/calendar?d=2026-12-26');
-    assert.deepEqual(await day(), [['つきのひかりの夜', 2, 'つきのひかり【公式】、るな']]);
+    assert.deepEqual(await day(), [['つきのひかりの夜', 2, 'るな、つきのひかり【公式】']]);
     /* (the favourites as they were before this: the accounts kept here are taken out again) */
     await go('#/favs');
     for (const h of ['sample_luna', 'sample_moon', 'sample_sora']) {
@@ -1847,7 +1847,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const made = '.idol.fav:has(.name:text-is("ほしもり座"))';
     const hdl = (await page.getAttribute(made + ' a.main', 'href')).split('/').pop();
     assert.match(hdl, /^me_[0-9a-z]{1,12}$/);
-    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(made + ' .handle'), (await text(row('sample_actor') + ' .handle')).replace(/^.*・/, ''), net.asked.slice(before)], ['3/100', '自分で追加・グループ（メンバー1人）', 'ほしもり座 のメンバー', []]);
+    assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(made + ' .handle'), (await text(row('sample_actor') + ' .handle')).replace(/^.*・/, ''), net.asked.slice(before)], ['3', '自分で追加・グループ（メンバー1人）', 'ほしもり座 のメンバー', []]);
     /* It is chosen like the others from then on (it has no @name); one more member is ticked. */
     await page.click('.rowbtns .groups');
     await page.waitForSelector('dialog.form-box[open]');
@@ -1868,7 +1868,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.selectOption('.ownbox select[name="account"]', hdl);
     await page.click('.ownbox .save');
     await page.waitForSelector('details.ev[open] .tags .own');
-    assert.deepEqual([await page.locator('details.ev[open] .who .av').count(), await text('.daysum .names')], [3, 'ほしもり座・ほしぞらパレット・森野さんぷる']);
+    assert.deepEqual([await page.locator('details.ev[open] .who .av').count(), await text('.daysum .names')], [3, 'ほしぞらパレット・森野さんぷる・ほしもり座']);
     /* Kept on the device; the group taken out of the favourites, its members are members of nothing, and
        the day's two announcements are two events again. */
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -1883,6 +1883,88 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await go('#/calendar?d=2026-12-23');
     assert.equal((await day()).length, 2);
     assert.deepEqual(net.asked.slice(before).filter(x => x.includes(hdl)), []);
+  });
+
+  await step("the favourites are put in the reader's order, and listed apart from the groups; who stands first in an event and on a day follows that order", async () => {
+    const names = sel => page.locator(sel + ' .idol.fav .name').allInnerTexts();
+    const row = h => `.idol.fav[data-h="${h}"]`;
+    /* (which of a day's round pictures is a photo: 森野さんぷる has one, ほしぞらパレット has none) */
+    const marks = () => page.locator('.cal-day[data-day="2026-12-13"] .marks .av').evaluateAll(l => l.map(a => a.classList.contains('photo')));
+    const who = async () => { await go('#/calendar?d=2026-12-13'); return [await text('#main details.ev:has(h3:text-is("サンプル合同祭")) .who span:not(.av)'), await text('.daysum .names'), await marks()]; };
+    /* A day on which both favourites have an event of their own, and one they announce together. */
+    POSTS.sample_idol.push({ id: '1010', at: '2026-12-07T07:00:00Z', text: '12/13(日)『サンプル合同祭』\n会場：サンプルホール\n開演 15:00' });
+    POSTS.sample_actor.push({ id: '2010', at: '2026-12-07T08:00:00Z', text: '12/13(日)『サンプル合同祭』\n会場：サンプルホール\n開演 15:00' });
+    await go('#/favs');
+    await page.clock.fastForward(20e3);
+    await page.click('.rowbtns button:has-text("すべて更新")');
+    await page.waitForFunction(() => !document.querySelector('#reload.spin'));
+    /* (The member the reader put into a group by hand in the step before is found again by itself, by
+       what it says of itself on X, once that group is gone: it is taken out by hand, and stays out.) */
+    if (await page.locator('.grouplist').count()) {
+      await page.click('.rowbtns .groups');
+      await page.waitForSelector('dialog.form-box[open]');
+      await page.uncheck('dialog.form-box .members .pick input:checked');
+      await page.click('dialog.form-box .save');
+      await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
+    }
+    assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count(), await text('.rowbtns .sort'), await page.getAttribute('.rowbtns .sort', 'aria-pressed')], [['ほしぞらパレット', '森野さんぷる'], 0, '並べ替え', 'false']);
+    assert.deepEqual(await who(), ['ほしぞらパレット、森野さんぷる', 'ほしぞらパレット・森野さんぷる', [false, true]]);
+    /* 「並べ替え」: each row has three buttons in the place of its others (to the top, up, down), is no
+       way to the account's screen, and moves among its like; one that would move nothing is not to be pressed. */
+    await go('#/favs');
+    await page.click('.rowbtns .sort');
+    const buttons = h => page.locator(row(h) + ' .move').evaluateAll(l => l.map(b => [b.className.replace('rm move ', ''), b.getAttribute('aria-label'), b.disabled]));
+    assert.deepEqual([await text('.rowbtns .sort'), await page.getAttribute('.rowbtns .sort', 'aria-pressed'), await page.locator('.idol.fav.sorting').count(), await page.locator('.idol.fav a.main, .idol.fav .sight, .idol.fav .rename').count()], ['完了', 'true', 2, 0]);
+    assert.deepEqual(await buttons('sample_idol'), [['top', 'ほしぞらパレット を先頭へ', true], ['up', 'ほしぞらパレット を上へ', true], ['down', 'ほしぞらパレット を下へ', false]]);
+    assert.deepEqual((await buttons('sample_actor')).map(b => b[2]), [false, false, true]);
+    await page.click(row('sample_actor') + ' .move.up');
+    assert.deepEqual([await names('.favlist'), await page.evaluate(() => (document.activeElement.closest('.idol.fav') || {}).dataset.h)], [['森野さんぷる', 'ほしぞらパレット'], 'sample_actor']);
+    await page.click(row('sample_idol') + ' .move.top');
+    assert.deepEqual(await names('.favlist'), ['ほしぞらパレット', '森野さんぷる']);
+    await page.click(row('sample_idol') + ' .move.down');
+    assert.deepEqual(await names('.favlist'), ['森野さんぷる', 'ほしぞらパレット']);
+    await shot('21-favourites-in-order');
+    await page.click('.rowbtns .sort');
+    assert.deepEqual([await text('.rowbtns .sort'), await page.locator('.idol.fav.sorting').count(), await page.locator('.idol.fav a.main').count(), await names('.favlist')], ['並べ替え', 0, 2, ['森野さんぷる', 'ほしぞらパレット']]);
+    /* The reader's first favourite stands first: in the event they announce together, in the day at a
+       glance, among the day's round pictures in the calendar, and in today's list of the favourites. */
+    assert.deepEqual(await who(), ['森野さんぷる、ほしぞらパレット', '森野さんぷる・ほしぞらパレット', [true, false]]);
+    await go('#/');
+    assert.deepEqual(await page.locator('.homefoot .chips .chip.fav a').evaluateAll(l => l.map(a => a.firstChild.textContent)), ['森野さんぷる', 'ほしぞらパレット']);
+    /* Kept on the device; and the rows are rows again when the screen is opened anew. */
+    await go('#/favs');
+    await page.click('.rowbtns .sort');
+    await go('#/');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await go('#/favs');
+    assert.deepEqual([await names('.favlist'), await page.locator('.idol.fav.sorting').count()], [['森野さんぷる', 'ほしぞらパレット'], 0]);
+    /* A group's own account is listed apart from the accounts, under a heading of its own; in an event
+       it stands after them. */
+    await page.click('.rowbtns .groups');
+    await page.waitForSelector('dialog.form-box[open]');
+    await page.selectOption('dialog.form-box select', 'sample_idol');
+    await page.check('dialog.form-box .members .pick input');
+    await page.click('dialog.form-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
+    assert.deepEqual([await names('.favlist'), await page.locator('#main .sec h2').allInnerTexts(), await names('.grouplist'), (await text('.hero .count')).replace(/\s+/g, '').replace('/100', '')], [['森野さんぷる'], ['グループ'], ['ほしぞらパレット'], '2']);
+    await shot('21-favourites-and-groups');
+    await page.click('.rowbtns .sort');
+    assert.deepEqual([(await buttons('sample_actor')).map(b => b[2]), (await buttons('sample_idol')).map(b => b[2])], [[true, true, true], [true, true, true]]);   // one of its like: nowhere to move
+    await page.click('.rowbtns .sort');
+    assert.equal((await who())[0], '森野さんぷる、ほしぞらパレット');
+    /* (as it was before this: no group, and the favourites in the order they were kept in) */
+    await go('#/favs');
+    await page.click('.rowbtns .groups');
+    await page.waitForSelector('dialog.form-box[open]');
+    await page.uncheck('dialog.form-box .members .pick input');
+    await page.click('dialog.form-box .save');
+    await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
+    await page.click('.rowbtns .sort');
+    await page.click(row('sample_idol') + ' .move.top');
+    await page.click('.rowbtns .sort');
+    assert.deepEqual([await names('.favlist'), await page.locator('.grouplist').count()], [['ほしぞらパレット', '森野さんぷる'], 0]);
   });
 
   await step('the engine that reads pictures starts from the app\'s own files and reads', async () => {

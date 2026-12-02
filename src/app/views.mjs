@@ -6,10 +6,10 @@
    that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
    the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
    the post's picture is not shown. */
-import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
+import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, UP, TOP, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
-  S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  S, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, listedNow, inOrder, moveAccount, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -47,12 +47,13 @@ export function avatar(handle, name, size) {
 }
 /* Whose events are on a day, as small round pictures under the day's number of events (the owner asked
    for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each favourite once, in the
-   order of the day's events; three at most, and when there are more, two and "…". They say nothing to a
-   screen reader: the day's own words say how many events it has. */
+   order of the favourites (the owner asked for it, 2026-12-02: the reader's first favourite first); three
+   at most, and when there are more, two and "…". They say nothing to a screen reader: the day's own words
+   say how many events it has. */
 function dayMarks(on) {
-  const who = [];
-  for (const e of on) for (const a of e.acts) if (!who.some(x => key(x) === key(a.h))) who.push(a.h);
-  const few = fewOf(who, 3);
+  const seen = [];
+  for (const e of on) for (const a of e.acts) if (!seen.some(x => key(x) === key(a.h))) seen.push(a.h);
+  const few = fewOf(inOrder(seen, x => x), 3);
   return h('span', { class: 'marks', 'aria-hidden': 'true' }, few.shown.map(x => avatar(x, nameOf(x), 'tiny')), few.more ? h('span', { class: 'etc', text: '…' }) : null);
 }
 const en = () => lang() === 'en';
@@ -114,7 +115,8 @@ export function eventCard(e, opened) {
   /* With no doors or start written, a single act's own time is the time to show. */
   const turn = !e.start && !e.open && e.acts.length === 1 ? e.acts[0].turn : '';
   const time = e.start || e.open || turn;
-  const names = e.acts.map(a => nameOf(a.h));
+  /* Who: in the order of the favourites, the reader's first favourite first (the owner asked for it, 2026-12-02). */
+  const acts = inOrder(e.acts), names = acts.map(a => nameOf(a.h));
   /* The app's own: was it handed to a calendar, has it changed since, is it waiting to be handed over. */
   const sent = sentOf(e), later = !sent && waiting(e);
   const tags = [
@@ -135,7 +137,7 @@ export function eventCard(e, opened) {
         tags.length ? h('div', { class: 'tags' }, tags) : null,
         h('h3', { text: titleOf(e) }),
         e.venue ? h('p', { class: 'place' }, icon(PIN), h('span', { text: e.venue + (e.pref ? '・' + prefShown(e.pref) : '') })) : null,
-        e.acts.length ? h('p', { class: 'who' }, e.acts.slice(0, 4).map(a => avatar(a.h, nameOf(a.h))), h('span', { text: names.slice(0, 2).join(t('ev.names')) + (names.length > 2 ? t('ev.others', names.length - 2) : '') })) : null),
+        acts.length ? h('p', { class: 'who' }, acts.slice(0, 4).map(a => avatar(a.h, nameOf(a.h))), h('span', { text: names.slice(0, 2).join(t('ev.names')) + (names.length > 2 ? t('ev.others', names.length - 2) : '') })) : null),
       icon(CHEV, 'chev')),
     h('div', { class: 'body' },
       note ? h('div', { class: 'memo' }, h('div', { class: 'label' }, t('edit.memo'), e.noted ? h('span', { class: 'hand', text: t('ev.edited') }) : null), h('div', { class: 'text' }, linked(note))) : null,
@@ -327,7 +329,6 @@ function ownEditor(e, google) {
         const v = f.value();
         if (!v) return;
         const now = changeOwn(o.id, v);
-        if (now === 'favs') return toast(t('add.full', MAX));
         if (!now) return toast(t('own.needDate'));
         followOwn(now); hooks.route(true); hooks.status();
       } }),
@@ -401,7 +402,6 @@ function ownAdder(day = () => S.calDay) {
         if (!v) return;
         const o = addOwn(v);
         if (o === 'full') return toast(t('own.full', OWN_MOST));
-        if (o === 'favs') return toast(t('add.full', MAX));
         if (!o) return toast(t('own.needDate'));
         followOwn(o); hooks.route(true); hooks.status();
       } }),
@@ -505,7 +505,7 @@ function dayEvents(head, list, day, on, none) {
    or a favourite put out of sight is followed here at once. */
 const unique = list => [...new Map(list.filter(Boolean).map(x => [fold(x), x])).values()];
 function daySummary(on) {
-  const places = unique(on.map(e => e.venue)), names = unique(on.flatMap(e => e.acts.map(a => nameOf(a.h))));
+  const places = unique(on.map(e => e.venue)), names = unique(inOrder(on.flatMap(e => e.acts)).map(a => nameOf(a.h)));
   return [
     h('p', { class: 'count num', text: t('n.events', on.length) }),
     places.length ? h('p', { class: 'places', 'aria-label': t('day.places') }, icon(PIN), h('span', { text: places.join(t('day.sep')) })) : null,
@@ -542,8 +542,8 @@ export function home() {
   const venues = new Set(month.filter(e => e.venue).map(e => fold(e.venue)));
   const shows = new Map();
   for (const e of month) for (const a of e.acts) shows.set(key(a.h), (shows.get(key(a.h)) || 0) + 1);
-  /* Every favourite, in the order they were added, each with a button that puts its events out of sight
-     or brings them back (the owner asked for it, 2026-12-01). */
+  /* Every favourite, in the order of the favourites' screen, each with a button that puts its events out
+     of sight or brings them back (the owner asked for it, 2026-12-01). */
   const favChip = a => {
     const name = shownName(a);
     return h('span', { class: 'chip fav' + (a.hidden ? ' off' : '') },
@@ -604,10 +604,10 @@ export function home() {
        events off the screen as the favourites grew. */
     S.accounts.length ? h('div', { class: 'homefoot' },
       h('p', { class: 'stats num' },
-        h('span', null, icon(STAR), h('b', { text: String(S.accounts.length) }), t('home.favs', MAX)),
+        h('span', null, icon(STAR), h('b', { text: String(S.accounts.length) }), t('home.favs')),
         h('span', null, icon(CAL), h('b', { text: month.length.toLocaleString('en-US') }), t('home.month')),
         h('span', null, icon(PIN), h('b', { text: venues.size.toLocaleString('en-US') }), t('home.venues'))),
-      h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }), S.accounts.map(favChip))) : null,
+      h('div', { class: 'chips' }, h('span', { class: 'label', text: t('home.chips') }), listedNow().all.map(favChip))) : null,
     /* The last thing on the screen (the owner asked for it here, 2026-12-01, out of the settings): the
        way to the events changed by hand, and the button that brings back at once what was put away
        (by a slide, mostly). */
@@ -947,35 +947,58 @@ async function editGroups() {
   const fresh = () => draft.get(NEW) || new Set();
   const check = () => { if (!fresh().size || typed.value.trim()) return true; pick.value = NEW; draw(); said.hidden = false; typed.focus(); return false; };
   if (!await formBox({ title: t('favs.groups'), body, save: t('edit.save'), cancel: t('edit.cancel'), check })) return;
-  const made = setGroups(Object.fromEntries([...draft].filter(([g]) => g !== NEW).map(([g, set]) => [g, [...set]])), fresh().size ? { name: typed.value, members: [...fresh()] } : null);
-  if (made === 'favs') toast(t('add.full', MAX));
+  setGroups(Object.fromEntries([...draft].filter(([g]) => g !== NEW).map(([g, set]) => [g, [...set]])), fresh().size ? { name: typed.value, members: [...fresh()] } : null);
   hooks.route(true); hooks.status();
 }
 
+/* The favourites' screen. The accounts are listed in the reader's order, and the groups' own accounts
+   apart from them, under a heading of their own (the owner asked for it, 2026-12-02: 「グループと分けて
+   表示して、お気に入りは表示順変えられるように」). 「並べ替え」 turns the rows into rows to be put in order:
+   each has three buttons (to the top, up, down) in the place of the others, and moves among its like;
+   「完了」 turns them back. A row that was moved stays under the finger where the page can follow it. The
+   order is kept with the favourites, and says who stands first where several favourites stand together
+   (core.mjs inOrder). It is left when another screen is opened. */
+let sorting = false;
+if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { sorting = false; });
 export function favs() {
   const ofX = S.accounts.filter(a => !a.own);
   const groups = groupsNow();
+  const lists = listedNow();
+  if (S.accounts.length < 2 || DEMO) sorting = false;
+  const move = (a, how) => {
+    const row = () => document.querySelector(`.idol.fav[data-h="${key(a.h)}"]`), was = row(), top = was ? was.getBoundingClientRect().top : 0;
+    moveAccount(a.h, how); hooks.route(true); hooks.status();
+    const now = row();
+    if (!now) return;
+    window.scrollBy(0, now.getBoundingClientRect().top - top);
+    const next = now.querySelector(`.move.${how}:not([disabled])`) || now.querySelector('.move:not([disabled])');
+    if (next) next.focus({ preventScroll: true });
+  };
   const count = new Map();
   for (const e of S.events) for (const a of e.acts) count.set(key(a.h), (count.get(key(a.h)) || 0) + 1);
   const row = a => {
     const c = S.cache[key(a.h)] || {};
     const bad = stateWord(c.state);
     const name = shownName(a);
-    return h('div', { class: 'idol fav' },
-      h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, name, 'big'),
+    const among = lists.groups.includes(a) ? lists.groups : lists.favs, at = among.indexOf(a);
+    return h('div', { class: 'idol fav' + (sorting ? ' sorting' : ''), 'data-h': key(a.h) },
+      /* (a row that is being put in order is no way to the account's screen) */
+      h(sorting ? 'div' : 'a', { class: 'main', href: sorting ? null : '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, name, 'big'),
         h('div', { class: 't' }, h('div', { class: 'name', text: name }),
           /* (An account of the reader's own has no @name and is never read: it says whose it is.) */
           h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: (a.own ? t('own.tag') : '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never')))) + (a.hidden ? '・' + t('favs.hidden') : '')
             /* (which group it is in, or that it is a group's own account, and of how many) */
             + (a.group && has(a.group) ? '・' + t('favs.memberOf', nameOf(a.group)) : '') + ((groups[key(a.h)] || []).length ? '・' + t('favs.groupOf', groups[key(a.h)].length) : '') }))),
+      sorting ? [['top', TOP, at > 0], ['up', UP, at > 0], ['down', CHEV, at < among.length - 1]].map(([how, d, can]) =>
+        h('button', { class: 'rm move ' + how, type: 'button', disabled: !can, 'aria-label': t('favs.' + how, name), onclick: () => move(a, how) }, icon(d))) : null,
       /* Its events are put out of sight, or brought back, with one press here too: the same button as
          on today's screen (the owner asked for it, 2026-12-01). */
-      h('div', { class: 'side' },
+      sorting ? null : h('div', { class: 'side' },
         h('div', { class: 'cnt num' }, h('b', { text: String(count.get(key(a.h)) || 0) }), t('count.events', count.get(key(a.h)) || 0)),
         DEMO ? null : h('button', { class: 'sight', type: 'button', 'aria-pressed': String(!!a.hidden), 'aria-label': t(a.hidden ? 'home.show.label' : 'home.hide.label', name), text: t(a.hidden ? 'home.show' : 'favs.mute'),
           onclick: () => { showAccount(a.h, !!a.hidden); hooks.route(true); hooks.status(); } })),
-      DEMO ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.edit'), 'aria-label': t('favs.edit.label', name), onclick: () => editName(a) }, icon(PEN)),
-      h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
+      DEMO || sorting ? null : h('button', { class: 'rm rename', type: 'button', title: t('favs.edit'), 'aria-label': t('favs.edit.label', name), onclick: () => editName(a) }, icon(PEN)),
+      sorting ? null : h('button', { class: 'rm', type: 'button', 'aria-label': t('favs.remove', name), onclick: async () => { if (await confirmBox(t('favs.remove.ask', name), t('dlg.remove'), t('dlg.cancel'), true)) { unregister(a.h); hooks.route(true); hooks.status(); } } }, icon(CROSS)));
   };
   const share = async () => {
     /* (The accounts of X only: one of the reader's own has no @name anybody else could add.) */
@@ -983,13 +1006,17 @@ export function favs() {
     if (r === 'copied') toast(t('share.copied')); else if (r === 'failed') toast(t('share.failed'));
   };
   return [
-    h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num' }, String(S.accounts.length), h('small', { text: ' / ' + MAX })))),
-    h('div', { class: S.accounts.length ? 'box' : null, style: 'margin-top:16px' }, S.accounts.length ? S.accounts.map(row) : nothingYet()),
+    h('section', { class: 'hero' }, h('h1', null, t('favs.title'), h('span', { class: 'count num', text: String(S.accounts.length) }))),
+    S.accounts.length ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
+    lists.favs.length ? h('div', { class: 'box favlist', style: 'margin-top:16px' }, lists.favs.map(row)) : null,
+    lists.groups.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.groupsTitle') })) : null,
+    lists.groups.length ? h('div', { class: 'box grouplist' }, lists.groups.map(row)) : null,
     h('div', { class: 'rowbtns' },
       h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
       ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
       ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null,
-      S.accounts.length && !DEMO ? h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null),
+      S.accounts.length && !DEMO ? h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null,
+      S.accounts.length > 1 && !DEMO ? h('button', { class: 'btn sort' + (sorting ? '' : ' ghost'), type: 'button', 'aria-pressed': String(sorting), onclick: () => { sorting = !sorting; hooks.route(true); }, text: t(sorting ? 'favs.sort.done' : 'favs.sort') }) : null),
   ];
 }
 
@@ -1034,13 +1061,12 @@ export function add(params) {
   /* (The name an account of the reader's own is kept under is no account of X: it is not read.) */
   const names = namesIn(q).filter(x => !isOwn(x));
   const out = h('div', { class: 'result' });
-  const room = () => MAX - S.accounts.length;
+  /* (The favourites have no limit: the owner, 2026-12-02. Their number is said, and no more.) */
   const addMany = (list, box) => {
     const left = list.filter(x => !has(x));
-    const take = left.slice(0, Math.max(0, room()));
-    for (const x of take) register({ h: x, name: '' });
+    for (const x of left) register({ h: x, name: '' });
     refresh(false);
-    box.replaceChildren(h('p', { class: 'msg good', text: t('add.many.done', take.length) + (take.length < left.length ? t('add.many.over', MAX, left.length - take.length) : '') }),
+    box.replaceChildren(h('p', { class: 'msg good', text: t('add.many.done', left.length) }),
       S.online ? null : h('p', { class: 'msg', text: t('status.offline') }),
       h('a', { class: 'btn', href: '#/favs', text: t('add.seeFavs') }));
     hooks.status();
@@ -1050,8 +1076,7 @@ export function add(params) {
     const act = h('div', { class: 'rowbtns' });
     const button = () => act.replaceChildren(has(r.h)
       ? h('a', { class: 'btn ghost', href: '#/favs', text: t('add.registered') })
-      : room() <= 0 ? h('p', { class: 'msg bad', text: t('add.full', MAX) })
-        : h('button', { class: 'btn', type: 'button', text: t('add.register'), onclick: () => { register(r); hooks.status(); button(); } }));
+      : h('button', { class: 'btn', type: 'button', text: t('add.register'), onclick: () => { register(r); hooks.status(); button(); } }));
     button();
     out.replaceChildren(
       h('div', { class: 'card' },
@@ -1078,14 +1103,13 @@ export function add(params) {
   } else if (names.length > 1) {
     const fresh = names.filter(x => !has(x));
     out.replaceChildren(h('div', { class: 'card' }, h('h2', { text: t('add.many', names.length) }), h('p', { text: names.map(x => '@' + x).join('　') }),
-      fresh.length ? h('button', { class: 'btn', type: 'button', text: t('add.many.go', Math.min(fresh.length, Math.max(0, room()))), 'aria-disabled': String(room() <= 0), onclick: ev => addMany(fresh, ev.currentTarget.parentNode) }) : h('p', { class: 'msg', text: t('add.many.all') }),
-      room() < fresh.length ? h('p', { class: 'msg bad', text: t('add.many.room', MAX, Math.max(0, room())) }) : null));
+      fresh.length ? h('button', { class: 'btn', type: 'button', text: t('add.many.go', fresh.length), onclick: ev => addMany(fresh, ev.currentTarget.parentNode) }) : h('p', { class: 'msg', text: t('add.many.all') })));
   } else if (q) {
     out.replaceChildren(h('p', { class: 'msg bad', text: t('add.bad') }));
   }
   return [
     h('section', { class: 'hero' }, h('h1', { text: t('add.title') }),
-      h('p', { class: 'lead', text: t('add.lead', MAX) }),
+      h('p', { class: 'lead', text: t('add.lead') }),
       askBox(q),
       h('p', { class: 'hint', text: t('add.hint') })),
     out,

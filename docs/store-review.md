@@ -127,7 +127,7 @@ Xアカウントを入れるだけで、その投稿からライブ・舞台・�
 出番・料金・チケットのリンク）を表示します。
 
 ● お気に入りをまとめて
-お気に入りに登録したアカウント（100件まで）の予定を、今日・今週末・カレンダー・
+お気に入りに登録したアカウントの予定を、今日・今週末・カレンダー・
 検索でまとめて見られます。同じ日・同じ会場の告知は1件にまとめます。
 
 ● オフラインで使える
@@ -176,7 +176,7 @@ Enter @name to see the coming events read from its latest posts: the day, the ve
 doors and start, the price and the ticket link.
 
 • Your favorites together
-Keep up to 100 accounts and see their events together: today, this weekend, a
+Keep the accounts you like and see their events together: today, this weekend, a
 calendar, search. The same event announced by several accounts is shown once.
 
 • Works offline

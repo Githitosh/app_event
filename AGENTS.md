@@ -54,7 +54,8 @@ vxTwitter when FxTwitter does not answer: for a named account they answer what X
 
 ## Everything is kept on the device
 
-The favourites (a hundred at most), what was read, the reader's corrections and notes, and the settings
+The favourites (as many as the reader keeps: they have no limit, the owner's word, 2026-12-02; a hundred
+at most before), what was read, the reader's corrections and notes, and the settings
 live on the device and nowhere else; there is no server, no account, no analytics, no advertising, no
 tracking. Do not add any.
 
@@ -185,7 +186,7 @@ Whose such an event is, can be typed too (the owner asked for it, 2026-12-01, in
 on today's screen and on the calendar's). The field 「アカウント」 is the choice among the favourites,
 whose first line is 「新しく入力」, with a field for a name under it; left empty, the event is nobody's.
 A name typed becomes an account of the reader's own (`src/lib/own.mjs` newAccount, `whose` in
-`src/app/core.mjs`): it is kept among the favourites (it counts among the hundred), is chosen like them
+`src/app/core.mjs`): it is kept among the favourites, is chosen like them
 from then on, and is put out of sight, renamed and taken out as they are. It is no account of X. It is
 kept under a name of the favourites' shape that nobody types (`me_…`, with `own: true`), and nothing is
 ever read for it: `refresh` and `read` in `src/app/core.mjs` leave it out, and it must never reach
@@ -250,8 +251,8 @@ behind it) and nothing in it changes. An account of the reader's own has no such
 
 Under a day's number of events stand the round pictures of the favourites whose events are on it, small
 (the owner asked for it, 2026-12-01: in today's strip of days, and in the month's calendar). Each
-favourite once, in the order of the day's events; three at most, and when there are more, two and three
-dots (`dayMarks` in `src/app/views.mjs`, `fewOf` in `src/lib/own.mjs`). The dots are drawn, at the
+favourite once, in the order of the favourites (the reader's first favourite first: see below); three at
+most, and when there are more, two and three dots (`dayMarks` in `src/app/views.mjs`, `fewOf` in `src/lib/own.mjs`). The dots are drawn, at the
 pictures' middle: the letter "…" stands at the foot of its line in some typefaces. Like the day at a
 glance they are made from the events as they are shown; they say nothing to a screen reader (the day's
 own words say how many events it has).
@@ -355,7 +356,7 @@ A group is made by the reader too (the owner asked for it, 2026-12-02: 「グル
 こちらで作れるようにして」): the group's own account need not be an account of X. In the box an account
 of the reader's own is chosen like the others (it has no @name there), and the last choice, 「新しく入力」,
 makes a group by its name, typed in the field under it (「グループ名」): saved, the name is an account of
-the reader's own, kept among the favourites (it counts among the hundred) as a name typed for an event
+the reader's own, kept among the favourites as a name typed for an event
 is (`whose` and `setGroups` in `src/app/core.mjs`; a name a favourite is shown under already is that
 favourite). Members ticked and no name typed: the box says so, in the box, and stays open (`check` of
 `formBox` in `src/app/dom.mjs`). Nothing is read for such a group: it is no account of X. What it does:
@@ -366,6 +367,34 @@ group's account of X). The group's own account is not put into an event it did n
 event of the reader's own is still not made one with the events read. Such a group is found by itself
 too, by its name alone (`guessGroups`: an account whose name on X carries the group's whole name beside
 its own). The button 「グループ設定」 is there as soon as there is a favourite.
+
+The favourites are in the reader's order, and the groups are listed apart from them (the owner asked for
+it, 2026-12-02: 「グループと分けて表示して、お気に入りは表示順変えられるようにして。その順番が、優先して
+カレンダーやイベントのアイコンの最初に表示されるように紐付けしておいて」). On the favourites' screen the
+accounts stand in one box, and the groups' own accounts (an account another favourite is a member of) in
+a second one, under the heading 「グループ」 (`listed` in `src/lib/groups.mjs`). 「並べ替え」 at the foot
+turns the rows into rows to be put in order: each has three buttons in the place of its others (to the
+top, up, down), is no way to the account's screen, and moves among its like (`moved`; `moveAccount` in
+`src/app/core.mjs`); 「完了」 turns them back, and so does opening another screen. They are buttons, not
+a drag: they are sure to work on any phone and with the keys; a row that was moved stays under the
+finger where the page can follow it. The order is the order the favourites are kept in (`S.accounts`; a
+backup keeps it). It says who stands first where several favourites stand together (`inOrder` in
+`src/app/core.mjs`): an event's round pictures and names, the names of the day at a glance, a day's
+round pictures in the strip of days and in the calendar, and today's list of the favourites: the
+accounts in the reader's order, then the groups' own accounts in theirs (the order of the favourites'
+screen, from its top to its foot). So a group's own account stands after the accounts in an event. It
+is also the order in which the favourites' announcements are put together (`rebuild`): of two wordings
+of one event the first favourite's leads, as before; a group's own account still speaks before its
+members (`mergeAll`).
+
+The favourites have no limit (the owner, 2026-12-02: 「お気に入りの数制限なしにして。登録したお気に入りの数
+つけるだけでいい」; a hundred at most before). The favourites' screen and today's say how many there
+are, and no more; nothing says "full" any more: an account is kept, a name typed becomes an account, and
+a backup brings every account in. With many favourites reading them all takes longer (two at a time,
+half a second apart, as before: do not make it faster), and what is kept grows: in a browser the page's
+storage may fill (the line under the top bar says when something could not be kept; the README says
+so). A group is looked for only around the account that was read (`guessGroups(…, about)`): every
+favourite against every other, each time one is read, would be slow with many.
 
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
