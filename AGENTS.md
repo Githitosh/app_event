@@ -282,6 +282,17 @@ pictures' middle: the letter "…" stands at the foot of its line in some typefa
 glance they are made from the events as they are shown; they say nothing to a screen reader (the day's
 own words say how many events it has).
 
+Under the month's calendar stand the round pictures of the day chosen, large (the owner asked for it,
+2026-12-02: 「カレンダーの日選択したら、その予定に入っているアカウントのアイコンがカレンダーの下に大きく
+（6倍くらい）、並べて表示されるようにして。スマホで…スクロールしなくても、どのアカウントのイベントあるか
+見えるようにして」): every account in that day's events, once, in the order of the favourites, six times
+the size of the small ones in the days (72 dots), side by side, each with its name under it; more than
+fit are reached by moving the row sideways (`faces` in `calendar`, `src/app/views.mjs`; `.dayfaces`). They
+stand right under the calendar, above the line about the holidays and the button that adds an event: do
+not put anything between the calendar and them. A day pressed, the page moves up just enough when they
+would stand below the bar at the foot (a small phone, a browser with its bars). A day with no event has
+none; a day gone by has them faint. They are made from the events as they are shown, like the small ones.
+
 The month is turned by a flick sideways on the calendar too (the owner asked for it, 2026-12-02:
 「カレンダーは横にフリックしたら次の月や前の月が、表示されるように」): to the left for the month after, to
 the right for the month before, as a page is turned. The weeks move with the finger inside the
@@ -489,8 +500,15 @@ so nothing was listed for it. What was done, with what the device has and nothin
   a favourite found by its own words only brings nobody).
 - The list keeps its rows where they are while it is added from (`taken.order` in `src/app/views.mjs`): a row
   must not move under the finger; what is found meanwhile comes after them, until the list is opened anew.
+- A name in 【 】 is what members are looked for by (the owner, 2026-12-02: 「メンバーの検索には、【】の
+  ところだけ検索して。アカウント名に【】をつけて、その【】にグループの略称をかくことが、そのメンバで共通
+  していることが多い」, 「【】付きの検索では、【記載のグループ名】で検索し、一覧表示させて」; `bracketOf` in
+  `src/lib/groups.mjs`: 【公式】 and its like say nothing). Whoever the device has seen that carries the
+  same 【 】 as the favourite chosen, or as its group, is listed as a member (`relatedTo`); words typed
+  with a name in 【 】 are looked for by that name alone (`findAccounts`); and X is searched for
+  「【…】」 alone, brackets and all, when the favourite's name on X or the words typed have one.
 - 「X からさがす ↗」, with a favourite chosen and nothing typed, opens X's own search for that account's
-  name on X, where X lists the accounts it finds (`f=user`); the same button stands under what was listed
+  name on X (for its 【 】 alone when it has one), where X lists the accounts it finds (`f=user`); the same button stands under what was listed
   and under the line that says nothing was found, for the word or the account that was looked for. It is
   a link, as before: the app asks nobody to search.
 

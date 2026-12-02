@@ -274,6 +274,14 @@ h1, h2, h3, p { margin: 0; }
 /* Whose events are on a day: their round pictures, small, under the day's number of events (today's
    strip of days, the month's calendar); "…" when there are more than fit. */
 .av.tiny { width: 14px; height: 14px; font-size: 8px; }
+/* Whose events are on the day chosen in the calendar: large (six times the small ones in its days), side
+   by side under it, each with its name; more than fit are reached by moving the row sideways. */
+.av.six { width: 72px; height: 72px; font-size: 32px; }
+.dayfaces { display: flex; gap: 10px; margin: 10px 0 0; padding: 0 2px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.dayfaces::-webkit-scrollbar { display: none; }
+.dayfaces[hidden] { display: none; }
+.dayfaces .face { flex: 0 0 auto; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.dayfaces .n { max-width: 100%; font-size: 11px; line-height: 1.3; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .marks { display: flex; align-items: center; justify-content: center; gap: 2px; height: 14px; margin-top: 4px; }
 /* (the three dots are drawn, at the pictures' middle: the letter "…" stands at the foot of its line
    in some typefaces and in the middle in others) */

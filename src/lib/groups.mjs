@@ -42,6 +42,16 @@ const SPACES = /[\s_.\-–—]+/g;
 const piecesOf = name => flat(name).replace(SIGNS, '\n').split('\n').map(p => p.replace(PLAIN, ' ').replace(SPACES, ' ').trim()).filter(Boolean);
 /* The name an account goes by, when its name is that and no more (a name in two pieces may be a
    member's: her own and her group's), three letters at least: shorter ones are found in too many words. */
+/* The name written in 【 】 in an account's name on X: the short name of its group, which the group's
+   members carry alike (the owner, 2026-12-02: 「アカウント名に【】をつけて、その【】にグループの略称を
+   かくことが、そのメンバで共通していることが多い」; members are looked for by it, and by it alone).
+   【公式】 and its like say nothing; of several, the last one. → the name as it is written, or '' */
+export function bracketOf(name) {
+  const all = [...String(name || '').normalize('NFKC').matchAll(/【([^【】]{1,30})】/g)].map(m => m[1].trim()).filter(x => [...flat(x).replace(PLAIN, ' ').replace(SPACES, '')].length >= 2);
+  return all.length ? all[all.length - 1] : '';
+}
+/* (as two accounts' are compared: without what people write differently) */
+const bracketKey = name => flat(bracketOf(name)).replace(PLAIN, ' ').replace(SPACES, '');
 const fits = p => [...p].length >= 3 && !/^[\d ]+$/.test(p);
 /* A name written twice, in full and in short, is one name too: 「ほしぞらパレット【ほしパレ】」 (the owner's
    picture, 2026-12-02: the members of such a group carry the short one, 「そら【ほしパレ】」). The short
@@ -84,7 +94,7 @@ function says(x, y) {
 const seen = a => {
   const name = String(a.name || ''), about = aboutOf(a.about), { whole, tag } = goesBy(name), named = namedIn(about);
   named.delete(low(a.h));
-  return { k: low(a.h), h: String(a.h), name, about, own: !!a.own, group: low(a.group), fixed: !!a.fixed, pieces: piecesOf(name), whole, tag, named, nameText: textOf(name), aboutText: textOf(about), seek: seekOf(whole) };
+  return { k: low(a.h), h: String(a.h), name, about, own: !!a.own, group: low(a.group), fixed: !!a.fixed, pieces: piecesOf(name), whole, tag, bracket: bracketKey(name), named, nameText: textOf(name), aboutText: textOf(about), seek: seekOf(whole) };
 };
 /* X is of Y, and Y does not say as much of X. */
 const isOf = (x, y) => { const n = says(x, y); return n >= 2 && n > says(y, x); };
@@ -174,7 +184,8 @@ export function moved(accounts, h, how) {
      - the accounts its posts point to, and its group's posts: whose posts it reposted or quoted (their
        names and their own words come with the answer), and whom its own posts name;
      - and, in the posts of any other favourite, whoever says it is of the favourite or of its group (a
-       group's own account seldom passes on its members' posts: the members pass on one another's).
+       group's own account seldom passes on its members' posts: the members pass on one another's);
+     - and whoever carries the same name in 【 】 as the favourite or its group (`bracketOf`): a member.
 
    Each is then told as the group ('group': the favourite says it is of it, by the rules at the head of
    this file), as a member ('member': it says it is of the favourite, or of the favourite's group), or as
@@ -221,8 +232,10 @@ export function relatedTo(accounts, h) {
   const leads = group === me || others.some(y => isOf(y, mine));
   const could = main || leads ? [] : others.filter(y => isOf(mine, y)).map(y => ({ y, n: says(mine, y) })).sort((a, b) => b.n - a.n);
   const groups = main ? [seen(main)] : could.length && (could.length === 1 || could[0].n > could[1].n) ? [could[0].y] : [];
-  /* (a member: whoever says it is of the favourite itself, or of the favourite's group) */
+  /* (a member: whoever says it is of the favourite itself, or of the favourite's group; or carries the
+     same name in 【 】 as one of them: the owner, 2026-12-02) */
   const lead = [mine, ...groups];
+  const alike = y => !!y.bracket && lead.some(g => g.k !== y.k && g.bracket === y.bracket);
   /* In the posts of the other favourites: whoever says it is of the favourite, or of its group. */
   const far = new Map();
   for (const a of list) {
@@ -239,7 +252,7 @@ export function relatedTo(accounts, h) {
   }
   for (const [k, c] of far) {
     const y = seen(c);
-    if (!lead.some(g => isOf(y, g))) continue;
+    if (!lead.some(g => isOf(y, g)) && !alike(y)) continue;
     meet(c.h, c.name, c.about, 'near', '', c.n);
     looked.set(k, y);
   }
@@ -247,7 +260,7 @@ export function relatedTo(accounts, h) {
   for (const [k, x] of known) {
     const y = looked.get(k);
     const as = x.why === 'group' || groups.some(g => g.k === k) ? 'group'
-      : x.why === 'member' || lead.some(g => g.k !== k && isOf(y, g)) ? 'member' : x.why;
+      : x.why === 'member' || lead.some(g => g.k !== k && isOf(y, g)) || alike(y) ? 'member' : x.why;
     out.push({ h: x.h, name: x.name, fav: x.fav, as, from: x.from, n: x.n });
   }
   const rank = { group: 0, member: 1, named: 2, near: 3 };
@@ -268,7 +281,9 @@ export function relatedTo(accounts, h) {
    first, then the groups and the members, then the rest. */
 const WITH_MOST = 10;                            // (a word that so many favourites say is no group's name)
 export function findAccounts(accounts, words) {
-  const terms = flat(words).replace(SIGNS, ' ').split(/\s+/).filter(Boolean);
+  /* (words with a name in 【 】: that name alone is looked for, the owner, 2026-12-02: 「【】付きの検索
+     では、【記載のグループ名】で検索し」) */
+  const terms = flat(bracketOf(words) || words).replace(SIGNS, ' ').split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a]));
   const said = text => terms.every(x => text.includes(x));

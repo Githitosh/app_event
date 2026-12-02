@@ -1557,7 +1557,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.cal-day[data-day="2026-12-05"]');
     assert.deepEqual([await page.locator('#main details.ev h3').allInnerTexts(), await text('#main .box .dayhead h3'), await text('.daysum .count'), await page.locator('#main details.ev .tags .hand').count()],
       [['直した題名'], '12月5日(土)', '1件', 1]);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#main .gone')].map(x => getComputedStyle(x).opacity)), ['0.6', '0.6']);
+    /* (faint too: the large round pictures under the calendar, of whose events were on that day) */
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#main .gone')].map(x => x.className.split(' ')[0] + ' ' + getComputedStyle(x).opacity)), ['dayfaces 0.6', 'daysum 0.6', 'gone 0.6']);
     await page.click('#main details.ev summary');
     assert.match(await text('details.ev[open] .memo .text'), /^B列 12番\n[\s\S]*START 19:00/);
     /* (It was handed to a calendar and corrected, before: both are still known of it.) */
@@ -1598,6 +1599,20 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const day = async () => (await page.locator('#main details.ev').evaluateAll(l => l.map(d => [d.querySelector('h3').textContent, d.querySelectorAll('.who .av').length, (d.querySelector('.who span:not(.av)') || {}).textContent || '']))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const cell = () => page.locator('.cal-day[data-day="2026-12-23"]').evaluate(d => [d.querySelector('.c').textContent, d.querySelectorAll('.marks .av').length]);
     assert.deepEqual([await day(), await cell(), await text('.daysum .count')], [[['ほしぞらの夜', 1, 'ほしぞらパレット'], ['クリスマス朗読会', 1, '森野さんぷる']], ['2', 2], '2件']);
+    /* Whose events are on the day chosen: their round pictures, large (six times the small ones in the
+       calendar's days), side by side right under the calendar, each with its name (the owner asked for
+       it, 2026-12-02). A day pressed, they are seen without scrolling: above the bar at the foot. */
+    const faces = () => page.locator('.dayfaces').evaluate(f => ({ hidden: f.hidden, who: [...f.querySelectorAll('.face')].map(x => x.querySelector('.n').textContent + ' ' + getComputedStyle(x.querySelector('.av')).width), after: f.previousElementSibling.className, label: f.getAttribute('aria-label') }));
+    assert.deepEqual(await faces(), { hidden: false, who: ['ほしぞらパレット 72px', '森野さんぷる 72px'], after: 'cal', label: 'この日の予定のアカウント' });
+    assert.equal(await page.locator('.cal-day[data-day="2026-12-23"] .marks .av').first().evaluate(a => getComputedStyle(a).width), '12px');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click('.cal-day[data-day="2026-12-23"]');
+    assert.ok(await page.evaluate(() => { const f = document.querySelector('.dayfaces').getBoundingClientRect(), bar = document.querySelector('.tabs').getBoundingClientRect(), top = document.querySelector('header, .top, .bar') ; return f.bottom <= bar.top && f.top >= 0; }));
+    await shot('17-day-faces');
+    /* A day with no event has none. */
+    await page.click('.cal-day[data-day="2026-12-24"]');
+    assert.equal((await faces()).hidden, true);
+    await page.click('.cal-day[data-day="2026-12-23"]');
     /* The concert, opened, lists the day's other event under its memo, with a box to tick (the owner
        asked for it, 2026-12-02: events are chosen and made one with this one; and, the same day, there,
        under the memo, not among the fields of the editing). Ticked, the two are one at once: nothing is
@@ -2069,6 +2084,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await page.getAttribute('.hero .onx', 'href'), await page.getAttribute('.result .onx', 'href')], ['https://x.com/search?q=' + encodeURIComponent('ほしぞらパレット') + '&f=user', 'https://x.com/search?q=' + encodeURIComponent('ほしぞらパレット') + '&f=user']);
     await page.fill('.ask textarea', 'べつの言葉');
     assert.equal(await page.getAttribute('.hero .onx', 'href'), 'https://x.com/search?q=' + encodeURIComponent('べつの言葉') + '&f=user');
+    /* A name with its group's short name in 【 】 is looked for on X by that alone, brackets and all (the
+       owner asked for it, 2026-12-02: the members of a group carry the same 【 】 in their names). */
+    await page.fill('.ask textarea', 'ほしぞらパレット【ほしパレ】');
+    assert.equal(await page.getAttribute('.hero .onx', 'href'), 'https://x.com/search?q=' + encodeURIComponent('【ほしパレ】') + '&f=user');
     await page.fill('.ask textarea', '');
     assert.equal(await page.getAttribute('.hero .onx', 'href'), 'https://x.com/search?q=' + encodeURIComponent('ほしぞらパレット') + '&f=user');
     await shot('22-who-goes-with-it');

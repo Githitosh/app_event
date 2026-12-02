@@ -21,6 +21,7 @@ import { icsOf } from '../lib/ics.mjs';
 import { monthGrid, weekOrder, addMonths, monthFlick } from '../lib/dates.mjs';
 import { kindWord, prefWord } from '../lib/i18n.mjs';
 import { firstLetter, NAME_MOST } from '../lib/names.mjs';
+import { bracketOf } from '../lib/groups.mjs';
 import { ownKey, withOwn, HUES, photoOf, fitPhoto, fewOf, PHOTO_SIDE, PHOTO_MOST, PHOTO_ZOOM, OWN_MOST } from '../lib/own.mjs';
 import * as native from './native.mjs';
 
@@ -759,6 +760,12 @@ export function calendar(params) {
   const title = h('h1', { class: 'cal-title num', 'aria-live': 'polite' });
   const grid = h('div', { class: 'cal', role: 'grid' });
   const head = h('div', { class: 'sec' }), list = h('div');
+  /* Whose events are on the day chosen: their round pictures, large (six times the small ones in the
+     calendar's days), side by side right under the calendar, each with its name (the owner asked for it,
+     2026-12-02: on a phone, a day chosen, it is seen without scrolling which accounts have an event).
+     Each account once, in the order of the favourites; made from the events as they are shown, like the
+     small ones. A day with no event has none. */
+  const faces = h('div', { class: 'dayfaces', role: 'list', 'aria-label': t('cal.faces'), hidden: true });
   /* The days gone by keep their events (the owner asked for it, 2026-12-02: an event that is over is
      not taken away from the calendar). They are faint, the day in the calendar and what is listed of it. */
   const eventsOn = day => (day >= S.today ? S.events.filter(e => onDay(e, day)) : [...pastEvents(), ...S.events].filter(e => onDay(e, day)));
@@ -773,12 +780,25 @@ export function calendar(params) {
         return h('button', {
           class: 'cal-day num ' + wdClass(day) + (inMonth ? '' : ' out') + (day === S.today ? ' today' : '') + (day === sel ? ' on' : '') + (day < S.today ? ' past' : ''),
           type: 'button', role: 'gridcell', 'data-day': day, 'aria-selected': String(day === sel), 'aria-label': [W.long(day), hol, t('cal.day', n)].filter(Boolean).join(' ・ '),
-          onclick: () => { S.calDay = day; S.calMonth = day.slice(0, 7); draw(); },
+          onclick: () => { S.calDay = day; S.calMonth = day.slice(0, 7); draw(); inSight(); },
         }, h('span', { class: 'd', text: String(Number(day.slice(8))) }), h('span', { class: 'hn', text: holidayName(day, true) }), n ? h('span', { class: 'c', text: String(n) }) : null, n ? dayMarks(on) : null);
       }))));
     const on = eventsOn(sel);
+    const who = [];
+    for (const e of on) for (const a of e.acts) if (!who.some(x => key(x) === key(a.h))) who.push(a.h);
+    faces.replaceChildren(...inOrder(who, x => x).map(x => h('div', { class: 'face', role: 'listitem', 'data-h': key(x) }, avatar(x, nameOf(x), 'six'), h('span', { class: 'n', text: nameOf(x) }))));
+    faces.hidden = !who.length;
     dayEvents(head, list, sel, on, () => (sel < S.today ? empty(t('cal.none')) : nothingYet() || empty(t('cal.none'), t('cal.none.text'))));
     for (const part of [head, list]) part.classList.toggle('gone', sel < S.today);
+    faces.classList.toggle('gone', sel < S.today && who.length > 0);
+  };
+  /* A day pressed: when the pictures under the calendar stand below the foot of the screen (a small
+     phone, a browser with its bars), the page moves up just enough for them to be seen. */
+  const inSight = () => {
+    const bar = document.querySelector('.tabs');
+    if (faces.hidden || !bar) return;
+    const over = faces.getBoundingClientRect().bottom + 6 - bar.getBoundingClientRect().top;
+    if (over > 0) window.scrollBy(0, over);
   };
   const move = n => { S.calMonth = addMonths(S.calMonth, n); draw(); };
   flickMonth(grid, move);
@@ -790,6 +810,7 @@ export function calendar(params) {
       h('button', { class: 'icon-btn next', type: 'button', 'aria-label': t('cal.next'), onclick: () => move(1) }, icon(RIGHT)),
       h('button', { class: 'pill today', type: 'button', text: t('cal.today'), onclick: () => { S.calDay = S.today; S.calMonth = S.today.slice(0, 7); draw(); } })),
     grid,
+    faces,
     t('cal.holidays.' + region()) ? h('p', { class: 'note cal-note', text: t('cal.holidays.' + region()) }) : null,
     DEMO ? null : ownAdder(),
     head, list,
@@ -1145,7 +1166,11 @@ export function add(params) {
      実行できるようにして。検索ヒットしなかった時も」). The same button stands under what was found, and
      under the line that says nothing was: who is not listed here is looked for there. The app itself asks
      nobody to search (see above): what X finds is seen on X, and the account is named here. */
-  const onXFor = words => 'https://x.com/search?' + (String(words || '').trim() ? 'q=' + encodeURIComponent(String(words).trim()) + '&' : '') + 'f=user';
+  /* A name with its group's short name in 【 】 is looked for on X by that alone, brackets and all (the
+     owner, 2026-12-02: 「メンバーの検索には、【】のところだけ検索して」: the members of a group carry the
+     same 【 】 in their names, and X lists them for it). */
+  const xWords = words => (bracketOf(words) ? '【' + bracketOf(words) + '】' : String(words || '').trim());
+  const onXFor = words => 'https://x.com/search?' + (xWords(words) ? 'q=' + encodeURIComponent(xWords(words)) + '&' : '') + 'f=user';
   const onXLink = words => h('a', { class: 'btn ghost onx', href: onXFor(words), target: '_blank', rel: 'noopener', text: t('add.onX') });
   const onXRow = words => h('div', { class: 'rowbtns onxrow' }, onXLink(words));
   const xWord = chosen ? String((chosen.own ? shownName(chosen) : chosen.name || shownName(chosen)) || chosen.h) : '';

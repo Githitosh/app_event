@@ -1,7 +1,7 @@
 /* A group and its members, told from what the accounts say of themselves on X (lib/groups.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessGroups, aboutOf, nearOf, listed, moved, relatedTo, findAccounts } from '../src/lib/groups.mjs';
+import { guessGroups, aboutOf, nearOf, listed, moved, relatedTo, findAccounts, bracketOf } from '../src/lib/groups.mjs';
 
 test("a member's name carries its group's name beside its own", () => {
   assert.deepEqual(guessGroups([
@@ -180,6 +180,22 @@ test('a name written twice, in full and in short: the members carry the short on
   const found = words => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.as ? ':' + x.as : ''}`);
   assert.deepEqual([found('ほしパレ'), found('ほしぞらパレット'), found('そら')],
     [['hoshi_info', 'sora_hp', 'umi_hp+:member', 'riku_hp+:member'], ['hoshi_info', 'sora_hp', 'umi_hp+:member', 'riku_hp+:member'], ['sora_hp', 'riku_hp+:member', 'umi_hp+:member']]);
+});
+
+test('the name in 【 】 in an account\'s name: members are looked for by it, and by it alone', () => {
+  assert.deepEqual([bracketOf('そら【ほしパレ】'), bracketOf('ほしぞらパレット【ほしパレ】【公式】'), bracketOf('ほしぞら【公式】'), bracketOf('そら（ほしパレ）'), bracketOf('【A】'), bracketOf(null)], ['ほしパレ', 'ほしパレ', '', '', '', '']);
+  /* A group whose 【 】 is no short form of its own name: nothing but the 【 】 says who its members are.
+     One member is a favourite; its posts pass on another member's, a hall's, and a member of another group's. */
+  const list = [{ h: 'smp_info', name: 'サンプル学園【SMP】', shown: 'サンプル学園【SMP】', near: [] },
+    { h: 'sora_s', name: 'そら【SMP】', shown: 'そら', near: [{ h: 'umi_s', name: 'うみ【ＳＭＰ】', about: '', n: 1 }, { h: 'hall_x', name: 'サンプルホール', about: '', n: 3 }, { h: 'riku_o', name: 'りく【OTR】', about: '', n: 2 }] }];
+  const told = h => relatedTo(list, h).map(x => `${x.h}${x.fav ? '' : '+'}:${x.as}`);
+  /* The group chosen: whoever carries its 【 】, wherever the device saw it, is a member; nobody else is listed for it. */
+  assert.deepEqual(told('smp_info'), ['umi_s+:member']);
+  /* A member chosen: who carries the same 【 】 is a member; the rest of what its posts point to comes after. */
+  assert.deepEqual(told('sora_s'), ['umi_s+:member', 'hall_x+:near', 'riku_o+:near']);
+  /* Words with a name in 【 】: that name alone is looked for (the other words are not asked for too). */
+  const found = words => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.as ? ':' + x.as : ''}`);
+  assert.deepEqual([found('サンプル学園【SMP】'), found('なにか ほかの言葉【ｓｍｐ】'), found('サンプル学園'), found('【OTR】')], [['smp_info', 'sora_s', 'umi_s+:member'], ['smp_info', 'sora_s', 'umi_s+:member'], ['smp_info', 'umi_s+:member'], ['riku_o+']]);
 });
 
 test('a word is looked for among what the device knows: the favourites, and the accounts their own words name', () => {
