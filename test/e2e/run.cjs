@@ -34,6 +34,9 @@ const POSTS = {
 const FACES = { sample_face: 'https://pbs.twimg.com/profile_images/1234567890/abcDEF12_200x200.jpg' };
 /* An account's own words about itself on X, as the reader tells them with its posts (the test writes them in). */
 const ABOUT = {};
+/* The posts of others an account passed on (reposts), as FxTwitter tells them: among the account's posts,
+   with their own author (name and profile) and who passed them on. */
+const REPOSTS = {};
 const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
 
 (async () => {
@@ -54,6 +57,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     if (url.host === 'api.fxtwitter.com' && m && POSTS[m[1]]) {
       const h = m[1];
       const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h], ...(FACES[h] ? { avatar_url: FACES[h] } : {}), ...(ABOUT[h] != null ? { description: ABOUT[h] } : {}) }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
+      if (!url.searchParams.get('cursor')) for (const p of REPOSTS[h] || []) results.push({ id: p.id, author: { screen_name: p.who, name: p.name, description: p.about }, reposted_by: { screen_name: h, name: NAMES[h] }, created_timestamp: Date.parse('2026-11-30T03:00:00Z') / 1000, text: p.text });
       return route.fulfill({ json: { code: 200, results, cursor: { bottom: 'older' } }, headers: cors });
     }
     return route.fulfill({ status: 404, json: { code: 404, message: 'not found' }, headers: cors });
@@ -2050,14 +2054,44 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('.favpick .chip.pick[data-h="sample_actor"]');
     await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.startsWith('森野'));
     assert.deepEqual([await rows(), await text('.result .sec .n'), await text('.result .msg')], [[], '0件のアカウント', '見つかりませんでした。']);   // (its own words name a favourite: nothing to add)
-    /* Added by its button, the account is a favourite, and is read as one: the row is a favourite's, with
-       its name on X; and it is found to be the group's member by what it says of itself. Nobody else was read. */
+    /* Whose posts a favourite passed on is told with its posts (the owner asked for it, 2026-12-02: the
+       group's account of a favourite and that group's members are shown, each with the button that adds
+       it): such an account has its name on X here, and is told as a member when its name says so. An
+       account that only had its post passed on is listed after them. Nobody but the favourites was read
+       for it, and such an account is found by a word too. */
+    REPOSTS.sample_idol = [
+      { id: '7701', who: 'sample_sora', name: 'そらの（ほしぞらパレット）', about: '青色担当', text: 'きょうもありがとう' },
+      { id: '7702', who: 'Sample_Hall', name: 'サンプルホール', about: '渋谷のライブハウス', text: '今月のスケジュール' },
+      { id: '7703', who: 'sample_sora', name: 'そらの（ほしぞらパレット）', about: '青色担当', text: 'リハーサルでした' }];
+    const told = net.asked.length;
+    await go('#/favs');
+    await page.clock.fastForward(20e3);
+    await page.click('.rowbtns button:has-text("すべて更新")');
+    await page.waitForFunction(() => !document.querySelector('#reload.spin'));
+    await go('#/add');
+    await page.click('.favpick .chip.pick[data-h="sample_idol"]');
+    await page.waitForSelector('.result .sec h2');
+    assert.deepEqual([await text('.result .sec .n'), await rows()],
+      ['3件のアカウント', [['そらの（ほしぞらパレット）', '@sample_sora・メンバー', '追加'], ['@sample_moon', 'ほしぞらパレット のプロフィールより', '追加'], ['サンプルホール', '@Sample_Hall', '追加']]]);
+    assert.deepEqual([...new Set(net.asked.slice(told).map(x => x.split('/')[3] || x))].sort(), ['sample_actor', 'sample_idol']);
+    assert.equal(await page.getAttribute('.result .idol.found[data-h="sample_sora"] .take', 'aria-label'), '追加 @sample_sora');
+    await page.evaluate(() => document.querySelector('.favfind').scrollIntoView({ block: 'start' }));
+    await shot('22-group-and-members');
+    await look('ライブハウス');
+    await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.includes('ライブハウス'));
+    assert.deepEqual(await rows(), [['サンプルホール', '@Sample_Hall', '追加']]);
+    await go('#/add');
+    /* Added by its button, the account is a favourite at once, under the name that was told of it, and is
+       read as one: the row is a favourite's; and it is found to be the group's member by what it says of
+       itself. Nobody else was read. */
     await page.click('.favpick .chip.pick[data-h="sample_idol"]');
     await page.waitForSelector('.result .idol.found[data-h="sample_sora"] .take');
     const asked = net.asked.length;
     await page.click('.result .idol.found[data-h="sample_sora"] .take');
     await page.waitForFunction(() => { const r = document.querySelector('.result .idol.found[data-h="sample_sora"]'); return r && r.querySelector('.kept') && r.querySelector('.name').textContent === 'そらの（ほしぞらパレット）'; });
+    await page.waitForFunction(() => document.querySelector('.result .idol.found[data-h="sample_sora"] .handle').textContent.includes('のメンバー'));
     assert.deepEqual([(await rows())[0], [...new Set(net.asked.slice(asked).map(x => x.split('/')[3] || x))]], [['そらの（ほしぞらパレット）', '@sample_sora・ほしぞらパレット のメンバー', '登録済み'], ['sample_sora']]);
+    delete REPOSTS.sample_idol;
     await go('#/favs');
     assert.equal((await text('.hero .count')).trim(), '3');
     /* (the favourites as they were before this) */

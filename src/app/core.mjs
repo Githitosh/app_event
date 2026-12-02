@@ -16,7 +16,7 @@ import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, even
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
-import { aboutOf, guessGroups, listed, moved, relatedTo, findAccounts } from '../lib/groups.mjs';
+import { aboutOf, nearOf, guessGroups, listed, moved, relatedTo, findAccounts } from '../lib/groups.mjs';
 import { holidayOn } from '../lib/holidays.mjs';
 import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
@@ -307,7 +307,7 @@ export const listedNow = () => listed(S.accounts);
    for it, 2026-12-02): a word is looked for among them and the accounts their own words name
    (`foundFor`), and a favourite is chosen to see who goes with it (`relatedOf`): lib/groups.mjs. Nothing
    is asked outside for either: an account listed there is read when the reader adds it, not before. */
-const known = () => S.accounts.map(a => ({ h: a.h, name: a.name, shown: shownName(a), about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group }));
+const known = () => S.accounts.map(a => ({ h: a.h, name: a.name, shown: shownName(a), about: (S.cache[key(a.h)] || {}).about, near: (S.cache[key(a.h)] || {}).near, own: a.own, group: a.group }));
 const addable = x => x.fav || namesIn('@' + x.h).length === 1;
 export const foundFor = words => findAccounts(known(), words).filter(addable);
 export const relatedOf = hdl => relatedTo(known(), hdl).filter(addable);
@@ -508,6 +508,8 @@ export async function read(hdl) {
     h: r.h, name: r.name || (had && had.name) || '', face: r.face || (had && had.face) || '',
     /* (the account's own words about itself: what was kept stays when the reader did not tell them) */
     about: typeof r.about === 'string' ? r.about : (had && had.about) || '',
+    /* (the accounts its posts point to: the ones kept stay when this answer told none) */
+    near: Array.isArray(r.near) && r.near.length ? r.near : (had && had.near) || [],
     at: got ? now : (old && old.at) || 0, tried: now,
     /* An announcement that has moved down the account's page since it was read stays until its day is over. */
     list: got ? trimPast(carryOver(old && old.list, fresh, r.posts, now, PAST_DAYS), todayIso()) : (old && old.list) || [],
@@ -520,7 +522,8 @@ export function keep(entry) {
   const a = S.accounts.find(x => key(x.h) === key(entry.h));
   if (a) { a.h = entry.h; if (entry.name) a.name = entry.name; }
   S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], face: portrait(entry.face),
-    about: aboutOf(entry.about != null ? entry.about : (S.cache[key(entry.h)] || {}).about) };
+    about: aboutOf(entry.about != null ? entry.about : (S.cache[key(entry.h)] || {}).about),
+    near: nearOf(entry.near != null ? entry.near : (S.cache[key(entry.h)] || {}).near) };
   pictures(entry.h, entry.pending, intoCache(entry.h));
   wantFace(entry.h, entry.face);
   if (a) autoGroups(entry.h);

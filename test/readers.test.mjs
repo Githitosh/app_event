@@ -274,10 +274,28 @@ test("the account's own words about itself come with its posts, or are not told"
   assert.equal((await readAccount('quiet_idol', { fetch: page })).about, ABOUT);
 });
 
+test('the accounts an account\'s posts point to come with its posts: whose posts it passed on, and whom its own posts name', async () => {
+  wake();
+  const repost = (id, who, name, description) => fxPost(id, 'よその告知', { author: { screen_name: who, name, description }, reposted_by: { screen_name: 'Sample_Idol' } });
+  const fx = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [
+    repost('9201', 'Group_A', 'グループA【公式】', '5人組'), repost('9202', 'group_a', 'グループA【公式】', '5人組'), repost('9203', 'Taro_A', '太郎｜グループA', ''),
+    fxPost('9204', '12/5(土) サンプルフェス\n新宿BLAZE\nw/ @Taro_A @venue_x、連絡は mail@example.com まで'),
+    fxPost('9205', '自分のこと @sample_idol も書く'),
+    fxPost('9206', 'よその人への返事 @someone', { replying_to: { screen_name: 'someone' } }),
+  ], cursor: {} }) });
+  const r = await readAccount('sample_idol', { fetch: fx });
+  /* The most pointed to first; each once, whatever its letters' case; never the account itself; a reply to somebody else is no post of its own. */
+  assert.deepEqual(r.near, [{ h: 'Group_A', name: 'グループA【公式】', about: '5人組', n: 2 }, { h: 'Taro_A', name: '太郎｜グループA', about: '', n: 2 }, { h: 'venue_x', name: '', about: '', n: 1 }]);
+  assert.deepEqual(r.posts.map(p => p.id), ['9204', '9205']);                                    // a post passed on is no post of the account's own, as before
+  /* vxTwitter's answer does not tell them; nor does the account's own page. */
+  const vx = standIn({ 'https://api.vxtwitter.com/hoshi_group': json(200, { screen_name: 'hoshi_group', name: 'ほしぐみ', latest_tweets: [{ tweetID: '8002', user_screen_name: 'hoshi_group', user_name: 'ほしぐみ', text: '12月13日(日) 定期公演', date_epoch: 1795860000 }] }) });
+  assert.equal((await readAccount('hoshi_group', { fetch: vx })).near, null);
+});
+
 test('no posts from anybody: the account\'s own page says whether it is there', async () => {
   wake();
   const there = standIn({ 'https://api.fxtwitter.com/quiet_idol': json(200, { code: 200, message: 'OK', user: { screen_name: 'Quiet_Idol', name: 'しずか', protected: false } }) });
-  assert.deepEqual(await readAccount('quiet_idol', { fetch: there }), { h: 'Quiet_Idol', name: 'しずか', posts: [], via: 'fx', locked: false, unread: true, face: '', about: null });
+  assert.deepEqual(await readAccount('quiet_idol', { fetch: there }), { h: 'Quiet_Idol', name: 'しずか', posts: [], via: 'fx', locked: false, unread: true, face: '', about: null, near: null });
   const locked = standIn({ 'https://api.fxtwitter.com/locked_idol': json(200, { code: 200, user: { screen_name: 'locked_idol', name: 'かぎ', protected: true } }) });
   assert.deepEqual([(await readAccount('locked_idol', { fetch: locked })).locked, (await readAccount('locked_idol', { fetch: locked })).unread], [true, false]);
   await assert.rejects(() => readAccount('nobody_here', { fetch: standIn({}) }), e => e instanceof ReadFailed && e.why === 'notfound');

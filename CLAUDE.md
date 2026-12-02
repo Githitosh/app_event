@@ -429,6 +429,25 @@ the ones that are no favourites yet are listed, each with 「追加」. An accou
 before: nothing is read because another account names it. Added, it is read with the accounts that are
 due, and its group is found as any favourite's is.
 
+The accounts a favourite's posts point to are listed there too (the owner asked for it, 2026-12-02:
+「お気に入りから選択して、そのアカウントが所属しているグループユニットのアカウントやそのユニットのメンバーの
+アカウントを表示し、その表示されたアカウントの横に追加ボタンを作って簡単に追加できるようにして」; few
+profiles name accounts with an @, and little was listed). The answer that brings an account's posts also
+tells whose posts it passed on (reposts: their author's @name, name and profile words) and whom its own
+posts name with an @: `near` in `src/lib/readers.mjs` (FxTwitter's answer only; the same answers as before,
+nothing more is asked, and no account is read for it). It is kept with what was read of the account
+(`nearOf` in `src/lib/groups.mjs`: twenty accounts at most, a name and a little of the words of each; not in
+a backup: it comes again with the posts). `relatedTo` tells each account listed as the favourite's group
+(「グループ」: the favourite says it is of it, by the rules by which groups are set; a favourite that has
+members of its own is of none, and one that could be of two alike is told of neither), as a member
+(「メンバー」: it says it is of the favourite, or of the favourite's group), or as neither: the group first,
+then the members, then the rest, the most pointed to first. A row has the account's name on X when that
+is known, its @name, and that word beside it; added, it is a favourite at once under that name. A word
+typed in the first field is looked for among these accounts too (`findAccounts`). An account listed is
+still read only when the reader adds it. The terms' risk (9) says that an account may be listed that has
+nothing to do with the favourite, or be told wrongly as its group or a member; the privacy policy names
+these accounts' names and profile words among what is kept.
+
 An event has a time at which it ends (the owner asked for it, 2026-12-02, with the words above: a start
 time and an end time). It is written in by hand: in an event of the reader's own, and as a correction of
 an event read (`end` in `src/lib/own.mjs`, among the corrections in `src/lib/merge.mjs` and

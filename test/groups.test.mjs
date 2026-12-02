@@ -1,7 +1,7 @@
 /* A group and its members, told from what the accounts say of themselves on X (lib/groups.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessGroups, aboutOf, listed, moved, relatedTo, findAccounts } from '../src/lib/groups.mjs';
+import { guessGroups, aboutOf, nearOf, listed, moved, relatedTo, findAccounts } from '../src/lib/groups.mjs';
 
 test("a member's name carries its group's name beside its own", () => {
   assert.deepEqual(guessGroups([
@@ -118,18 +118,45 @@ const KNOWN = [
 ];
 
 test("who goes with a favourite: its group, the group's members, and the accounts their own words name", () => {
-  const told = (h) => relatedTo(KNOWN, h).map(x => `${x.h}${x.fav ? '' : '+'}:${x.as}${x.from ? '<' + x.from : ''}`);
-  /* A member: its group first; then what its own words name, then what the group's words name (the other members). */
-  assert.deepEqual(told('M1'), ['Group_A:group', 'unit_b+:named<m1', 'm2+:named<Group_A', 'm3+:named<Group_A', 'staff_a+:named<Group_A']);
-  /* The group's own account: its members among the favourites, then the accounts its words name. */
-  assert.deepEqual(told('group_a'), ['m1:member', 'm2+:named<Group_A', 'm3+:named<Group_A', 'staff_a+:named<Group_A']);
-  /* An account in no group: what its own words name. A group of the reader's own: its members (nothing is named by an account that is not X's). */
-  assert.deepEqual([told('solo'), told('me_g'), told('m9')], [['friend_x+:named<solo'], ['m9:member'], ['me_g:group']]);
+  const told = (h, list = KNOWN) => relatedTo(list, h).map(x => `${x.h}${x.fav ? '' : '+'}:${x.as}${x.from ? '<' + x.from : ''}`);
+  /* A member: its group first; then the accounts the group's words list (a group names its members); then what its own words name. */
+  assert.deepEqual(told('M1'), ['Group_A:group', 'm2+:member<Group_A', 'm3+:member<Group_A', 'staff_a+:member<Group_A', 'unit_b+:named<m1']);
+  /* The group's own account: its members among the favourites, and the accounts its words list. */
+  assert.deepEqual(told('group_a'), ['m1:member', 'm2+:member<Group_A', 'm3+:member<Group_A', 'staff_a+:member<Group_A']);
+  /* An account in no group whose words name one account: that is its group, as far as it says. A group of the
+     reader's own, and its member (nothing is named by an account that is not X's). */
+  assert.deepEqual([told('solo'), told('me_g'), told('m9')], [['friend_x+:group<solo'], ['m9:member'], ['me_g:group']]);
   assert.deepEqual([relatedTo(KNOWN, 'nobody'), relatedTo(null, 'm1'), relatedTo([], '')], [[], [], []]);
 });
 
+test("who goes with a favourite, told from the accounts its posts point to: its group's account, and that group's members", () => {
+  const told = list => relatedTo(list, list[0].h).map(x => `${x.h}${x.fav ? '' : '+'}:${x.as}${x.name ? '=' + x.name : ''}`);
+  /* A member in no group yet. Its posts pass on the posts of its group's own account and of another
+     member, and name a hall: the group (its name is in the member's), the member (its name carries the
+     group's too), then the rest, the most pointed to first. */
+  const member = [{ h: 'hanako', name: '花子（グループA）', shown: 'はな', about: 'よろしくね', near: [
+    { h: 'venue_x', name: 'サンプルホール', about: 'ライブハウス', n: 9 }, { h: 'Group_A_Info', name: 'グループA【公式】', about: '5人組', n: 6 },
+    { h: 'taro_a', name: '太郎｜グループA', about: '', n: 3 }, { h: 'someone', name: '', about: '', n: 1 }, { h: 'hanako', name: '花子（グループA）', about: '', n: 4 }] }];
+  assert.deepEqual(told(member), ['Group_A_Info+:group=グループA【公式】', 'taro_a+:member=太郎｜グループA', 'venue_x+:near=サンプルホール', 'someone+:near']);
+  /* The group's own account, with no member among the favourites yet: whoever says it is of the group is its member. */
+  const group = [{ h: 'Group_A', name: 'グループA', shown: 'グループA', about: '', near: [
+    { h: 'shop', name: 'CDショップ', about: '', n: 9 }, { h: 'taro_a', name: '太郎（グループA）', about: '', n: 2 }, { h: 'jiro', name: '次郎', about: 'グループA @group_a 所属', n: 5 }] }];
+  assert.deepEqual(told(group), ['jiro+:member=次郎', 'taro_a+:member=太郎（グループA）', 'shop+:near=CDショップ']);
+  /* A member of a group the device has: what its group's posts point to is looked at too; a favourite is told as one. */
+  const both = [{ h: 'm1', name: '花子', shown: '花子', group: 'group_a', near: [{ h: 'taro_a', name: '太郎（グループA）', about: '', n: 1 }] },
+    { h: 'Group_A', name: 'グループA', shown: 'グループA', near: [{ h: 'saburo', name: '三郎', about: '@group_a', n: 2 }, { h: 'm1', name: '花子', about: '', n: 7 }] }];
+  assert.deepEqual(told(both), ['Group_A:group=グループA', 'saburo+:member=三郎', 'taro_a+:member=太郎（グループA）']);
+  /* What is kept of the accounts the posts point to: a few, each once, with a name on one line and a little of its words. */
+  const kept = nearOf([{ h: 'a', name: ' x \n y ', about: 'あ'.repeat(300), n: 2.5 }, { h: 'A', n: 9 }, { h: 'bad name' }, null, 'words', { h: 'b', n: 3 }, ...Array.from({ length: 30 }, (x, i) => ({ h: 'more' + i }))]);
+  assert.deepEqual([kept.length, kept[0].name, [...kept[0].about].length, kept[0].n, kept[1], nearOf(null), nearOf('x')], [20, 'x y', 160, 1, { h: 'b', name: '', about: '', n: 3 }, [], []]);
+});
+
 test('a word is looked for among what the device knows: the favourites, and the accounts their own words name', () => {
-  const told = words => findAccounts(KNOWN, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.from ? '<' + x.from : ''}`);
+  const told = (words, list = KNOWN) => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.from ? '<' + x.from : ''}${x.name ? '=' + x.name : ''}`);
+  /* The accounts a favourite's posts point to are found by their names on X, their @names and their own words. */
+  const near = [{ h: 'hanako', name: '花子', shown: '花子', about: 'よろしく @taro_a', near: [{ h: 'Group_A_Info', name: 'グループA【公式】', about: '5人組のユニット', n: 6 }, { h: 'Taro_A', name: '太郎｜グループA', about: '', n: 3 }] }];
+  assert.deepEqual([told('公式', near), told('ユニット', near), told('taro', near), told('グループA 太郎', near), told('花子', near)],
+    [['Group_A_Info+=グループA【公式】'], ['Group_A_Info+=グループA【公式】'], ['hanako', 'Taro_A+<hanako=太郎｜グループA'], ['Taro_A+=太郎｜グループA'], ['hanako']]);
   /* A favourite is found by its name on X, the name the reader gave it, its @name, its own words, or its group's name. */
   assert.deepEqual([told('グループA'), told('はな'), told('ＧＲＯＵＰ_a'), told('よろしく'), told('じぶんの会')], [['Group_A', 'm1', 'unit_b+<m1'], ['m1'], ['Group_A', 'm1', 'unit_b+<m1'], ['solo', 'friend_x+<solo'], ['me_g', 'm9']]);
   /* An account that is no favourite yet is found by its @name in a favourite's words, alone; or, when no @name says the word, with the others those words name. */

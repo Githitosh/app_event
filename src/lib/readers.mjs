@@ -21,6 +21,11 @@
    asked for it, 2026-12-02: a group and its members are told from them, lib/groups.mjs). Nothing more
    is asked for them.
 
+   So do the accounts an account's posts point to (`near`; the owner asked for it the same day: a
+   favourite's group and that group's members are shown to be added): the accounts whose posts it
+   reposted, with their names and their own words as the answer gives them, and the accounts its own
+   posts name (@name). They are told from the same answer; none of them is asked about.
+
    Reposts and replies to other people are left out. A reader that says "too many" rests ten minutes
    while the other goes on. What no reader answers is said to be unread, never made up. */
 
@@ -81,22 +86,37 @@ const shape = (id, h, name, ms, text, sensitive, urls, pics) => ({
 });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const NEAR_MOST = 20;
 const TIMELINE = {
   /* `pages`: how many times to ask (each answer is about twenty posts, the next one older). An older
      page that does not come is done without. */
   async fx(h, fetcher, pages = 1) {
     const out = [], seen = new Set();
     let cursor = '', face = '', about = null;
+    /* The accounts the posts point to: how often, and what the answer says of them. */
+    const near = new Map();
+    const point = (who, name, words) => {
+      const k = String(who || '').toLowerCase();
+      if (!/^[a-z0-9_]{1,15}$/.test(k) || same(k, h)) return;
+      const had = near.get(k) || { h: String(who), name: '', about: '', n: 0 };
+      had.n++;
+      if (typeof name === 'string' && name) had.name = name;
+      if (typeof words === 'string' && words) had.about = words;
+      near.set(k, had);
+    };
     for (let page = 0; page < pages; page++) {
       let d;
       try { d = await get(`${FX}/2/profile/${name15(h)}/statuses?count=40` + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), fetcher); }
       catch (e) { if (page === 0) throw e; break; }
       const list = Array.isArray(d.results) ? d.results : [];
       for (const st of list) {
-        if (!st || !st.id || !st.author || st.reposted_by || seen.has(String(st.id))) continue;
+        if (!st || !st.id || !st.author || seen.has(String(st.id))) continue;
+        /* (a repost is no post of the account's own: it only tells whose post the account passed on) */
+        if (st.reposted_by) { seen.add(String(st.id)); point(st.author.screen_name, st.author.name, st.author.description); continue; }
         const to = st.replying_to && (st.replying_to.screen_name || st.replying_to);
         if (to && !same(to, st.author.screen_name)) continue;
         seen.add(String(st.id));
+        for (const m of String(st.text || '').matchAll(/(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{1,15})(?![A-Za-z0-9_])/g)) point(m[1]);
         if (!face) face = portrait(st.author.avatar_url);
         if (about == null && typeof st.author.description === 'string') about = st.author.description;
         out.push(shape(st.id, st.author.screen_name, st.author.name,
@@ -110,7 +130,7 @@ const TIMELINE = {
       if (!cursor || !list.length) break;
       if (page + 1 < pages) await sleep(opt400(fetcher));
     }
-    return { posts: out, face, about };
+    return { posts: out, face, about, near: [...near.values()].sort((a, b) => b.n - a.n).slice(0, NEAR_MOST) };
   },
   async vx(h, fetcher) {
     const d = await get(`${VX}/${name15(h)}?with_tweets=true`, fetcher);
@@ -125,6 +145,7 @@ const TIMELINE = {
         (Array.isArray(t.media_extended) ? t.media_extended : []).filter(m => m && m.type === 'image'))),
       face: portrait((own[0] || {}).user_profile_image_url || d.profile_image_url),
       about: typeof d.description === 'string' ? d.description : null,
+      near: null,
     };
   },
 };
@@ -138,7 +159,9 @@ export async function readProfile(handle, opt = {}) {
   return { h: String(u.screen_name), name: String(u.name || ''), locked: !!u.protected, face: portrait(u.avatar_url), about: typeof u.description === 'string' ? u.description : null };
 }
 
-/* An account's latest posts: { h, name, posts, via, locked, unread, face, about }.
+/* An account's latest posts: { h, name, posts, via, locked, unread, face, about, near }.
+     near     the accounts its posts point to: [{ h, name, about, n }], the most pointed to first, or null
+              when the reader did not tell them
      face     the address of the account's own picture on X (portrait()), or ''
      about    the account's own words about itself (its profile), or null when the reader did not tell them
      opt.pages  how far back to read through FxTwitter (1 = about twenty posts; more for a first read)
@@ -154,9 +177,9 @@ export async function readAccount(handle, opt = {}) {
     if (now < rest[via]) continue;
     asked++;
     try {
-      const { posts, face, about } = await TIMELINE[via](handle, fetcher, Math.max(1, Math.min(5, opt.pages || 1)));
+      const { posts, face, about, near } = await TIMELINE[via](handle, fetcher, Math.max(1, Math.min(5, opt.pages || 1)));
       if (!posts.length) continue; /* nothing to tell the account by: the next reader, then the profile */
-      return { h: posts[0].h, name: posts[0].name, posts, via, locked: false, unread: false, face, about };
+      return { h: posts[0].h, name: posts[0].name, posts, via, locked: false, unread: false, face, about, near: near || null };
     } catch (e) {
       if (!(e instanceof ReadFailed)) throw e;
       if (e.why === 'busy') rest[via] = Date.now() + REST_MS;
@@ -168,5 +191,5 @@ export async function readAccount(handle, opt = {}) {
   /* No posts from anybody. Is the account there? (FxTwitter says 404 for the posts of some accounts
      that exist, so only the account's own page settles it.) */
   const p = await readProfile(handle, { fetch: fetcher });
-  return { h: p.h, name: p.name, posts: [], via: 'fx', locked: p.locked, unread: !p.locked, face: p.face, about: p.about };
+  return { h: p.h, name: p.name, posts: [], via: 'fx', locked: p.locked, unread: !p.locked, face: p.face, about: p.about, near: null };
 }

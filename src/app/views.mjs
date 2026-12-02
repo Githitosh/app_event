@@ -1096,11 +1096,13 @@ export function add(params) {
   const rowOf = x => {
     const a = x.fav ? S.accounts.find(y => key(y.h) === key(x.h)) : null;
     return h('div', { class: 'idol found', 'data-h': key(x.h) },
-      h(a ? 'a' : 'div', { class: 'main', href: a ? '#/account/' + encodeURIComponent(a.h) : null }, avatar(x.h, a ? shownName(a) : x.h, 'big'),
-        h('div', { class: 't' }, h('div', { class: 'name', text: a ? shownName(a) : '@' + x.h }),
-          h('div', { class: 'handle num', text: a ? (a.own ? t('own.tag') : '@' + a.h) + (a.group && has(a.group) ? '・' + t('favs.memberOf', nameOf(a.group)) : '') : x.from ? t('add.from', nameOf(x.from)) : '' }))),
+      h(a ? 'a' : 'div', { class: 'main', href: a ? '#/account/' + encodeURIComponent(a.h) : null }, avatar(x.h, a ? shownName(a) : x.name || x.h, 'big'),
+        h('div', { class: 't' }, h('div', { class: 'name', text: a ? shownName(a) : x.name || '@' + x.h }),
+          /* (what it is to the favourite chosen: its group, a member of it; or whose profile names it) */
+          h('div', { class: 'handle num', text: a ? (a.own ? t('own.tag') : '@' + a.h) + (a.group && has(a.group) ? '・' + t('favs.memberOf', nameOf(a.group)) : '')
+            : [x.name ? '@' + x.h : '', x.as === 'group' || x.as === 'member' ? t('add.as.' + x.as) : x.from ? t('add.from', nameOf(x.from)) : ''].filter(Boolean).join('・') }))),
       a ? h('span', { class: 'kept', text: t('add.kept') })
-        : DEMO ? null : h('button', { class: 'btn small take', type: 'button', text: t('add.take'), 'aria-label': t('add.take') + ' @' + x.h, onclick: () => { taken.h.add(key(x.h)); register({ h: x.h, name: '' }); refresh(false); hooks.route(true); hooks.status(); } }));
+        : DEMO ? null : h('button', { class: 'btn small take', type: 'button', text: t('add.take'), 'aria-label': t('add.take') + ' @' + x.h, onclick: () => { taken.h.add(key(x.h)); register({ h: x.h, name: x.name || '' }); refresh(false); hooks.route(true); hooks.status(); } }));
   };
   const rows = list => (list.length ? h('div', { class: 'box' }, list.slice(0, 60).map(rowOf)) : h('p', { class: 'msg', text: t('add.none') }));
   /* What is listed is what can be added: an account that is a favourite already is not (the owner,

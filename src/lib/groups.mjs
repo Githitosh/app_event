@@ -59,6 +59,28 @@ function says(x, y) {
   return n;
 }
 
+/* An account as it is looked at here: its name in pieces, the accounts its own words name. */
+const seen = a => {
+  const name = String(a.name || ''), about = aboutOf(a.about), whole = wholeName(name), named = namedIn(about);
+  named.delete(low(a.h));
+  return { k: low(a.h), h: String(a.h), name, about, own: !!a.own, group: low(a.group), fixed: !!a.fixed, pieces: piecesOf(name), whole, named, nameText: textOf(name), aboutText: textOf(about), seek: seekOf(whole) };
+};
+/* X is of Y, and Y does not say as much of X. */
+const isOf = (x, y) => { const n = says(x, y); return n >= 2 && n > says(y, x); };
+
+/* The accounts a favourite's posts point to, as they are kept (lib/readers.mjs `near`): a few, each with
+   its name on X and a little of its own words. */
+const NEAR_MOST = 20, NEAR_WORDS = 160;
+export function nearOf(v) {
+  const out = [], had = new Set();
+  for (const x of Array.isArray(v) ? v : []) {
+    if (!x || typeof x.h !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(x.h) || had.has(low(x.h)) || out.length >= NEAR_MOST) continue;
+    had.add(low(x.h));
+    out.push({ h: x.h, name: [...String(typeof x.name === 'string' ? x.name : '').replace(/\s+/g, ' ').trim()].slice(0, 80).join(''), about: [...aboutOf(x.about)].slice(0, NEAR_WORDS).join(''), n: Number.isInteger(x.n) && x.n > 0 ? x.n : 1 });
+  }
+  return out;
+}
+
 /* accounts: [{ h, name, about, own, group, fixed }]: the favourites: an account's name on X and its own
    words about itself; `own`: an account of the reader's own making; `group`: the group it is in now;
    `fixed`: the reader took it out of its group by hand.
@@ -70,12 +92,9 @@ function says(x, y) {
    say something of it, are looked at: nothing else can have changed, and the favourites have no limit
    (every one against every other, each time one is read, would be slow with many). */
 export function guessGroups(accounts, about = null) {
-  const all = (accounts || []).filter(a => a && a.h).map(a => ({
-    k: low(a.h), name: String(a.name || ''), about: aboutOf(a.about), own: !!a.own, group: low(a.group), fixed: !!a.fixed,
-    pieces: piecesOf(a.name), whole: wholeName(a.name), named: namedIn(aboutOf(a.about)),
-  })).map(a => ({ ...a, nameText: textOf(a.name), aboutText: textOf(a.about), seek: seekOf(a.whole) }));
+  const all = (accounts || []).filter(a => a && a.h).map(seen);
   const here = new Set(all.map(a => a.k));
-  for (const a of all) { if (!here.has(a.group) || a.group === a.k) a.group = ''; a.named.delete(a.k); }
+  for (const a of all) if (!here.has(a.group) || a.group === a.k) a.group = '';
   const leads = new Set(all.map(a => a.group).filter(Boolean));
   const to = new Map(), one = about == null ? null : all.find(a => a.k === low(about));
   if (about != null && !one) return {};
@@ -125,33 +144,80 @@ export function moved(accounts, h, how) {
 }
 
 /* Who goes with a favourite (the owner asked for it, 2026-12-02: where an account is added, a favourite
-   is chosen, and its group and the group's accounts are shown, each with a button that adds it).
-   Told from what the device has, and from nothing else: the favourite's group and that group's members
-   among the favourites; the accounts its own words name (@name); and the accounts its group's words
-   name (a group names its members). Nothing is asked for it, and no account is read because it is
-   listed here: one is read when the reader adds it.
-   accounts: [{ h, about, group, own }] → [{ h, fav (it is a favourite), as ('group', 'member' or
-   'named'), from (the favourite whose words name it) }], the group first, then its members, then the
-   accounts named; each once, and never the favourite itself. */
+   is chosen, and the account of the group or unit it belongs to and the accounts of that unit's members
+   are shown, each with a button that adds it). Told from what the device has, and from nothing else:
+
+     - the favourite's group and that group's members among the favourites;
+     - the accounts its own words name (@name), and the ones its group's words name (a group names its
+       members);
+     - the accounts its posts point to, and its group's posts: whose posts it reposted (their names and
+       their own words come with the answer), and whom its own posts name.
+
+   Each is then told as the group ('group': the favourite says it is of it, by the rules at the head of
+   this file), as a member ('member': it says it is of the favourite, or of the favourite's group), or as
+   neither ('named' in a profile, 'near' in the posts). Nothing is asked for it, and no account is read
+   because it is listed here: one is read when the reader adds it.
+   accounts: [{ h, name, about, group, own, near: [{ h, name, about, n }] }]
+   → [{ h, name (on X, when it is known), fav (it is a favourite), as, from (the favourite whose profile
+   names it) }]: the groups first, then the members, then the rest (the most pointed to first); each
+   once, and never the favourite itself. */
 export function relatedTo(accounts, h) {
   const list = (accounts || []).filter(a => a && a.h), by = new Map(list.map(a => [low(a.h), a])), me = by.get(low(h));
   if (!me) return [];
-  const out = new Map();
-  const put = (k, as, from) => { if (k !== low(me.h) && !out.has(k)) out.set(k, { h: by.has(k) ? by.get(k).h : k, fav: by.has(k), as, from }); };
+  const mine = seen(me);
   const main = me.group && by.get(low(me.group)) !== me ? by.get(low(me.group)) || null : null;
   const group = main || (list.some(a => a !== me && low(a.group) === low(me.h)) ? me : null);
-  if (main) put(low(main.h), 'group', '');
-  if (group) for (const a of list) if (a !== group && low(a.group) === low(group.h)) put(low(a.h), 'member', '');
-  for (const src of [me, group]) if (src && !src.own) for (const k of namedIn(aboutOf(src.about))) put(k, 'named', src.h);
-  return [...out.values()];
+  /* Whoever is spoken of, with what is known of each: a favourite as the device has it, another by what
+     the posts' answer said of it (or by its @name alone). */
+  const known = new Map();
+  const meet = (as, name, about, why, from, n = 0) => {
+    const k = low(as);
+    if (k === mine.k) return;
+    const had = known.get(k);
+    if (had) {
+      had.n += n;
+      if (!had.fav && had.h === k) had.h = as;           // (its @name as X writes it, when that is told)
+      if (!had.name && name) had.name = name;
+      if (!had.about && about) had.about = about;
+      return;
+    }
+    const fav = by.get(k);
+    if (!fav && /^me_/.test(k)) return;                  // (no account of X is named so: such names are the reader's own accounts')
+    known.set(k, fav ? { h: fav.h, name: String(fav.shown || fav.name || ''), about: fav.about, fav: true, why, from, n, group: fav.group } : { h: as, name: name || '', about: about || '', fav: false, why, from, n });
+  };
+  if (main) meet(main.h, '', '', 'group', '');
+  if (group) for (const a of list) if (a !== group && low(a.group) === low(group.h)) meet(a.h, '', '', 'member', '');
+  for (const src of [me, group]) if (src && !src.own) for (const k of namedIn(aboutOf(src.about))) meet(k, '', '', 'named', src.h);
+  for (const src of [me, group]) if (src && !src.own) for (const x of nearOf(src.near)) meet(x.h, x.name, x.about, 'near', '', x.n);
+  /* The group the favourite is of: the one the device has for it, or one of those spoken of. */
+  const looked = new Map([...known].map(([k, x]) => [k, seen({ h: x.h, name: x.fav ? (by.get(k).name || x.name) : x.name, about: x.about })]));
+  const others = [...looked.values()];
+  /* (An account that has members of its own is a group's own account, and no member. And when the
+     favourite could be of two alike, neither is told as its group: an empty answer is better than a
+     wrong one.) */
+  const leads = group === me || others.some(y => isOf(y, mine));
+  const could = main || leads ? [] : others.filter(y => isOf(mine, y)).map(y => ({ y, n: says(mine, y) })).sort((a, b) => b.n - a.n);
+  const groups = main ? [seen(main)] : could.length && (could.length === 1 || could[0].n > could[1].n) ? [could[0].y] : [];
+  /* (a member: whoever says it is of the favourite itself, or of the favourite's group) */
+  const lead = [mine, ...groups];
+  const out = [];
+  for (const [k, x] of known) {
+    const y = looked.get(k);
+    const as = x.why === 'group' || groups.some(g => g.k === k) ? 'group'
+      : x.why === 'member' || lead.some(g => g.k !== k && isOf(y, g)) ? 'member' : x.why;
+    out.push({ h: x.h, name: x.name, fav: x.fav, as, from: x.from, n: x.n });
+  }
+  const rank = { group: 0, member: 1, named: 2, near: 3 };
+  return out.map((x, i) => ({ x, i })).sort((a, b) => rank[a.x.as] - rank[b.x.as] || b.x.n - a.x.n || a.i - b.i).map(({ x }) => ({ h: x.h, name: x.name, fav: x.fav, as: x.as, from: x.from }));
 }
 
 /* A word looked for among what the device knows (the owner asked for it, 2026-12-02: where an account
    is added, a word can be typed, not only an account's name, and what is found is listed under it).
    Nothing is asked outside for it: X is not searched from here. Found are the favourites whose names,
    @names, own words or group's name say every word typed; and the accounts a favourite's own words
-   name: the ones whose @name says it, or, when none does, the ones named by words that say it.
-   accounts: [{ h, name, shown, about, group, own }] → [{ h, fav, from }], the favourites first. */
+   name: the ones whose @name says it, or, when none does, the ones named by words that say it; and the
+   accounts a favourite's posts point to, by their names on X, their @names and their own words.
+   accounts: [{ h, name, shown, about, group, own, near }] → [{ h, name, fav, from }], the favourites first. */
 export function findAccounts(accounts, words) {
   const terms = flat(words).replace(SIGNS, ' ').split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
@@ -159,12 +225,23 @@ export function findAccounts(accounts, words) {
   const said = text => terms.every(x => text.includes(x));
   const nameOf = a => (a ? [a.shown, a.name].filter(Boolean).join(' ') : '');
   const out = [], seen = new Set(list.map(a => low(a.h)));
-  for (const a of list) if (said(flat([nameOf(a), a.own ? '' : a.h, a.own ? '' : aboutOf(a.about), nameOf(by.get(low(a.group)))].join(' ')))) out.push({ h: a.h, fav: true, from: '' });
+  for (const a of list) if (said(flat([nameOf(a), a.own ? '' : a.h, a.own ? '' : aboutOf(a.about), nameOf(by.get(low(a.group)))].join(' ')))) out.push({ h: a.h, name: '', fav: true, from: '' });
   for (const a of list) {
     if (a.own) continue;
     const about = aboutOf(a.about), named = [...namedIn(about)].filter(k => !seen.has(k));
     const byName = named.filter(k => said(k));
-    for (const k of byName.length ? byName : said(flat(about)) ? named : []) { seen.add(k); out.push({ h: k, fav: false, from: a.h }); }
+    for (const k of byName.length ? byName : said(flat(about)) ? named : []) { seen.add(k); out.push({ h: k, name: '', fav: false, from: a.h }); }
   }
-  return out;
+  for (const a of list) {
+    if (a.own) continue;
+    for (const x of nearOf(a.near)) {
+      const k = low(x.h);
+      if (seen.has(k) || !said(flat([x.name, x.h, x.about].join(' ')))) continue;
+      seen.add(k); out.push({ h: x.h, name: x.name, fav: false, from: '' });
+    }
+  }
+  /* (what is known of an account by its @name alone has its name when the posts' answer gave one) */
+  const names = new Map();
+  for (const a of list) for (const x of nearOf(a.near)) if (x.name && !names.has(low(x.h))) names.set(low(x.h), x);
+  return out.map(x => (x.fav || x.name || !names.has(low(x.h)) ? x : { ...x, h: names.get(low(x.h)).h, name: names.get(low(x.h)).name }));
 }
