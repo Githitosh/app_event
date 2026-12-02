@@ -399,6 +399,18 @@ storage may fill (the line under the top bar says when something could not be ke
 so). A group is looked for only around the account that was read (`guessGroups(…, about)`): every
 favourite against every other, each time one is read, would be slow with many.
 
+An event has a time at which it ends (the owner asked for it, 2026-12-02, with the words above: a start
+time and an end time). It is written in by hand: in an event of the reader's own, and as a correction of
+an event read (`end` in `src/lib/own.mjs`, among the corrections in `src/lib/merge.mjs` and
+`src/lib/backup.mjs`); no post is read for it. Under the event's time the row then says when it ends
+(「〜21:00」) in the place of 「開始」; Google Calendar and a calendar file get the event from its start to
+its end (`when` in `src/lib/calendar.mjs`: an end at or before the start is in the night after; with no
+end time it is two hours long, as before; a run of days is whole days), and the description says it
+(「開始 18:30 ／ 終了 21:00」). An event with no end time is told to a calendar as before (`signature`):
+what was handed over before has not "changed since". The time the doors open is not asked for in an
+event of the reader's own any more (what was written for one before is kept); in the editing of an
+event read, its field is there when the event has such a time.
+
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
 shows what was done. A passing message is only for what could not be done (a field left empty, a file
@@ -477,6 +489,15 @@ The owner's wording (2026-12-01), in both languages, in the app, its terms and i
   「ことば」, in the settings and wherever the terms and the notes name it (the owner, 2026-12-01).
 - The button that brings back an event put away (in the list of events changed by hand) says 「表示する」 ("Show"), not
   「また表示する」 (the owner, 2026-12-01).
+- The screens use the words anybody uses, not a show's (the owner, 2026-12-02: 「開演と書かなくていい。
+  開始として、時刻設定では、開始時刻、終了時刻とかいて。会場ではなく、場所でいい。一般的な表現を用いた
+  利用にして」): the app is used for any plan, a morning's run as well as a concert. An event's time says
+  「開始」 ("Start") under it, not 「開演」; the fields are 「開始時刻」 and 「終了時刻」 ("Start time",
+  "End time"), and 「場所」 ("Place"), not 「会場」 ("Venue"); the numbers on today's screen count
+  「予定」 and 「場所」, not 「公演」 and 「会場」; a calendar's description says 「アカウント：」, 「開始」,
+  「終了」. What a post itself says stays as the post says it (the memo, 「出番」), and the time the doors
+  open keeps its own word (「開場」, 「開場時刻」): it is a show's own matter. Do not put the show's words
+  back on the screens.
 - The first screen's heading is the app's name and no more: 「イベント予定帳」 ("Event Book"), without
   「へようこそ」 ("Welcome to").
 

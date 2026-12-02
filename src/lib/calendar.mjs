@@ -21,27 +21,32 @@ const compact = iso => iso.replace(/-/g, '');
 const CLOCK = /^(\d{2}):(\d{2})$/;
 
 /* When the event is: { allDay, start, end } — days 'YYYY-MM-DD' (end is the day after the last) when
-   allDay, else moments (ms). The time is the start, else the doors, else the only act's own time. */
+   allDay, else moments (ms). The time is the start, else the doors, else the only act's own time. It
+   ends at its end time when it has one (the owner asked for it, 2026-12-02: a start time and an end
+   time; an end at or before the start is in the night after), else two hours on. */
 export function when(e) {
   const turn = e.acts && e.acts.length === 1 ? e.acts[0].turn : '';
   const m = CLOCK.exec(e.start || e.open || turn || '');
   if (e.until || !m) return { allDay: true, start: e.date, end: nextDay(e.until || e.date) };
   /* 25:00 is one in the night of the next day */
   const start = dayMs(e.date) - JST + (Number(m[1]) * 60 + Number(m[2])) * 60e3;
-  return { allDay: false, start, end: start + 2 * 3600e3 };
+  const last = CLOCK.exec(e.end || '');
+  if (!last) return { allDay: false, start, end: start + 2 * 3600e3 };
+  const end = dayMs(e.date) - JST + (Number(last[1]) * 60 + Number(last[2])) * 60e3;
+  return { allDay: false, start, end: end > start ? end : end + DAY };
 }
 
 /* The words of a description, in the two languages of the app. */
 export const LABELS = {
   ja: {
-    acts: '出演：', turn: t => `（出番 ${t}〜）`, and: '、', doors: '開場 ', start: '開演 ', between: ' ／ ',
+    acts: 'アカウント：', turn: t => `（出番 ${t}〜）`, and: '、', doors: '開場 ', start: '開始 ', end: '終了 ', between: ' ／ ',
     price: '料金：', ticket: 'チケット：', more: '詳細：', post: '投稿：',
-    read: '（イベント予定帳が投稿から読み取った情報です。日時・会場は元の投稿でご確認ください）',
-    readPicture: '（イベント予定帳が投稿の画像から読み取った情報です。日時・会場は元の投稿でご確認ください）',
+    read: '（イベント予定帳が投稿から読み取った情報です。日時・場所は元の投稿でご確認ください）',
+    readPicture: '（イベント予定帳が投稿の画像から読み取った情報です。日時・場所は元の投稿でご確認ください）',
     cut: '…（続きは元の投稿にあります）',
   },
   en: {
-    acts: 'With: ', turn: t => ` (on at ${t})`, and: ', ', doors: 'Doors ', start: 'Start ', between: ' / ',
+    acts: 'With: ', turn: t => ` (on at ${t})`, and: ', ', doors: 'Doors ', start: 'Start ', end: 'End ', between: ' / ',
     price: 'Price: ', ticket: 'Tickets: ', more: 'Details: ', post: 'Post: ',
     read: '(Read from the post by Event Book. Please check the day and place in the original post.)',
     readPicture: "(Read from the post's picture by Event Book. Please check the day and place in the original post.)",
@@ -55,7 +60,7 @@ export function describe(e, nameOf = h => '@' + h, memo = '', L = LABELS.ja) {
   const lines = [];
   if (String(memo || '').trim()) lines.push(String(memo).trim(), '');
   if ((e.acts || []).length) lines.push(L.acts + e.acts.map(a => nameOf(a.h) + (a.turn ? L.turn(a.turn) : '')).join(L.and));
-  const times = [e.open && L.doors + e.open, e.start && L.start + e.start].filter(Boolean).join(L.between);
+  const times = [e.open && L.doors + e.open, e.start && L.start + e.start, e.end && L.end + e.end].filter(Boolean).join(L.between);
   if (times) lines.push(times);
   if (e.price) lines.push(L.price + e.price);
   if (e.ticket) lines.push(L.ticket + e.ticket);
@@ -94,4 +99,4 @@ export function googleLink(e, nameOf, memo = '', L = LABELS.ja) {
 /* What of an event goes into a calendar, as one line: when the app remembers that an event was handed to
    Google Calendar, it can tell later that the event has changed since (a calendar entry made from a link
    is the reader's own and is not kept up to date). */
-export const signature = e => [e.title, e.date, e.until || '', e.open || '', e.start || '', e.venue || ''].join('|');
+export const signature = e => [e.title, e.date, e.until || '', e.open || '', e.start || '', e.venue || ''].join('|') + (e.end ? '|' + e.end : '');

@@ -48,7 +48,7 @@ export function fieldsOf(v) {
   if (!title || !date) return null;
   const venue = line(v.venue, 60);
   return {
-    date, until: day(v.until) > date ? v.until : '', open: clock(v.open), start: clock(v.start), title, venue,
+    date, until: day(v.until) > date ? v.until : '', open: clock(v.open), start: clock(v.start), end: clock(v.end), title, venue,
     pref: PREFS.includes(v.pref) ? v.pref : v.pref === '' && 'pref' in v ? '' : prefOfPlace(venue),
     memo: cut(v.memo, 2000).replace(/\r\n?/g, '\n').trim(),
     h: HANDLE.test(v.h || '') ? v.h : '',
@@ -118,7 +118,7 @@ export function photosOf(pics, accounts) {
 export function ownEvent(o) {
   return {
     id: 'own' + o.id, own: o.id, ownKey: ownKey(o),
-    date: o.date, until: o.until, open: o.open, start: o.start, title: o.title, auto: false,
+    date: o.date, until: o.until, open: o.open, start: o.start, end: o.end || '', title: o.title, auto: false,
     venue: o.venue, pref: o.pref, price: '', kind: '', ticket: '', link: '', memo: o.memo,
     acts: o.h ? [{ h: o.h, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [] }] : [],
   };

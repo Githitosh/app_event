@@ -134,7 +134,7 @@ export function settings() {
    two apart). A correction made before an event was put away is kept under it, so the two do not undo each
    other: shown again, the event still has its correction. Announcements that tell of the same event
    (several accounts) are one row. */
-const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'venue', 'pref', 'memo'];
+const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'end', 'venue', 'pref', 'memo'];
 const corrected = x => CORRECTED.some(k => k in x);
 export function edits() {
   const read = new Map();

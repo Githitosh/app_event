@@ -66,7 +66,7 @@ export function addEvent(events, found, src, into = null, how = null) {
   if (!e) {
     e = {
       id: hash(found.date + '|' + (key || src.h.toLowerCase() + '|' + norm(found.title))),
-      date: found.date, until: '', open: '', start: '', title: found.title, auto: !!found.auto,
+      date: found.date, until: '', open: '', start: '', end: '', title: found.title, auto: !!found.auto,
       venue: '', pref: '', price: '', kind: '', ticket: '', link: '', acts: [],
     };
     if (alone) e.alone = true;
@@ -83,7 +83,7 @@ export function addEvent(events, found, src, into = null, how = null) {
   if (!act) { act = { h: src.h, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [] }; e.acts.push(act); }
   /* What the reader changed by hand (applyEdits) wins over what was read, and is marked. */
   if (found.edited && !into) {
-    for (const k of ['title', 'until', 'open', 'start', 'venue', 'pref', 'memo']) if (k in found.edited) e[k] = found[k];
+    for (const k of ['title', 'until', 'open', 'start', 'end', 'venue', 'pref', 'memo']) if (k in found.edited) e[k] = found[k];
     /* The row corrected by hand is marked as corrected. A memo written by hand is the memo's own
        matter (noted): it leaves the row as it was read. */
     if (Object.keys(found.edited).some(k => k !== 'memo')) { e.auto = false; e.edited = true; }
@@ -202,7 +202,8 @@ export const showDay = (e, today) => (e.date < today ? today : e.date);
      edits   { [key]: { title?, date?, until?, open?, start?, venue?, pref?, memo?, hidden?, at } }
      key     '<post id>:<the day as it was read>' */
 export const editKey = (found, src) => ((/\/status\/(\d+)$/.exec(String((src && src.post) || '')) || [])[1] || String((src && src.h) || '')) + ':' + found.date;
-const FIELDS = ['title', 'date', 'until', 'open', 'start', 'venue', 'memo'];
+/* (`end`: the time an event ends. No post is read for it: the reader writes it in.) */
+const FIELDS = ['title', 'date', 'until', 'open', 'start', 'end', 'venue', 'memo'];
 const DAYISH = /^\d{4}-\d{2}-\d{2}$/, CLOCKISH = /^\d{2}:\d{2}$/, KEYISH = /^[A-Za-z0-9_]{1,25}:\d{4}-\d{2}-\d{2}$/;
 /* One announcement with its correction, or null when it was put away. */
 export function applyEdit(item, edits) {
@@ -223,7 +224,7 @@ export function applyEdit(item, edits) {
     if (k === 'title' && !v) continue;
     if (k === 'date' && !DAYISH.test(v)) continue;
     if (k === 'until' && v && (!DAYISH.test(v) || v <= (changed.date || found.date))) continue;
-    if ((k === 'open' || k === 'start') && v && !CLOCKISH.test(v)) continue;
+    if ((k === 'open' || k === 'start' || k === 'end') && v && !CLOCKISH.test(v)) continue;
     /* Kept the same as it was read: not a correction. */
     if (v === String(found[k] == null ? '' : found[k])) continue;
     changed[k] = v;

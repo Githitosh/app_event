@@ -73,6 +73,8 @@ test('a file from outside may hold anything: only what has the right shape comes
   assert.deepEqual([second.src.post, second.src.ticket, second.src.link, second.src.pics], ['', '', '', []]);
   assert.deepEqual(Object.keys(data.edits), ['5:2026-12-05', '7:2026-12-07']);
   assert.deepEqual(data.edits['5:2026-12-05'], { at: 1, title: 'ok', open: '' });
+  /* (when an event ends, corrected by hand: a time, or none) */
+  assert.deepEqual(unpack(JSON.stringify({ format: FORMAT, version: 1, edits: { '6:2026-12-05': { at: 1, end: '20:30' }, '7:2026-12-05': { at: 1, end: 'late' }, '8:2026-12-05': { at: 1, end: 7 } } })).data.edits, { '6:2026-12-05': { at: 1, end: '20:30' }, '7:2026-12-05': { at: 1, end: '' } });
   /* a correction and "put away" go together: the one stays under the other */
   assert.deepEqual([data.edits['7:2026-12-07'].pref, [...data.edits['7:2026-12-07'].memo].length, data.edits['7:2026-12-07'].hidden], ['', 2000, true]);
   assert.deepEqual(data.settings, { weekStart: 'mon' });
@@ -178,7 +180,7 @@ test("the photos chosen for favourites go into a backup and come back: small pic
 });
 
 test("the reader's own events go into a backup and come back, looked at piece by piece", () => {
-  const mine = { id: '1733000000000', made: '2026-12-01', date: '2026-12-12', until: '', open: '18:00', start: '18:30', title: '友だちのライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列', h: 'sample_idol', at: 5 };
+  const mine = { id: '1733000000000', made: '2026-12-01', date: '2026-12-12', until: '', open: '18:00', start: '18:30', end: '20:30', title: '友だちのライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列', h: 'sample_idol', at: 5 };
   const file = pack({ accounts: [], own: [mine] }, 0);
   assert.deepEqual(file.own, [mine]);
   assert.deepEqual(unpack(JSON.stringify(file)).data.own, [mine]);

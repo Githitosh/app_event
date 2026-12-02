@@ -132,7 +132,7 @@ export function eventCard(e, opened) {
   const google = googleFor(e);
   return h('details', { class: 'ev', 'data-id': e.id, 'data-keys': keysOf(e).join(' '), open: opened || null },
     h('summary', null,
-      h('div', { class: 'time num' + (time ? '' : ' none') }, h('b', { text: time ? W.clock(time) : t('ev.noTime') }), time ? h('span', { text: t(e.start ? 'ev.start' : e.open ? 'ev.doors' : 'ev.turn') }) : null),
+      h('div', { class: 'time num' + (time ? '' : ' none') }, h('b', { text: time ? W.clock(time) : t('ev.noTime') }), time ? h('span', { text: e.end && (e.start || e.open) ? t('ev.to', W.clock(e.end)) : t(e.start ? 'ev.start' : e.open ? 'ev.doors' : 'ev.turn') }) : null),
       h('div', null,
         tags.length ? h('div', { class: 'tags' }, tags) : null,
         h('h3', { text: titleOf(e) }),
@@ -147,7 +147,7 @@ export function eventCard(e, opened) {
    back. The correction is kept for every announcement the event was read from, on this device.
    The memo follows the rest: a name, day, time or place corrected is corrected in the memo's words too
    (lib/memo.mjs). Nothing follows the memo: the memo rewritten changes the memo only. */
-const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'venue', 'pref', 'memo'];
+const CORRECTED = ['title', 'date', 'until', 'open', 'start', 'end', 'venue', 'pref', 'memo'];
 function editor(e, google, note) {
   if (e.own) return ownEditor(e, google);
   const keys = keysOf(e);
@@ -185,7 +185,11 @@ function editor(e, google, note) {
   const open = () => {
     const title = h('input', { type: 'text', name: 'title', value: e.title, maxlength: '80', enterkeyhint: 'done' });
     const date = h('input', { type: 'date', name: 'date', value: e.date }), until = h('input', { type: 'date', name: 'until', value: e.until || '' });
+    /* The times, in words anybody uses (the owner, 2026-12-02: 「開始時刻、終了時刻」; and 「場所」, not
+       「会場」): when it starts and when it ends. The time the doors open is a show's own matter: its
+       field is there for an event whose post says one. */
     const doors = h('input', { type: 'time', name: 'open', value: clock(e.open) }), start = h('input', { type: 'time', name: 'start', value: clock(e.start) });
+    const end = h('input', { type: 'time', name: 'end', value: clock(e.end) });
     const venue = h('input', { type: 'text', name: 'venue', value: e.venue, maxlength: '60', enterkeyhint: 'done' });
     /* The prefecture: it follows the place as the place is typed (箱根 → 神奈川県), until it is chosen by
        hand, for a place whose name does not say it, or says it wrong. */
@@ -220,15 +224,16 @@ function editor(e, google, note) {
       .map(x => ({ event: x, ...tick(words(x.start || x.open, titleOf(x), x.venue, x.acts.map(a => nameOf(a.h))), false) }));
     const joins = parts.size || others.length ? h('div', { class: 'f wide joins' }, h('span', { text: t('edit.join') }), [...parts.values()].map(p => p.row), others.map(o => o.row)) : null;
     box.replaceChildren(h('div', { class: 'form' },
-      field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.doors'), doors), field(t('edit.start'), start),
+      field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.start'), start), field(t('edit.end'), end),
+      clock(e.open) ? field(t('edit.doors'), doors) : null,
       field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true), field(t('edit.memo'), memoField, true), joins,
       h('div', { class: 'links' },
         h('button', { class: 'btn small save', type: 'button', text: t('edit.save'), onclick: () => {
           /* Only what was changed here is kept as a correction, beside the corrections made before. So
              the memo rewritten alone is a matter of the memo alone: the row stays as it was read (the
              owner's choice), and is not marked as corrected. */
-          const before = { title: e.title, date: e.date, until: e.until || '', open: clock(e.open), start: clock(e.start), venue: e.venue || '', pref: e.pref || '' };
-          const typed = { title: title.value.trim() || e.title, date: date.value || e.date, until: until.value, open: doors.value, start: start.value, venue: venue.value.trim(), pref: pref.value };
+          const before = { title: e.title, date: e.date, until: e.until || '', open: clock(e.open), start: clock(e.start), end: clock(e.end), venue: e.venue || '', pref: e.pref || '' };
+          const typed = { title: title.value.trim() || e.title, date: date.value || e.date, until: until.value, open: doors.value, start: start.value, end: end.value, venue: venue.value.trim(), pref: pref.value };
           /* What was ticked is made one with this event (its announcements are marked with one of this
              event's own); what was unticked is parted from it. Then the corrections, as before. */
           const mine = own()[0];
@@ -266,7 +271,9 @@ function ownFields(o) {
   const field = (label, input, wide) => h('label', { class: 'f' + (wide ? ' wide' : '') }, h('span', { text: label }), input);
   const title = h('input', { type: 'text', name: 'title', value: o.title || '', maxlength: '80', enterkeyhint: 'done' });
   const date = h('input', { type: 'date', name: 'date', value: o.date || S.today }), until = h('input', { type: 'date', name: 'until', value: o.until || '' });
-  const doors = h('input', { type: 'time', name: 'open', value: clock(o.open) }), start = h('input', { type: 'time', name: 'start', value: clock(o.start) });
+  /* (When it starts and when it ends: the owner's words, 2026-12-02. The time the doors open is not
+     asked for here; what was written for one before is kept as it is.) */
+  const start = h('input', { type: 'time', name: 'start', value: clock(o.start) }), end = h('input', { type: 'time', name: 'end', value: clock(o.end) });
   const venue = h('input', { type: 'text', name: 'venue', value: o.venue || '', maxlength: '60', enterkeyhint: 'done' });
   /* The prefecture follows the place as it is typed, until it is chosen by hand. */
   let chose = (o.pref || '') !== prefOfPlace(o.venue || '');
@@ -285,7 +292,7 @@ function ownFields(o) {
   const memo = h('textarea', { name: 'memo', rows: '4', maxlength: '2000' });
   memo.value = o.memo || '';
   const form = h('div', { class: 'form' },
-    field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.doors'), doors), field(t('edit.start'), start),
+    field(t('edit.title'), title, true), field(t('edit.date'), date), field(t('edit.until'), until), field(t('edit.start'), start), field(t('edit.end'), end),
     field(t('edit.venue'), venue, true), field(t('edit.pref'), pref, true),
     h('div', { class: 'f wide' }, h('span', { text: t('own.account') }), who, typed), field(t('edit.memo'), memo, true));
   /* What was written, or null (and a word why) when it is no event yet: no name, no day, or a day gone by
@@ -296,7 +303,7 @@ function ownFields(o) {
     /* (An event that is over already, seen in the calendar, can still be rewritten: it stays where it is.) */
     const over = !!o.id && (o.until || o.date) < S.today;
     if (!over && (until.value > date.value ? until.value : date.value) < S.today) { toast(t('own.past')); date.focus(); return null; }
-    return { title: title.value, date: date.value, until: until.value, open: doors.value, start: start.value, venue: venue.value, pref: pref.value, memo: memo.value, h: who.value, who: who.value ? '' : typed.value };
+    return { title: title.value, date: date.value, until: until.value, open: clock(o.open), start: start.value, end: end.value, venue: venue.value, pref: pref.value, memo: memo.value, h: who.value, who: who.value ? '' : typed.value };
   };
   return { form, value, title };
 }

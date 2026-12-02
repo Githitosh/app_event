@@ -239,6 +239,10 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await page.locator('details.ev[open] .memo').isVisible(), false);          // while editing, the memo is in the form
     assert.equal(await page.inputValue('.edit select[name="pref"]'), '東京都');
     assert.equal(await page.locator('.edit select[name="pref"] option:checked').innerText(), '東京');
+    /* The fields in words anybody uses (the owner, 2026-12-02): when it starts and when it ends, and its
+       place. The time the doors open has a field because this event's post says one. */
+    assert.deepEqual((await page.locator('.edit .f > span').allInnerTexts()).slice(0, 8), ['題名', '日付', '終了日（期間のとき）', '開始時刻', '終了時刻', '開場時刻', '場所', '都道府県']);
+    assert.deepEqual([await page.inputValue('.edit input[name="start"]'), await page.inputValue('.edit input[name="end"]'), await page.inputValue('.edit input[name="open"]')], ['18:00', '', '17:30']);
     await page.fill('.edit input[name="title"]', '直した題名');
     await page.fill('.edit input[name="start"]', '18:30');
     await page.fill('.edit textarea[name="memo"]', 'B列 12番\n' + await page.inputValue('.edit textarea[name="memo"]'));
@@ -248,7 +252,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForSelector('details.ev[open] .tags .hand');
     assert.equal(await text('details.ev[open] h3'), '直した題名');
     assert.equal(await text('details.ev[open] .tags .hand'), '編集済み');
-    assert.equal(await text('details.ev[open] .time b'), '18:30');
+    assert.deepEqual([await text('details.ev[open] .time b'), await text('details.ev[open] .time span')], ['18:30', '開始']);   // 「開始」, not 「開演」 (the owner, 2026-12-02)
     /* What was corrected in the row is corrected in the memo's words too; what the reader wrote stays. */
     const memo = await text('details.ev[open] .memo .text');
     assert.match(memo, /^B列 12番\n[\s\S]*『直した題名』[\s\S]*OPEN 17:30 \/ START 18:30[\s\S]*『直した題名』/);
@@ -333,7 +337,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const link = new URL(popup.url());
     assert.equal(link.origin + link.pathname, 'https://calendar.google.com/calendar/r/eventedit');
     assert.deepEqual([link.searchParams.get('action'), link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location')], ['TEMPLATE', '直した題名', '20261205T093000Z/20261205T113000Z', '新宿BLAZE 2F　東京都']);
-    assert.match(link.searchParams.get('details'), /^B列 12番\n[\s\S]*\n\n出演：ほしぞらパレット（出番 19:20〜）、森野さんぷる（出番 20:00〜）\n開場 17:30 ／ 開演 18:30\n/);
+    assert.match(link.searchParams.get('details'), /^B列 12番\n[\s\S]*\n\nアカウント：ほしぞらパレット（出番 19:20〜）、森野さんぷる（出番 20:00〜）\n開場 17:30 ／ 開始 18:30\n/);
     await popup.close();
     await page.clock.runFor(1500);
     await page.waitForSelector('.empty');
@@ -375,7 +379,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(new URL(await page.locator('details.ev[open] .gcal').getAttribute('href')).searchParams.get('details'), /^B列 12番\n[\s\S]*\n\nWith: ほしぞらパレット \(on at 19:20\), 森野さんぷる \(on at 20:00\)\nDoors 17:30 \/ Start 19:00\n/);
     await page.click('.edit .open');
     /* (The event was announced by two accounts: the other one's announcement is listed, ticked, to be parted from it.) */
-    assert.deepEqual(await page.locator('.edit .f > span').allInnerTexts(), ['Title', 'Date', 'Last day (for a run)', 'Doors', 'Start', 'Venue', 'Prefecture', 'Memo', 'Merge into this event']);
+    assert.deepEqual(await page.locator('.edit .f > span').allInnerTexts(), ['Title', 'Date', 'Last day (for a run)', 'Start time', 'End time', 'Doors', 'Place', 'Prefecture', 'Memo', 'Merge into this event']);
     assert.equal(await page.locator('.edit .joins .pick input:checked').count(), 1);
     assert.equal(await page.locator('.edit select[name="pref"] option:checked').innerText(), 'Tokyo');
     await page.click('.edit .links .ghost:not(.hide)');
@@ -622,7 +626,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.equal(await text('#main details.ev .who span:not(.av)'), NEW + '、森野さんぷる');
     assert.match((await page.locator('.homefoot .chip.fav').allInnerTexts())[0], new RegExp('^' + NEW));
     await page.click('#main details.ev summary');
-    assert.match(new URL(await page.locator('details.ev[open] .gcal').getAttribute('href')).searchParams.get('details'), new RegExp('出演：' + NEW + '（出番 19:20〜）、森野さんぷる'));
+    assert.match(new URL(await page.locator('details.ev[open] .gcal').getAttribute('href')).searchParams.get('details'), new RegExp('アカウント：' + NEW + '（出番 19:20〜）、森野さんぷる'));
     await go('#/account/sample_idol');
     assert.equal(await text('.profile h1'), NEW);
     await go('#/search?q=' + encodeURIComponent('ほしぞら👩‍🎤'));
@@ -708,7 +712,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('details.ev[open] .edit .links .btn').allInnerTexts(), ['Googleカレンダーに追加 ↗', '編集', '非表示']);   // put away as any event is; no button deletes it
     const link = new URL(await page.locator('details.ev[open] .gcal').getAttribute('href'));
     assert.deepEqual([link.searchParams.get('text'), link.searchParams.get('dates'), link.searchParams.get('location'), link.searchParams.get('details')],
-      ['友だちとライブ', '20261226T093000Z/20261226T113000Z', '東京ドーム　東京都', '19時に入口\nB列 12番\n\n出演：ほしぞらパレット\n開演 18:30']);
+      ['友だちとライブ', '20261226T093000Z/20261226T113000Z', '東京ドーム　東京都', '19時に入口\nB列 12番\n\nアカウント：ほしぞらパレット\n開始 18:30']);
+    assert.equal(await text('details.ev[open] .time span'), '開始');
     await page.locator('details.ev[open]').scrollIntoViewIfNeeded();
     await shot('10-own-event');
     /* It is with the others everywhere: today's strip, the search (by the memo's words too), the account's own count. */
@@ -724,10 +729,18 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('#main details.ev summary');
     await page.click('.edit .open');
     assert.deepEqual([await page.inputValue('.edit input[name="title"]'), await page.inputValue('.edit select[name="account"]'), await page.inputValue('.edit textarea[name="memo"]')], ['友だちとライブ', 'sample_idol', '19時に入口\nB列 12番']);
+    /* When it ends is written in too (the owner asked for a start time and an end time, 2026-12-02); the
+       time the doors open is not asked for in an event of the reader's own. */
+    assert.deepEqual([await page.inputValue('.edit input[name="start"]'), await page.inputValue('.edit input[name="end"]'), await page.locator('.edit input[name="open"]').count()], ['18:30', '', 0]);
+    await page.fill('.edit input[name="end"]', '21:00');
     await page.fill('.edit input[name="date"]', '2026-12-27');
     await page.selectOption('.edit select[name="account"]', '');
     await page.click('.edit .save');
     await page.waitForSelector('.cal-day[data-day="2026-12-27"].on');
+    /* Under its time the row says when it ends; Google Calendar gets it from the start to the end. */
+    const ended = new URL(await page.locator('details.ev[open] .gcal').getAttribute('href'));
+    assert.deepEqual([await text('details.ev[open] .time b'), await text('details.ev[open] .time span'), ended.searchParams.get('dates'), ended.searchParams.get('details').split('\n').pop()],
+      ['18:30', '〜21:00', '20261227T093000Z/20261227T120000Z', '開始 18:30 ／ 終了 21:00']);
     assert.equal(await page.locator('.cal-day[data-day="2026-12-26"] .c').count(), 0);
     assert.equal(await text('#main .dayhead h3'), '12月27日(日)');
     assert.equal(await page.locator('details.ev[open] .who').count(), 0);
@@ -793,7 +806,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
       return [m.querySelectorAll('.adder').length, a.previousElementSibling === m.querySelector('.days').nextElementSibling.nextElementSibling, !!(a.compareDocumentPosition(m.querySelector('.more')) & F), a.textContent]; }), [1, true, true, '＋ 予定を追加']);
     await page.click('#main .adder .add-own');
     assert.equal(await page.inputValue('.ownbox input[name="date"]'), '2026-12-06');
-    assert.deepEqual(await page.locator('.ownbox .f > span').allInnerTexts(), ['題名', '日付', '終了日（期間のとき）', '開場', '開演', '会場', '都道府県', 'アカウント', 'メモ']);
+    assert.deepEqual(await page.locator('.ownbox .f > span').allInnerTexts(), ['題名', '日付', '終了日（期間のとき）', '開始時刻', '終了時刻', '場所', '都道府県', 'アカウント', 'メモ']);
     await page.fill('.ownbox input[name="title"]', '今日の画面から');
     await page.click('.ownbox .save');
     await page.waitForFunction(() => (document.querySelector('.days .day[data-day="2026-12-06"] .c') || {}).textContent === '1件');

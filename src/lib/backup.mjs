@@ -79,7 +79,7 @@ function edit(v) {
   if (v.pref === '' || PREFS.includes(v.pref)) out.pref = v.pref;
   if (day(v.date)) out.date = v.date;
   if (typeof v.until === 'string') out.until = day(v.until);
-  for (const k of ['open', 'start']) if (typeof v[k] === 'string') out[k] = time(v[k]);
+  for (const k of ['open', 'start', 'end']) if (typeof v[k] === 'string') out[k] = time(v[k]);
   if (v.hidden) out.hidden = true;
   /* (made one with another event by hand: the key of an announcement of that event) */
   if (typeof v.join === 'string' && KEYISH.test(v.join)) out.join = v.join;

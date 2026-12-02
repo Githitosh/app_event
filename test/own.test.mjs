@@ -9,7 +9,9 @@ import { icsOf } from '../src/lib/ics.mjs';
 const typed = (more = {}) => ({ title: ' 友だちの ライブ ', date: '2026-12-12', until: '', open: '18:00', start: '18:30', venue: '東京ドーム', memo: 'B列 12番\n19時に入口', h: 'sample_idol', ...more });
 
 test('what was written is put in order; no name or no day is no event', () => {
-  assert.deepEqual(fieldsOf(typed()), { date: '2026-12-12', until: '', open: '18:00', start: '18:30', title: '友だちの ライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列 12番\n19時に入口', h: 'sample_idol' });
+  assert.deepEqual(fieldsOf(typed()), { date: '2026-12-12', until: '', open: '18:00', start: '18:30', end: '', title: '友だちの ライブ', venue: '東京ドーム', pref: '東京都', memo: 'B列 12番\n19時に入口', h: 'sample_idol' });
+  /* When it ends (the owner asked for it, 2026-12-02): a time, or none. */
+  assert.deepEqual([fieldsOf(typed({ end: '20:30' })).end, fieldsOf(typed({ end: '25:99' })).end, ownEvent(newOwn(typed({ end: '20:30' }), 1, '2026-12-01', [])).end, ownEvent({ ...newOwn(typed(), 1, '2026-12-01', []), end: undefined }).end], ['20:30', '', '20:30', '']);
   assert.equal(fieldsOf(typed({ title: '   ' })), null);
   assert.equal(fieldsOf(typed({ date: '2026-13-40' })), null);
   assert.equal(fieldsOf(typed({ date: '' })), null);
@@ -40,7 +42,7 @@ test('as the screens show it: no post, the memo the reader wrote, the favourite 
   assert.deepEqual(ownEvent(newOwn(typed({ h: '' }), 1, '2026-12-01', [])).acts, []);
   /* Handed to a calendar: the memo first, whose it is, the times; not "read from a post". */
   const said = describe(e, () => 'ほしぞら', memoOf(e), LABELS.ja);
-  assert.equal(said, 'B列 12番\n19時に入口\n\n出演：ほしぞら\n開場 18:00 ／ 開演 18:30');
+  assert.equal(said, 'B列 12番\n19時に入口\n\nアカウント：ほしぞら\n開場 18:00 ／ 開始 18:30');
   assert.doesNotMatch(describe(e, () => 'ほしぞら', memoOf(e), LABELS.en), /Read from/);
   assert.match(describe({ ...e, own: undefined }, () => 'ほしぞら', '', LABELS.ja), /読み取った情報です/);
   const link = new URL(googleLink(e, () => 'ほしぞら', memoOf(e), LABELS.ja));
