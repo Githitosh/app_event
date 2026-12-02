@@ -79,7 +79,7 @@ const terms = {
           "アイコンに選んだ写真：お気に入りのアイコンにした写真は、小さくしたものがこの端末に保存され、バックアップのファイルにも入ります。写真に写っている人や、その写真の権利を持つ人との間のことは、写真を選んだ利用者ご自身のことです。",
           "X のアカウントのアイコン：お気に入りに表示される X のアカウントのアイコンは、読み取り先が伝えたアドレスから取得したものです。古いままになること、取得できないこと、思っていたのと違う画像であることがあります。",
           "読み違い・読み落とし：日付、曜日、時間、会場、都道府県、料金、出演者、題名などが誤って読み取られること、読み取られないことがあります。別の日や、同じような名前の別の会場と取り違えることもあります。",
-          "予定のまとめ違い：同じ催しと判断した告知は、1件の予定にまとめて表示します。別の催しが1件にまとまること、同じ催しが別々に表示されることがあります。グループを設定したときは、グループのアカウントが告知した予定に、メンバー全員を表示します。その催しに出演しないメンバーも表示されます。",
+          "予定のまとめ違い：同じ催しと判断した告知は、1件の予定にまとめて表示します。別の催しが1件にまとまること、同じ催しが別々に表示されることがあります。グループを設定したときは、グループのアカウントが告知した予定に、メンバー全員を表示します。その催しに出演しないメンバーも表示されます。グループは、お気に入りに登録したアカウントの名前やプロフィールの文章から自動で設定されることがあり、関係のないアカウントどうしがグループとメンバーとして設定されることがあります（お気に入りの「グループ設定」で直せます）。",
           "画像の読み取りの誤り：画像の中の文字は端末の中で機械的に読み取るため、文字や数字を取り違えることがあります。",
           "情報が古いこと：投稿のあとの変更・延期・中止・会場の変更・売り切れは、反映されないことがあります。削除された投稿の予定が残ることもあります。",
           "投稿そのものの誤りや偽り：投稿者の書き間違い、なりすましのアカウント、偽りの告知、詐欺につながるリンクが含まれることがあります。本アプリは、投稿が本当かどうかを確かめません。",
@@ -216,7 +216,7 @@ const terms = {
           "Photos chosen as icons: a small copy of a photo you choose as a favorite's icon is kept on this device, and goes into a backup file. Anything between you and the people in the photo, or those who hold rights in it, is yours to answer for.",
           "Icons of X accounts: the icon of an X account shown for a favorite is fetched from the address the reading service gives. It may be out of date, may not be fetched at all, or may be a picture you did not expect.",
           "Misreading and missing: the day, the day of the week, the time, the place, the prefecture, the price, the performers or the title may be read wrongly, or not read at all. An event may be taken for another day, or for another place with a similar name.",
-          "Events joined or left apart: announcements taken for the same event are shown as one event. Different events may be shown as one, and the same event may be shown as several. When you set up a group, an event announced by the group's account shows all of the group's members, also a member who does not appear in it.",
+          "Events joined or left apart: announcements taken for the same event are shown as one event. Different events may be shown as one, and the same event may be shown as several. When you set up a group, an event announced by the group's account shows all of the group's members, also a member who does not appear in it. A group may be set by itself from the names and the profile words of the accounts you keep as favorites, and accounts that do not belong together may be set as a group and its member (you can change this under \"Groups\" in Favorites).",
           "Misreading of pictures: the words in a picture are read by a machine on your device, which may take one letter or number for another.",
           "Out-of-date information: a change, a postponement, a cancellation, a change of place or a sell-out after the post may not be reflected. An event from a post that was deleted may stay.",
           "Posts that are wrong or false: a post may contain its author's own mistakes, may come from an account pretending to be somebody else, may be a false announcement, or may carry a link that leads to fraud. The App does not check whether a post is true.",
@@ -309,7 +309,7 @@ const privacy = {
       { h: '2. 端末の中に保存する情報', p: [
         '次の情報は、この端末（本アプリ専用の保存領域）に保存されます。',
         [
-          'お気に入りに登録した X のアカウント名と表示名、そのアカウントのアイコン（プロフィール画像）を小さくしたもの、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
+          'お気に入りに登録した X のアカウント名と表示名、そのアカウントのアイコン（プロフィール画像）を小さくしたもの、そのアカウントのプロフィールの文章（グループとメンバーを見分けるために使います）、グループの設定、利用者が自分で入力したアカウント名（利用者が付けた表示名、アイコンの色、アイコンに選んだ写真を小さくしたもの、予定を非表示にする設定を含みます）',
           '投稿から読み取った予定（日付、時間、会場、料金、投稿の文章、画像から読み取った文字、画像のアドレス、元の投稿へのリンク）',
           '手で直した内容、メモ、表示しないようにした予定、自分で追加した予定',
           '設定（言語、カレンダー、通知）、Googleカレンダーに追加した印',
@@ -367,7 +367,7 @@ const privacy = {
       { h: '2. What is kept on your device', p: [
         "The following is kept on this device (in the App's own storage).",
         [
-          'The names of the X accounts you keep as favorites, a small copy of each such account\'s icon (profile picture), and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
+          'The names of the X accounts you keep as favorites, a small copy of each such account\'s icon (profile picture), the words of each such account\'s profile (used to tell a group and its members), your groups, and the account names you typed yourself (including a name you gave one, the color of its icon, a small copy of a photo you chose as its icon, and whether you hid its events)',
           'The events read from posts (day, times, place, price, the post\'s words, the words read from its pictures, the addresses of its pictures, the link to the original post)',
           'Your corrections, your notes, the events you hid and the events you added yourself',
           'Your settings (language, calendar, reminders) and the marks of what you added to Google Calendar',

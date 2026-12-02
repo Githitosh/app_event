@@ -234,10 +234,31 @@ test("the account's own picture on X comes with its posts: its address on X's pi
   assert.deepEqual([portrait(FACE), portrait(FACE.replace('_200x200', '')), portrait(FACE.replace('.jpg', '.GIF'))], [FACE, FACE, FACE.replace('.jpg', '.gif')]);
 });
 
+test("the account's own words about itself come with its posts, or are not told", async () => {
+  wake();
+  const ABOUT = 'グループA（@group_a）所属 / 青色担当';
+  /* FxTwitter tells them with each post's author (its own, not a reposted account's). */
+  const fx = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [
+    fxPost('9102', 'よその告知', { author: { screen_name: 'other', name: 'よそ', description: 'よそのプロフィール' }, reposted_by: { screen_name: 'Sample_Idol' } }),
+    fxPost('9101', '12/5(土) サンプルフェス\n新宿BLAZE', { author: { ...author, description: ABOUT } }),
+  ], cursor: {} }) });
+  assert.equal((await readAccount('sample_idol', { fetch: fx })).about, ABOUT);
+  /* An account that says nothing of itself says '' (it is told); an answer without them tells nothing (null). */
+  const empty = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [fxPost('9101', '12/5(土) サンプルフェス', { author: { ...author, description: '' } })], cursor: {} }) });
+  const untold = standIn({ 'https://api.fxtwitter.com/2/profile/sample_idol/statuses': json(200, { code: 200, results: [fxPost('9101', '12/5(土) サンプルフェス')], cursor: {} }) });
+  assert.deepEqual([(await readAccount('sample_idol', { fetch: empty })).about, (await readAccount('sample_idol', { fetch: untold })).about], ['', null]);
+  /* vxTwitter tells them with the account; with no posts, the account's own page does. */
+  const vx = standIn({ 'https://api.vxtwitter.com/hoshi_group': json(200, { screen_name: 'hoshi_group', name: 'ほしぐみ', description: '5人組', latest_tweets: [
+    { tweetID: '8002', user_screen_name: 'hoshi_group', user_name: 'ほしぐみ', text: '12月13日(日) 定期公演', date_epoch: 1795860000 }] }) });
+  assert.equal((await readAccount('hoshi_group', { fetch: vx })).about, '5人組');
+  const page = standIn({ 'https://api.fxtwitter.com/quiet_idol': json(200, { code: 200, user: { screen_name: 'Quiet_Idol', name: 'しずか', protected: false, description: ABOUT } }) });
+  assert.equal((await readAccount('quiet_idol', { fetch: page })).about, ABOUT);
+});
+
 test('no posts from anybody: the account\'s own page says whether it is there', async () => {
   wake();
   const there = standIn({ 'https://api.fxtwitter.com/quiet_idol': json(200, { code: 200, message: 'OK', user: { screen_name: 'Quiet_Idol', name: 'しずか', protected: false } }) });
-  assert.deepEqual(await readAccount('quiet_idol', { fetch: there }), { h: 'Quiet_Idol', name: 'しずか', posts: [], via: 'fx', locked: false, unread: true, face: '' });
+  assert.deepEqual(await readAccount('quiet_idol', { fetch: there }), { h: 'Quiet_Idol', name: 'しずか', posts: [], via: 'fx', locked: false, unread: true, face: '', about: null });
   const locked = standIn({ 'https://api.fxtwitter.com/locked_idol': json(200, { code: 200, user: { screen_name: 'locked_idol', name: 'かぎ', protected: true } }) });
   assert.deepEqual([(await readAccount('locked_idol', { fetch: locked })).locked, (await readAccount('locked_idol', { fetch: locked })).unread], [true, false]);
   await assert.rejects(() => readAccount('nobody_here', { fetch: standIn({}) }), e => e instanceof ReadFailed && e.why === 'notfound');

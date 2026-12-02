@@ -16,6 +16,7 @@ import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, even
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
+import { aboutOf, guessGroups } from '../lib/groups.mjs';
 import { holidayOn } from '../lib/holidays.mjs';
 import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
@@ -129,6 +130,7 @@ export async function restore() {
     if (a.own !== true) delete a.own;
     if (hueOf(a.hue) == null) delete a.hue;
     if (typeof a.group !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(a.group) || key(a.group) === key(a.h)) delete a.group; else a.group = key(a.group);
+    if (a.nogroup !== true || a.group) delete a.nogroup;
   }
   S.pics = photosOf(pics, S.accounts);
   S.faces = {};
@@ -300,6 +302,20 @@ export function groupsNow() {
   for (const a of S.accounts) if (a.group && has(a.group)) (out[key(a.group)] || (out[key(a.group)] = [])).push(key(a.h));
   return out;
 }
+/* A favourite's group is set by itself when the accounts say so of themselves on X (the owner asked for
+   it, 2026-12-02; lib/groups.mjs tells it from their names and their own words): when an account
+   becomes a favourite, and whenever a favourite is read. Only an account that is in no group is given
+   one: what the reader set by hand stays as it is, and an account the reader took out of its group
+   (`nogroup`) is not put back. Nothing is taken out of a group here. → whether anything was set. */
+function autoGroups() {
+  if (DEMO) return false;
+  const told = guessGroups(S.accounts.map(a => ({ h: a.h, name: a.name, about: (S.cache[key(a.h)] || {}).about, own: a.own, group: a.group, fixed: a.nogroup })));
+  let set = false;
+  for (const a of S.accounts) { const g = told[key(a.h)]; if (g && !a.group && has(g)) { a.group = g; set = true; } }
+  return set;
+}
+/* (What the box of the groups is saved with. An account taken out of its group there is marked
+   (`nogroup`), so that it is not put back by itself; put into a group, the mark is gone.) */
 export function setGroups(next) {
   const of = new Map(), mains = new Set();
   for (const [main, members] of Object.entries(next || {})) {
@@ -308,7 +324,10 @@ export function setGroups(next) {
     mains.add(key(main));
     for (const h of members) if (has(h) && key(h) !== key(main) && !of.has(key(h))) of.set(key(h), key(main));
   }
-  for (const a of S.accounts) { const g = !mains.has(key(a.h)) && of.get(key(a.h)); if (g && mains.has(g)) a.group = g; else delete a.group; }
+  for (const a of S.accounts) {
+    const g = !mains.has(key(a.h)) && of.get(key(a.h)), had = !!a.group && has(a.group);
+    if (g && mains.has(g)) { a.group = g; delete a.nogroup; } else { delete a.group; if (had) a.nogroup = true; }
+  }
   rebuild(); save();
 }
 /* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
@@ -456,6 +475,8 @@ export async function read(hdl) {
   const fresh = got ? [...announcements(r.posts, r.h, now, PAST_DAYS), ...ready, ...ask.flatMap(p => (known(p) || {}).items || [])] : [];
   return {
     h: r.h, name: r.name || (had && had.name) || '', face: r.face || (had && had.face) || '',
+    /* (the account's own words about itself: what was kept stays when the reader did not tell them) */
+    about: typeof r.about === 'string' ? r.about : (had && had.about) || '',
     at: got ? now : (old && old.at) || 0, tried: now,
     /* An announcement that has moved down the account's page since it was read stays until its day is over. */
     list: got ? trimPast(carryOver(old && old.list, fresh, r.posts, now, PAST_DAYS), todayIso()) : (old && old.list) || [],
@@ -467,9 +488,11 @@ const intoCache = hdl => items => { const c = S.cache[key(hdl)]; if (c) c.list =
 export function keep(entry) {
   const a = S.accounts.find(x => key(x.h) === key(entry.h));
   if (a) { a.h = entry.h; if (entry.name) a.name = entry.name; }
-  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], face: portrait(entry.face) };
+  S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], face: portrait(entry.face),
+    about: aboutOf(entry.about != null ? entry.about : (S.cache[key(entry.h)] || {}).about) };
   pictures(entry.h, entry.pending, intoCache(entry.h));
   wantFace(entry.h, entry.face);
+  if (a) autoGroups();
 }
 
 /* ---------- the letters in pictures ----------

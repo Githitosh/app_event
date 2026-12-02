@@ -1,0 +1,88 @@
+/* groups.mjs: which favourites are a group and its members, told from what the accounts say of
+   themselves on X (the owner asked for it, 2026-12-02: 「xアカウントにグループ名など書いてあるので、
+   お気に入り入れると自動でグループ設定されるように」).
+
+   Nothing is asked for it: an account's name and its own words about itself (its profile) come with its
+   posts from the readers (lib/readers.mjs: `name`, `about`). Only the favourites are looked at, one
+   against another: a group is found when its own account is a favourite too. Nothing is searched, and
+   no account is read because another one names it.
+
+   An account X is taken for a member of the account Y when X says so and Y does not say as much of X:
+
+     - X's name carries Y's whole name beside a name of its own: 「花子（グループA）」 beside 「グループA」;
+     - X's words name Y's account (@group_a), and are no list of accounts;
+     - Y's words are a list of accounts (three or more), and X's account is in it: a group that names
+       its members;
+     - (X's words say Y's name: this alone tells nothing, it only adds to the others.)
+
+   An empty answer is better than a wrong one: when two accounts say as much of each other, or an
+   account could be in two groups alike, nothing is said, and the reader sets the group by hand
+   (the favourites' 「グループ設定」). What the reader set by hand is never changed here. */
+
+const MOST = 400;
+/* An account's own words about itself, as they are kept: text, not too long. */
+export const aboutOf = v => (typeof v === 'string' ? [...v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim()].slice(0, MOST).join('') : '');
+
+const flat = s => String(s || '').normalize('NFKC').toLowerCase();
+const low = h => String(h || '').toLowerCase();
+/* The accounts a text names: @name. */
+const namedIn = text => new Set([...flat(text).matchAll(/(?:^|[^a-z0-9_])@([a-z0-9_]{1,15})(?![a-z0-9_])/g)].map(m => m[1]));
+
+/* The pieces of a name: what stands between its brackets, strokes and signs, without the words any
+   official account carries (公式, OFFICIAL, STAFF …). 「花子（グループA）」 → 花子, グループa;
+   「グループA【公式】」 → グループa. (A middle dot is left: ザ・サンプルズ is one name.) */
+const SIGNS = /[/|()[\]{}<>:@~,!?#*=+"'`^\\【】「」『』《》〈〉〔〕、。★☆♪♡♥◆◇■□●○▼▽▲△※→←↑↓…‥〜]|\p{Extended_Pictographic}|[‍️⃣]/gu;
+const PLAIN = /公式|オフィシャル|official|スタッフ|staff|アカウント|account|運営|事務局|information|info/g;
+const SPACES = /[\s_.\-–—]+/g;
+const piecesOf = name => flat(name).replace(SIGNS, '\n').split('\n').map(p => p.replace(PLAIN, ' ').replace(SPACES, ' ').trim()).filter(Boolean);
+/* The name an account goes by, when its name is that and no more (a name in two pieces may be a
+   member's: her own and her group's), three letters at least: shorter ones are found in too many words. */
+const wholeName = name => { const p = [...new Set(piecesOf(name))]; return p.length === 1 && [...p[0]].length >= 3 && !/^[\d ]+$/.test(p[0]) ? p[0] : ''; };
+/* A text as a name is looked for in it; and the name as it is looked for (written in the Latin alphabet
+   it is a word of its own in the text). */
+const textOf = text => { const t = flat(text).replace(SIGNS, ' ').replace(SPACES, ' '); return { t, tight: t.replace(/ /g, '') }; };
+const seekOf = name => (!name ? null : /^[\x20-\x7e]+$/.test(name)
+  ? { word: new RegExp('(?<![a-z0-9])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9])') }
+  : { name, tight: name.replace(/ /g, '') });
+const said = (text, seek) => !!seek && (seek.word ? seek.word.test(text.t) : text.t.includes(seek.name) || text.tight.includes(seek.tight));
+
+/* How much X says that it is of Y (see the head of this file). */
+function says(x, y) {
+  let n = 0;
+  if (y.whole && x.pieces.some(p => p !== y.whole) && said(x.nameText, y.seek)) n += 3;
+  if (x.named.has(y.k) && x.named.size < 3) n += 2;
+  if (y.named.has(x.k) && y.named.size >= 3) n += 2;
+  if (n && said(x.aboutText, y.seek)) n += 1;
+  return n;
+}
+
+/* accounts: [{ h, name, about, own, group, fixed }]: the favourites: an account's name on X and its own
+   words about itself; `own`: an account of the reader's own making; `group`: the group it is in now;
+   `fixed`: the reader took it out of its group by hand.
+   → { [a member's name, in small letters]: its group's own account, in small letters }: what is to be
+   set now. Only an account that is in no group, has no members and was not taken out of a group by hand
+   is given one; a group's own account is an account of X that is in no group itself. */
+export function guessGroups(accounts) {
+  const all = (accounts || []).filter(a => a && a.h).map(a => ({
+    k: low(a.h), name: String(a.name || ''), about: aboutOf(a.about), own: !!a.own, group: low(a.group), fixed: !!a.fixed,
+    pieces: piecesOf(a.name), whole: wholeName(a.name), named: namedIn(aboutOf(a.about)),
+  })).map(a => ({ ...a, nameText: textOf(a.name), aboutText: textOf(a.about), seek: seekOf(a.whole) }));
+  const here = new Set(all.map(a => a.k));
+  for (const a of all) { if (!here.has(a.group) || a.group === a.k) a.group = ''; a.named.delete(a.k); }
+  const leads = new Set(all.map(a => a.group).filter(Boolean));
+  const to = new Map();
+  for (const x of all) {
+    if (x.own || x.group || x.fixed || leads.has(x.k)) continue;
+    let best = null, most = 0, tie = false;
+    for (const y of all) {
+      if (y === x || y.own || y.group) continue;
+      const n = says(x, y);
+      if (n < 2 || n <= says(y, x)) continue;
+      if (n > most) { best = y; most = n; tie = false; } else if (n === most) tie = true;
+    }
+    if (best && !tie) to.set(x.k, best.k);
+  }
+  /* A group's own account is no member: what would make it one is let go. */
+  const mains = new Set(to.values());
+  return Object.fromEntries([...to].filter(([k]) => !mains.has(k)));
+}

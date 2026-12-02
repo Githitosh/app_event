@@ -32,6 +32,8 @@ const POSTS = {
 /* An account's own picture on X, as the reader tells its address (one account has one; the others'
    answers tell none, and X's picture host answers it with a picture made for the test). */
 const FACES = { sample_face: 'https://pbs.twimg.com/profile_images/1234567890/abcDEF12_200x200.jpg' };
+/* An account's own words about itself on X, as the reader tells them with its posts (the test writes them in). */
+const ABOUT = {};
 const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
 
 (async () => {
@@ -51,7 +53,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const m = /^\/2\/profile\/([^/]+)\/statuses$/.exec(url.pathname);
     if (url.host === 'api.fxtwitter.com' && m && POSTS[m[1]]) {
       const h = m[1];
-      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h], ...(FACES[h] ? { avatar_url: FACES[h] } : {}) }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
+      const results = url.searchParams.get('cursor') ? [] : POSTS[h].map(p => ({ id: p.id, author: { screen_name: h, name: NAMES[h], ...(FACES[h] ? { avatar_url: FACES[h] } : {}), ...(ABOUT[h] != null ? { description: ABOUT[h] } : {}) }, created_timestamp: Date.parse(p.at) / 1000, text: p.text }));
       return route.fulfill({ json: { code: 200, results, cursor: { bottom: 'older' } }, headers: cors });
     }
     return route.fulfill({ status: 404, json: { code: 404, message: 'not found' }, headers: cors });
@@ -1727,6 +1729,97 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.doesNotMatch((await text(row('sample_actor') + ' .handle')) + (await text(row('sample_idol') + ' .handle')), /メンバー|グループ/);
     await go('#/calendar?d=2026-12-23');
     assert.deepEqual(await day(), [['ほしぞらの夜', 1, 'ほしぞらパレット'], ['クリスマス朗読会', 1, '森野さんぷる']]);
+  });
+
+  await step("a favourite's group is set by itself from what the accounts say of themselves on X; the reader's own choice stays", async () => {
+    await page.clock.resume();
+    const day = async () => (await page.locator('#main details.ev').evaluateAll(l => l.map(d => [d.querySelector('h3').textContent, d.querySelectorAll('.who .av').length, (d.querySelector('.who span:not(.av)') || {}).textContent || '']))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const row = h => `.idol.fav:has(a.main[href="#/account/${h}"])`;
+    const says = async h => (await text(row(h) + ' .handle')).replace(/^.*・/, '');
+    const readAll = async () => {
+      const before = net.asked.length;
+      await go('#/favs');
+      await page.clock.fastForward(20e3);                                            // (an account read a moment ago is not read again at once)
+      await page.click('.rowbtns button:has-text("すべて更新")');
+      await page.waitForFunction(() => !document.querySelector('#reload.spin'));
+      return net.asked.slice(before).filter(x => x.startsWith('api.fxtwitter.com'));
+    };
+    /* A member of the group, with an account of its own: its name on X carries the group's name, and its
+       own words there name the group's account. Kept as a favourite, it is a member of the group at once
+       (the owner asked for it, 2026-12-02): nothing is set by hand, and nobody is asked anything more. */
+    NAMES.sample_sora = 'そらの（ほしぞらパレット）';
+    ABOUT.sample_sora = 'ほしぞらパレット（@sample_idol）青色担当';
+    POSTS.sample_sora = [{ id: '5001', at: '2026-12-07T04:00:00Z', text: '12月23日(水) みんな来てね！\n19:00〜' }];
+    const before = net.asked.length;
+    await go('#/add?q=' + encodeURIComponent('@sample_sora'));
+    await page.waitForSelector('.result .rowbtns button');
+    await page.click('.result .rowbtns button');
+    await go('#/favs');
+    assert.deepEqual([await says('sample_sora'), await says('sample_idol'), net.asked.slice(before).filter(x => !x.includes('sample_sora'))], ['ほしぞらパレット のメンバー', 'グループ（メンバー1人）', []]);
+    await shot('19-group-by-itself');
+    /* What it announces for the day of the group's concert is the group's event. */
+    await go('#/calendar?d=2026-12-23');
+    assert.deepEqual(await day(), [['ほしぞらの夜', 2, 'ほしぞらパレット、そらの（ほしぞらパレット）'], ['クリスマス朗読会', 1, '森野さんぷる']]);
+    /* An account the reader took out of the group by hand (the step before) is not put back, whatever
+       it says of itself on X now. */
+    ABOUT.sample_actor = '俳優。ほしぞらパレット（@sample_idol）にも出演';
+    assert.equal((await readAll()).length >= 3, true);
+    assert.doesNotMatch(await text(row('sample_actor') + ' .handle'), /メンバー/);
+    /* It is the reader's to change afterwards, in the same box: unticked there, the member is in no group,
+       and stays so when its account is read again; ticked again, it is a member as before. */
+    const members = () => page.locator('dialog.form-box .members .pick').evaluateAll(l => l.map(p => [p.querySelector('span:last-child').textContent, p.querySelector('input').checked]));
+    const tick = async (name, on) => {
+      await go('#/favs');
+      await page.click('.rowbtns .groups');
+      await page.waitForSelector('dialog.form-box[open]');
+      await page.selectOption('dialog.form-box select', 'sample_idol');
+      const had = await members();
+      await page.locator(`dialog.form-box .members .pick:has(span:text-is("${name}")) input`).setChecked(on);
+      await page.click('dialog.form-box .save');
+      await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
+      return had;
+    };
+    assert.deepEqual(await tick('そらの（ほしぞらパレット）', false), [['森野さんぷる', false], ['そらの（ほしぞらパレット）', true]]);
+    assert.doesNotMatch((await text(row('sample_sora') + ' .handle')) + (await text(row('sample_idol') + ' .handle')), /メンバー|グループ/);
+    await readAll();
+    assert.doesNotMatch(await text(row('sample_sora') + ' .handle'), /メンバー/);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.reload();
+    await page.waitForSelector('.hero h1');
+    await readAll();
+    assert.doesNotMatch(await text(row('sample_sora') + ' .handle'), /メンバー/);            // kept on the device, also that it was taken out
+    await tick('そらの（ほしぞらパレット）', true);
+    assert.equal(await says('sample_sora'), 'ほしぞらパレット のメンバー');
+    /* The other way round: a member kept as a favourite before its group's own account is. Nothing is
+       set, and nobody is asked about the account its words name; when the group's own account is kept
+       too, the member is found. */
+    const keepIt = async h => {
+      await go('#/add?q=' + encodeURIComponent('@' + h));
+      await page.waitForSelector('.result .rowbtns button');
+      await page.click('.result .rowbtns button');
+      await go('#/favs');
+      await page.waitForSelector(row(h));
+    };
+    NAMES.sample_luna = 'るな'; ABOUT.sample_luna = 'つきのひかり @sample_moon 所属';
+    POSTS.sample_luna = [{ id: '6001', at: '2026-12-07T05:00:00Z', text: '12月26日(土) 見にきてね\n18:00〜' }];
+    NAMES.sample_moon = 'つきのひかり【公式】'; ABOUT.sample_moon = '';
+    POSTS.sample_moon = [{ id: '7001', at: '2026-12-07T06:00:00Z', text: '12月26日(土) 定期公演「つきのひかりの夜」\n会場：サンプルホール\n開演 18:00' }];
+    const asked = net.asked.length;
+    await keepIt('sample_luna');
+    assert.doesNotMatch(await text(row('sample_luna') + ' .handle'), /メンバー/);
+    assert.deepEqual(net.asked.slice(asked).filter(x => x.includes('sample_moon')), []);
+    await keepIt('sample_moon');
+    assert.deepEqual([await says('sample_luna'), await says('sample_moon'), await says('sample_sora')], ['つきのひかり【公式】 のメンバー', 'グループ（メンバー1人）', 'ほしぞらパレット のメンバー']);
+    await go('#/calendar?d=2026-12-26');
+    assert.deepEqual(await day(), [['つきのひかりの夜', 2, 'つきのひかり【公式】、るな']]);
+    /* (the favourites as they were before this: the accounts kept here are taken out again) */
+    await go('#/favs');
+    for (const h of ['sample_luna', 'sample_moon', 'sample_sora']) {
+      await page.click(row(h) + ' .rm:not(.rename)');
+      await page.click('dialog.ask-box button[value="yes"]');
+      await page.waitForFunction(x => !document.querySelector(`.idol.fav a.main[href="#/account/${x}"]`), h);
+    }
+    assert.deepEqual([await page.locator('.idol.fav .name').allInnerTexts(), (await text(row('sample_idol') + ' .handle')).includes('グループ')], [['ほしぞらパレット', '森野さんぷる'], false]);
   });
 
   await step('the engine that reads pictures starts from the app\'s own files and reads', async () => {

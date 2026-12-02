@@ -124,7 +124,9 @@ export function unpack(text) {
     .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: a.own === true ? cleanName(a.name) : str(a.name, 100), added: day(a.added), ...(cleanName(a.label) ? { label: cleanName(a.label) } : {}), ...(a.hidden === true ? { hidden: true } : {}),
       ...(a.own === true ? { own: true } : {}), ...(hueOf(a.hue) != null ? { hue: a.hue } : {}),
       /* group: the group it is a member of, by the name of the group's own account (lib/merge.mjs groupsOf) */
-      ...(typeof a.group === 'string' && HANDLE.test(a.group) && a.group.toLowerCase() !== a.h.toLowerCase() ? { group: a.group.toLowerCase() } : {}) }));
+      ...(typeof a.group === 'string' && HANDLE.test(a.group) && a.group.toLowerCase() !== a.h.toLowerCase() ? { group: a.group.toLowerCase() }
+        /* nogroup: the reader took it out of its group by hand: it is not put back by itself (lib/groups.mjs) */
+        : a.nogroup === true ? { nogroup: true } : {}) }));
   const cache = {};
   if (isObj(d.cache)) for (const a of accounts) { const c = cacheEntry(d.cache[a.h.toLowerCase()]); if (c) cache[a.h.toLowerCase()] = c; }
   const cal = isObj(d.calendar) ? d.calendar : {};

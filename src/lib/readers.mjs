@@ -17,6 +17,10 @@
    picture on X (the owner asked for it, 2026-12-02: a favourite's round picture is, at first, the
    account's own): its address comes with the posts, and the page fetches it, once, itself.
 
+   An account's own words about itself (its profile on X) come with the posts too (`about`; the owner
+   asked for it, 2026-12-02: a group and its members are told from them, lib/groups.mjs). Nothing more
+   is asked for them.
+
    Reposts and replies to other people are left out. A reader that says "too many" rests ten minutes
    while the other goes on. What no reader answers is said to be unread, never made up. */
 
@@ -82,7 +86,7 @@ const TIMELINE = {
      page that does not come is done without. */
   async fx(h, fetcher, pages = 1) {
     const out = [], seen = new Set();
-    let cursor = '', face = '';
+    let cursor = '', face = '', about = null;
     for (let page = 0; page < pages; page++) {
       let d;
       try { d = await get(`${FX}/2/profile/${name15(h)}/statuses?count=40` + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), fetcher); }
@@ -94,6 +98,7 @@ const TIMELINE = {
         if (to && !same(to, st.author.screen_name)) continue;
         seen.add(String(st.id));
         if (!face) face = portrait(st.author.avatar_url);
+        if (about == null && typeof st.author.description === 'string') about = st.author.description;
         out.push(shape(st.id, st.author.screen_name, st.author.name,
           st.created_timestamp ? st.created_timestamp * 1000 : Date.parse(st.created_at || ''), st.text, st.possibly_sensitive,
           st.raw_text && Array.isArray(st.raw_text.facets)
@@ -105,7 +110,7 @@ const TIMELINE = {
       if (!cursor || !list.length) break;
       if (page + 1 < pages) await sleep(opt400(fetcher));
     }
-    return { posts: out, face };
+    return { posts: out, face, about };
   },
   async vx(h, fetcher) {
     const d = await get(`${VX}/${name15(h)}?with_tweets=true`, fetcher);
@@ -119,21 +124,23 @@ const TIMELINE = {
         t.date_epoch ? t.date_epoch * 1000 : Date.parse(t.date || ''), t.text, t.possibly_sensitive, null,
         (Array.isArray(t.media_extended) ? t.media_extended : []).filter(m => m && m.type === 'image'))),
       face: portrait((own[0] || {}).user_profile_image_url || d.profile_image_url),
+      about: typeof d.description === 'string' ? d.description : null,
     };
   },
 };
 
-/* The account itself: { h, name, locked, face }. Throws ReadFailed('notfound') when there is none. */
+/* The account itself: { h, name, locked, face, about }. Throws ReadFailed('notfound') when there is none. */
 export async function readProfile(handle, opt = {}) {
   const fetcher = opt.fetch || globalThis.fetch.bind(globalThis);
   const d = await get(`${FX}/${name15(handle)}`, fetcher);
   const u = d.user;
   if (!u || !u.screen_name) throw new ReadFailed('notfound', 404);
-  return { h: String(u.screen_name), name: String(u.name || ''), locked: !!u.protected, face: portrait(u.avatar_url) };
+  return { h: String(u.screen_name), name: String(u.name || ''), locked: !!u.protected, face: portrait(u.avatar_url), about: typeof u.description === 'string' ? u.description : null };
 }
 
-/* An account's latest posts: { h, name, posts, via, locked, unread, face }.
+/* An account's latest posts: { h, name, posts, via, locked, unread, face, about }.
      face     the address of the account's own picture on X (portrait()), or ''
+     about    the account's own words about itself (its profile), or null when the reader did not tell them
      opt.pages  how far back to read through FxTwitter (1 = about twenty posts; more for a first read)
      posts    [{ id, h, name, at, text, urls, sensitive }], newest first
      unread   true when the account is there but no reader gave its posts this time
@@ -147,9 +154,9 @@ export async function readAccount(handle, opt = {}) {
     if (now < rest[via]) continue;
     asked++;
     try {
-      const { posts, face } = await TIMELINE[via](handle, fetcher, Math.max(1, Math.min(5, opt.pages || 1)));
+      const { posts, face, about } = await TIMELINE[via](handle, fetcher, Math.max(1, Math.min(5, opt.pages || 1)));
       if (!posts.length) continue; /* nothing to tell the account by: the next reader, then the profile */
-      return { h: posts[0].h, name: posts[0].name, posts, via, locked: false, unread: false, face };
+      return { h: posts[0].h, name: posts[0].name, posts, via, locked: false, unread: false, face, about };
     } catch (e) {
       if (!(e instanceof ReadFailed)) throw e;
       if (e.why === 'busy') rest[via] = Date.now() + REST_MS;
@@ -161,5 +168,5 @@ export async function readAccount(handle, opt = {}) {
   /* No posts from anybody. Is the account there? (FxTwitter says 404 for the posts of some accounts
      that exist, so only the account's own page settles it.) */
   const p = await readProfile(handle, { fetch: fetcher });
-  return { h: p.h, name: p.name, posts: [], via: 'fx', locked: p.locked, unread: !p.locked, face: p.face };
+  return { h: p.h, name: p.name, posts: [], via: 'fx', locked: p.locked, unread: !p.locked, face: p.face, about: p.about };
 }

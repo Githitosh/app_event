@@ -146,6 +146,9 @@ test('groups among the favourites, and events parted by hand, are kept in a back
   assert.deepEqual(got.accounts.map(a => [a.h, a.group]), [['Group_A', undefined], ['member_a', 'group_a'], ['member_b', undefined], ['member_c', undefined], ['member_d', undefined]]);
   assert.deepEqual(got.edits, { '21:2026-12-05': { at: 5, apart: true } });
   assert.deepEqual(unpack(JSON.stringify(pack({ accounts: got.accounts, edits: got.edits }))).data.accounts[1].group, 'group_a');
+  /* An account the reader took out of its group is not put back by itself: the mark is kept (it means nothing beside a group). */
+  const out = unpack(JSON.stringify({ format: FORMAT, version: 1, accounts: [{ h: 'Group_A', name: 'G' }, { h: 'a', name: 'A', nogroup: true }, { h: 'b', name: 'B', nogroup: 'yes' }, { h: 'c', name: 'C', group: 'group_a', nogroup: true }] })).data;
+  assert.deepEqual(out.accounts.map(a => [a.h, a.group, a.nogroup]), [['Group_A', undefined, undefined], ['a', undefined, true], ['b', undefined, undefined], ['c', 'group_a', undefined]]);
 });
 
 test('a file with more announcements for an account than the app keeps brings the later ones', () => {

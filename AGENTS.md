@@ -332,6 +332,25 @@ Groups go into a backup with the favourites; the list of favourites that is shar
 Nothing more is read for a group: every account in it is a favourite the reader named. The terms name the
 risk (9: events joined or left apart, members shown who do not appear).
 
+A favourite's group is set by itself (the owner asked for it, 2026-12-02: 「xアカウントにグループ名など
+書いてあるので、お気に入り入れると自動でグループ設定されるようにして。後から編集もできるようにして」).
+An account's own words about itself (its profile on X) come with its posts from the readers (`about` in
+`src/lib/readers.mjs`: the same answers as before, nothing more is asked) and are kept with what was read
+of the account (not in a backup: they come again with the posts). `src/lib/groups.mjs` (`guessGroups`)
+tells a group and its members from the favourites' names and words, one against another: a member's name
+carries its group's whole name beside a name of its own (「花子（グループA）」 beside 「グループA」); or its
+words name the group's account (@name); or the group's words are a list of accounts with the member's in
+it. A group is found only when its own account is a favourite too: nothing is searched, and no account
+is read because another one names it. An empty answer is better than a wrong one: when two accounts say
+as much of each other, or an account could be in two groups alike, nothing is set. `autoGroups` in
+`src/app/core.mjs` sets it when an account becomes a favourite and whenever a favourite is read, and only
+for an account that is in no group: nothing is taken out of a group by itself, what the reader set
+stays, and an account the reader took out of its group in 「グループ設定」 is marked (`nogroup`, kept in
+a backup) and is not put back. It is the reader's to change afterwards, in that same box. No word on the
+screens says that a group was set by itself (no explaining lines, no passing message): the favourites'
+rows show whose member an account is. The terms' risk (9) says that accounts may be set as a group by
+mistake; the privacy policy names the profile's words among what is kept.
+
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen
 shows what was done. A passing message is only for what could not be done (a field left empty, a file
