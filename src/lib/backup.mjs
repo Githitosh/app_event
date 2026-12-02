@@ -84,6 +84,8 @@ function edit(v) {
   if (v.hidden) out.hidden = true;
   /* (made one with another event by hand: the key of an announcement of that event) */
   if (typeof v.join === 'string' && KEYISH.test(v.join)) out.join = v.join;
+  /* (parted from the others by hand: an event of its own) */
+  if (v.apart === true) out.apart = true;
   return Object.keys(out).length > 1 ? out : null;
 }
 function marks(v, shape) {
@@ -120,7 +122,9 @@ export function unpack(text) {
        none); hue: the colour chosen for its round picture. */
     .filter(a => a.own !== true || cleanName(a.name))
     .slice(0, MAX_ACCOUNTS).map(a => ({ h: a.h, name: a.own === true ? cleanName(a.name) : str(a.name, 100), added: day(a.added), ...(cleanName(a.label) ? { label: cleanName(a.label) } : {}), ...(a.hidden === true ? { hidden: true } : {}),
-      ...(a.own === true ? { own: true } : {}), ...(hueOf(a.hue) != null ? { hue: a.hue } : {}) }));
+      ...(a.own === true ? { own: true } : {}), ...(hueOf(a.hue) != null ? { hue: a.hue } : {}),
+      /* group: the group it is a member of, by the name of the group's own account (lib/merge.mjs groupsOf) */
+      ...(typeof a.group === 'string' && HANDLE.test(a.group) && a.group.toLowerCase() !== a.h.toLowerCase() ? { group: a.group.toLowerCase() } : {}) }));
   const cache = {};
   if (isObj(d.cache)) for (const a of accounts) { const c = cacheEntry(d.cache[a.h.toLowerCase()]); if (c) cache[a.h.toLowerCase()] = c; }
   const cal = isObj(d.calendar) ? d.calendar : {};

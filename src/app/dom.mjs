@@ -92,6 +92,23 @@ export function photoCut(pic, square, side = 128, most = 40000) {
   } catch (e) { /* no picture comes of it */ }
   return '';
 }
+/* A box with fields of the caller's own, and two buttons. → true when it was saved, false when it was
+   closed without. */
+export function formBox({ title, body, save, cancel }) {
+  const probe = document.createElement('dialog');
+  if (typeof probe.showModal !== 'function') return Promise.resolve(false);
+  return new Promise(done => {
+    const head = h('h2', { text: title, tabindex: '-1' });
+    const box = h('dialog', { class: 'ask-box name-box form-box' }, head, body,
+      h('div', { class: 'links' },
+        h('button', { class: 'btn small ghost', type: 'button', value: 'no', text: cancel, onclick: () => box.close('no') }),
+        h('button', { class: 'btn small save', type: 'button', value: 'yes', text: save, onclick: () => box.close('yes') })));
+    box.addEventListener('close', () => { box.remove(); done(box.returnValue === 'yes'); });
+    document.body.append(box);
+    box.showModal();
+    head.focus();
+  });
+}
 export function confirmBox(message, yes, no, danger) {
   const probe = document.createElement('dialog');
   if (typeof probe.showModal !== 'function') return Promise.resolve(window.confirm(message));

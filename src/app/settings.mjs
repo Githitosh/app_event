@@ -142,7 +142,9 @@ export function edits() {
   /* What is left of a correction when one of the two is taken back; nothing left: it is gone. */
   const without = { fixed: x => Object.fromEntries(Object.entries(x).filter(([f]) => !CORRECTED.includes(f))), hidden: x => Object.fromEntries(Object.entries(x).filter(([f]) => f !== 'hidden')),
     /* (an event made one with another by hand is parted from it: an event of its own again) */
-    joined: x => Object.fromEntries(Object.entries(x).filter(([f]) => f !== 'join')) };
+    joined: x => Object.fromEntries(Object.entries(x).filter(([f]) => f !== 'join')),
+    /* (an event parted from the others by hand is left to the rules again) */
+    apart: x => Object.fromEntries(Object.entries(x).filter(([f]) => f !== 'apart')) };
   const back = (kind, keys) => {
     for (const k of keys) { const left = without[kind](S.edits[k] || {}); if (Object.keys(left).some(f => f !== 'at')) S.edits[k] = left; else delete S.edits[k]; }
     rebuild(); save(); hooks.route(true);
@@ -154,13 +156,13 @@ export function edits() {
   const drop = async o => { if (await confirmBox(t('own.delete.ask'), t('dlg.delete'), t('dlg.cancel'), true)) { removeOwn(o.id); hooks.route(true); } };
   const rows = kind => {
     const groups = new Map();
-    for (const [k, ed] of all.filter(([, x]) => (kind === 'hidden' ? x.hidden : kind === 'joined' ? x.join && !x.hidden : corrected(x) && !x.hidden && !x.join))) {
+    for (const [k, ed] of all.filter(([, x]) => (kind === 'hidden' ? x.hidden : kind === 'joined' ? x.join && !x.hidden : kind === 'apart' ? x.apart && !x.join && !x.hidden : corrected(x) && !x.hidden && !x.join))) {
       const it = read.get(k), o = mine.get(k);
       /* (an event made one with another is named as it was read, with the event it was made one with) */
-      const asRead = kind === 'joined';
+      const asRead = kind === 'joined' || (kind === 'apart' && !corrected(ed));
       const title = o ? o.title : (!asRead && ed.title) || (it && it.found.title) || '', day = o ? o.date : (!asRead && ed.date) || (it && it.found.date) || k.split(':')[1] || '';
-      const into = asRead ? read.get(ed.join) : null, intoName = into ? (S.edits[ed.join] || {}).title || into.found.title : '';
-      const id = JSON.stringify([title, day, o ? k : '', asRead ? ed.join : '']);
+      const into = kind === 'joined' ? read.get(ed.join) : null, intoName = into ? (S.edits[ed.join] || {}).title || into.found.title : '';
+      const id = JSON.stringify([title, day, o ? k : '', kind === 'joined' ? ed.join : '']);
       if (!groups.has(id)) groups.set(id, { title, day, gone: !it && !o, own: o || null, also: kind === 'hidden' && corrected(ed), into: intoName, keys: [] });
       groups.get(id).keys.push(k);
     }
@@ -183,11 +185,12 @@ export function edits() {
   const fixed = part('fixed', t('edits.fixedTitle'), t('edits.backFixed'), t('edits.backFixed.ask'));
   const hidden = part('hidden', t('edits.hiddenTitle'), t('edits.backHidden'), t('edits.backHidden.ask'));
   const joined = part('joined', t('edits.joinedTitle'), t('edits.backJoined'), t('edits.backJoined.ask'));
+  const apart = part('apart', t('edits.apartTitle'), t('edits.backApart'), t('edits.backApart.ask'));
   return [
     h('a', { class: 'back', href: '#/', text: t('weekend.back') }),
     h('section', { class: 'hero' }, h('h1', { text: t('edits.title') }), h('p', { class: 'lead', text: t('edits.lead') })),
-    fixed, hidden, joined,
-    fixed || hidden || joined ? null : h('div', { style: 'margin-top:16px' }, h('div', { class: 'empty', text: t('edits.none') })),
+    fixed, hidden, joined, apart,
+    fixed || hidden || joined || apart ? null : h('div', { style: 'margin-top:16px' }, h('div', { class: 'empty', text: t('edits.none') })),
   ];
 }
 

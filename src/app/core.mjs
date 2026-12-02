@@ -12,7 +12,7 @@
 
    Everything is kept on the device (lib/store.mjs, app/native.mjs) and nowhere else: there is no server. */
 import { readAccount, ReadFailed, picture, portrait } from '../lib/readers.mjs';
-import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, trimPast, RULES, PAST_DAYS } from '../lib/merge.mjs';
+import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, eventsInPicture, editKey, trimPast, groupsOf, RULES, PAST_DAYS } from '../lib/merge.mjs';
 import { PREPARATIONS, prepare, mergeReadings } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
@@ -128,6 +128,7 @@ export async function restore() {
     const label = cleanName(a.label); if (label) a.label = label; else delete a.label;
     if (a.own !== true) delete a.own;
     if (hueOf(a.hue) == null) delete a.hue;
+    if (typeof a.group !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(a.group) || key(a.group) === key(a.h)) delete a.group; else a.group = key(a.group);
   }
   S.pics = photosOf(pics, S.accounts);
   S.faces = {};
@@ -288,6 +289,28 @@ export function setPhoto(hdl, photo) {
   save();
 }
 export const listOf = hdl => { const c = S.cache[key(hdl)]; return c && Array.isArray(c.list) ? c.list : []; };
+/* Groups among the favourites (the owner asked for them, 2026-12-02): a group's own account of X, and its
+   members, each a favourite too (`group` on a member: the group's own account, by its name in small
+   letters; lib/merge.mjs groupsOf says who is in which, and mergeAll what that does to the events).
+   `groupsNow()`: { [the group's own account]: [its members] }, as kept. `setGroups(next)`: the same
+   shape, kept in place of what was there: an account is a member of one group at most, a group's own
+   account is no member, and nobody is in a group of the reader's own making or of themselves. */
+export function groupsNow() {
+  const out = {};
+  for (const a of S.accounts) if (a.group && has(a.group)) (out[key(a.group)] || (out[key(a.group)] = [])).push(key(a.h));
+  return out;
+}
+export function setGroups(next) {
+  const of = new Map(), mains = new Set();
+  for (const [main, members] of Object.entries(next || {})) {
+    const m = S.accounts.find(a => key(a.h) === key(main));
+    if (!m || m.own || !Array.isArray(members) || !members.length) continue;
+    mains.add(key(main));
+    for (const h of members) if (has(h) && key(h) !== key(main) && !of.has(key(h))) of.set(key(h), key(main));
+  }
+  for (const a of S.accounts) { const g = !mains.has(key(a.h)) && of.get(key(a.h)); if (g && mains.has(g)) a.group = g; else delete a.group; }
+  rebuild(); save();
+}
 /* A favourite can be put out of sight (the owner asked for it, 2026-12-01): it stays a favourite and is
    still read, but its events are left out of every list, of the calendar and of the reminders, until it
    is shown again. An event that another favourite announced too stays, under that one's name. */
@@ -298,7 +321,7 @@ export function rebuild() {
   const away = new Set(S.settings.areasOut || []);
   /* An event of the reader's own that was put away (edits, under its own key) is left out too. */
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden);
-  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits), own, S.today, out).filter(e => !away.has(e.pref));
+  S.events = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), S.today, S.edits, groupsOf(S.accounts)), own, S.today, out).filter(e => !away.has(e.pref));
   gone = null;
   remindSoon();
 }
@@ -311,7 +334,7 @@ export function pastEvents() {
   if (gone) return gone;
   const out = new Set(S.accounts.filter(a => a.hidden).map(a => key(a.h))), away = new Set(S.settings.areasOut || []);
   const own = S.own.filter(o => !(S.edits[ownKey(o)] || {}).hidden), since = addDays(S.today, -PAST_DAYS);
-  gone = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), since, S.edits), own, since, out)
+  gone = withOwn(mergeAll(S.accounts.filter(a => !a.hidden).map(a => listOf(a.h)), since, S.edits, groupsOf(S.accounts)), own, since, out)
     .filter(e => (e.until || e.date) < S.today && !away.has(e.pref));
   return gone;
 }
@@ -594,6 +617,8 @@ export function unregister(hdl) {
   if (isOwn(hdl)) for (const o of S.own) if (key(o.h) === key(hdl)) { o.h = ''; o.at = Date.now(); }
   S.accounts = S.accounts.filter(a => key(a.h) !== key(hdl));
   delete S.cache[key(hdl)]; delete S.pics[key(hdl)]; delete S.faces[key(hdl)];
+  /* (a group whose own account is taken out is no group any more: its members are favourites as before) */
+  for (const a of S.accounts) if (a.group && key(a.group) === key(hdl)) delete a.group;
   store.remove('cache/' + key(hdl));
   rebuild(); save();
 }

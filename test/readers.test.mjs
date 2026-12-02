@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAccount, ReadFailed, wake, resting, portrait } from '../src/lib/readers.mjs';
-import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf, trimPast, ownName, PAST_DAYS, KEEP_MOST } from '../src/lib/merge.mjs';
+import { announcements, mergeAll, linksOf, addEvent, carryOver, onDay, showDay, editKey, applyEdit, memoOf, trimPast, ownName, groupsOf, PAST_DAYS, KEEP_MOST } from '../src/lib/merge.mjs';
 import { wholeText, MEMO_MOST } from '../src/lib/extract.mjs';
 
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
@@ -150,6 +150,48 @@ test('events are made one by hand, and parted again: the announcement joins the 
   /* A mark that names no announcement, or its own, is no mark. */
   for (const join of [k2, 'nonsense', 7, '']) assert.equal(mergeAll([idol, actor], '2026-11-29', { [k2]: { join, at: 1 } }).length, 2);
   assert.deepEqual([applyEdit(actor[0], { [k2]: { join: k1, at: 1 } }).found.join, applyEdit(actor[0], { [k2]: { join: k2, at: 1 } }).found.join, applyEdit(actor[0], {}).found.join], [k1, undefined, undefined]);
+});
+
+test("a group among the favourites: what a member announces for the day of the group's event is that event; what it does alone stands by itself", () => {
+  const now = Date.parse('2026-11-29T03:00:00Z');
+  const p = (id, text) => ({ id, h: 'x', name: '', at: '2026-11-28T10:00:00.000Z', text, urls: [], sensitive: false });
+  const told = l => l.map(e => [e.date.slice(5), e.title, e.venue, e.acts.map(a => a.h + (a.member ? '*' : '')).join(' ')]);
+  const group = announcements([p('1', '12/5(土)『サンプルフェス 冬の陣』\n📍新宿BLAZE\nOPEN 17:30 / START 18:00'), p('2', '12/20(日) 定期公演 vol.8\n会場：渋谷WWW\n開演 19:00')], 'group_a', now);
+  const a = announcements([p('11', '12/5(土) ライブ出演します！\n18:00〜'), p('12', '12/5(土) ソロ配信イベント\n会場：自宅スタジオ\n開演 22:00'), p('13', '12/12(土) 個人撮影会\n会場：デモスタジオ\n開演 13:00')], 'member_a', now);
+  const b = announcements([p('21', '12月5日(土) 冬のイベントに出ます')], 'member_b', now);
+  const other = announcements([p('31', '12/5(土) べつの催し\n開演 18:00')], 'someone', now);
+  const favourites = [{ h: 'member_a', group: 'group_a' }, { h: 'Group_A' }, { h: 'member_b', group: 'GROUP_A' }, { h: 'member_c', group: 'group_a' }, { h: 'someone' }];
+  const groups = groupsOf(favourites);
+  assert.deepEqual([...groups.keys()].sort(), ['group_a', 'member_a', 'member_b', 'member_c']);
+  assert.deepEqual([groups.get('member_b').main, groups.get('group_a').members], ['Group_A', ['member_a', 'member_b', 'member_c']]);
+  /* The group's own account speaks first, whatever the order of the favourites: its event is the one the
+     members' announcements join (another wording, no place: the same day at about the same time), and all
+     its members are in it, also the one who announced nothing. Another time or place is the member's own. */
+  assert.deepEqual(told(mergeAll([a, group, b, other], '2026-11-29', {}, groups)), [
+    ['12-05', 'サンプルフェス 冬の陣', '新宿BLAZE', 'group_a member_a member_b member_c*'],
+    ['12-05', 'べつの催し', '', 'someone'],
+    ['12-05', 'ソロ配信イベント', '自宅スタジオ', 'member_a'],
+    ['12-12', '個人撮影会', 'デモスタジオ', 'member_a'],
+    ['12-20', '定期公演 vol.8', '渋谷WWW', 'group_a member_a* member_b* member_c*'],
+  ]);
+  /* The members shown without having announced it have no words in the memo, and no announcement to correct. */
+  const fest = mergeAll([a, group, b, other], '2026-11-29', {}, groups)[0], show = mergeAll([a, group, b, other], '2026-11-29', {}, groups)[4];
+  assert.match(memoOf(fest), /サンプルフェス[\s\S]*ライブ出演します[\s\S]*冬のイベントに出ます/);
+  assert.deepEqual([memoOf(show), show.acts.map(x => x.keys.length)], ['12/20(日) 定期公演 vol.8\n会場：渋谷WWW\n開演 19:00', [1, 0, 0, 0]]);
+  /* Without the group nothing says that they are one. */
+  assert.deepEqual(told(mergeAll([a, group, b, other], '2026-11-29')).filter(x => x[0] === '12-05').map(x => x[3]).sort(), ['group_a', 'member_a', 'member_b', 'someone']);
+  /* Where the rules take for the group's what a member does alone, the reader parts it by hand: it stands by
+     itself and stays so; made one by hand again, it is one. */
+  const kb = editKey(b[0].found, b[0].src), kg = editKey(group[0].found, group[0].src);
+  assert.deepEqual(told(mergeAll([a, group, b, other], '2026-11-29', { [kb]: { apart: true, at: 1 } }, groups)).filter(x => /member_b(?!\*)/.test(x[3])), [['12-05', '冬のイベントに出ます', '', 'member_b']]);
+  assert.deepEqual(told(mergeAll([a, group, b, other], '2026-11-29', { [kb]: { apart: true, join: kg, at: 1 } }, groups))[0][3], 'group_a member_a member_b member_c*');
+  assert.deepEqual([applyEdit(b[0], { [kb]: { apart: true, at: 1 } }).found.apart, applyEdit(b[0], { [kb]: { apart: 'yes', at: 1 } }).found.apart], [true, undefined]);
+  /* A group is no group while its own account is out of sight, or is a member itself, or is of the reader's own making; an account out of sight is in none. */
+  assert.equal(groupsOf(favourites.map(x => (x.h === 'Group_A' ? { ...x, hidden: true } : x))).size, 0);
+  assert.equal(groupsOf(favourites.map(x => (x.h === 'Group_A' ? { ...x, own: true } : x))).size, 0);
+  assert.equal(groupsOf(favourites.map(x => (x.h === 'Group_A' ? { ...x, group: 'someone' } : x))).has('member_a'), false);
+  assert.deepEqual(groupsOf(favourites.map(x => (x.h === 'member_b' ? { ...x, hidden: true } : x))).get('group_a').members, ['member_a', 'member_c']);
+  assert.deepEqual([groupsOf([{ h: 'self', group: 'self' }]).size, groupsOf(null).size, groupsOf([{ h: 'a', group: 'nobody' }]).size], [0, 0, 0]);
 });
 
 test('vxTwitter answers when FxTwitter does not', async () => {

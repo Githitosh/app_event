@@ -6,10 +6,10 @@
    that says what, when, where and who. Opened, it shows its memo (the post's words, or the reader's own),
    the link to Google Calendar and the editing, and nothing else: what the row says is not said again, and
    the post's picture is not shown. */
-import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
+import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, MAX, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -156,13 +156,15 @@ function editor(e, google, note) {
      event they joined; what was corrected in the event is kept with its own announcements only, so that
      an announcement parted from it again is as it was read). A merged event put away is put away whole. */
   const drawn = () => keys.filter(k => (S.edits[k] || {}).join), own = () => keys.filter(k => !(S.edits[k] || {}).join);
+  /* (an announcement parted from the others by hand keeps that mark, whatever is corrected in it) */
+  const apart = k => ((S.edits[k] || {}).apart ? { apart: true } : {});
   const put = edit => {
-    const row = Object.fromEntries(Object.entries(edit).filter(([f]) => f !== 'join'));
+    const row = Object.fromEntries(Object.entries(edit).filter(([f]) => f !== 'join' && f !== 'apart'));
     for (const k of drawn()) { const had = { ...S.edits[k] }; if (row.hidden) had.hidden = true; else delete had.hidden; S.edits[k] = had; }
-    for (const k of own()) S.edits[k] = { ...row, at: Date.now() };
+    for (const k of own()) S.edits[k] = { ...row, ...apart(k), at: Date.now() };
     done();
   };
-  const clear = () => { for (const k of own()) delete S.edits[k]; done(); };
+  const clear = () => { for (const k of own()) { if (apart(k).apart) S.edits[k] = { apart: true, at: Date.now() }; else delete S.edits[k]; } done(); };
   const shown = on => { const m = box.parentNode && box.parentNode.querySelector('.memo'); if (m) m.hidden = !on; };
   /* Put away, with a question first: what was corrected before stays under it, and is there when the
      event is shown again. Its button stands beside the editing's, not among its fields (the owner asked
@@ -199,8 +201,15 @@ function editor(e, google, note) {
     for (const acc of S.accounts) for (const it of listOf(acc.h)) told.set(editKey(it.found, it.src), it);
     const tick = (label, on) => { const input = h('input', { type: 'checkbox', checked: on || null }); return { input, row: h('label', { class: 'pick' }, input, h('span', { text: label })) }; };
     const words = (time, name, place, who) => [time ? W.clock(time) : '', name, place, who.join(t('ev.names'))].filter(Boolean).join(' ・ ');
+    /* What is one with this event already, beside its first account's own announcements: made one with
+       it by hand, or by the rules (the same place, the same name, the same group). Unticked, it is parted
+       from the event, and stays parted (the owner, 2026-12-02: what a member does alone is to stand by
+       itself; where the rules take it for the group's event, the reader says otherwise here). */
+    const first = e.acts.length ? e.acts[0].h : '';
     const parts = new Map();
-    for (const k of drawn()) {
+    for (const a of e.acts) for (const k of a.keys || []) {
+      const byHand = !!(S.edits[k] || {}).join;
+      if (!byHand && key(a.h) === key(first)) continue;
       const it = told.get(k), id = it ? it.src.h.toLowerCase() + '|' + it.found.title : k;
       if (!parts.has(id)) parts.set(id, { keys: [], ...tick(it ? words(it.found.start || it.found.open, it.found.title, it.found.venue, [nameOf(it.src.h)]) : t('edits.gone'), true) });
       parts.get(id).keys.push(k);
@@ -221,10 +230,12 @@ function editor(e, google, note) {
           /* What was ticked is made one with this event (its announcements are marked with one of this
              event's own); what was unticked is parted from it. Then the corrections, as before. */
           const mine = own()[0];
-          if (mine) for (const o of others) if (o.input.checked) for (const k of keysOf(o.event)) S.edits[k] = { ...(S.edits[k] || {}), join: mine, at: Date.now() };
+          if (mine) for (const o of others) if (o.input.checked) for (const k of keysOf(o.event)) { S.edits[k] = { ...(S.edits[k] || {}), join: mine, at: Date.now() }; delete S.edits[k].apart; }
+          /* (parted: what was made one by hand keeps what was corrected in it before; what the rules had
+             made one carries the event's corrections, which are the event's and are left behind) */
           for (const p of parts.values()) if (!p.input.checked) for (const k of p.keys) {
-            const left = Object.fromEntries(Object.entries(S.edits[k] || {}).filter(([f]) => f !== 'join'));
-            if (Object.keys(left).some(f => f !== 'at')) S.edits[k] = left; else delete S.edits[k];
+            const had = S.edits[k] || {};
+            S.edits[k] = had.join ? { ...Object.fromEntries(Object.entries(had).filter(([f]) => f !== 'join')), apart: true, at: Date.now() } : { ...(had.hidden ? { hidden: true } : {}), apart: true, at: Date.now() };
           }
           const had = S.edits[own()[0] || keys[0]] || {}, next = {};
           for (const k of CORRECTED) if (k in had) next[k] = had[k];
@@ -429,8 +440,8 @@ function putAway(e) {
   if (!keys.length) return;
   /* (an announcement made one with the event by hand keeps its own mark: it is put away with the event) */
   const joined = k => (S.edits[k] || {}).join;
-  const had = Object.fromEntries(Object.entries(S.edits[keys.find(k => !joined(k)) || keys[0]] || {}).filter(([f]) => f !== 'join'));
-  for (const k of keys) S.edits[k] = joined(k) ? { ...S.edits[k], hidden: true, at: Date.now() } : { ...had, hidden: true, at: Date.now() };
+  const had = Object.fromEntries(Object.entries(S.edits[keys.find(k => !joined(k)) || keys[0]] || {}).filter(([f]) => f !== 'join' && f !== 'apart'));
+  for (const k of keys) S.edits[k] = joined(k) ? { ...S.edits[k], hidden: true, at: Date.now() } : { ...had, ...((S.edits[k] || {}).apart ? { apart: true } : {}), hidden: true, at: Date.now() };
   rebuild(); save(); hooks.route(true);
 }
 function slideAway(box, e) {
@@ -836,8 +847,45 @@ async function editName(a) {
   hooks.route(true); hooks.status();
 }
 
+/* Groups among the favourites (the owner asked for them, 2026-12-02: in the favourites, a group is set
+   up, with the group's own account of X as its main account and the members put into it). One box for
+   all groups: the group's own account is chosen (a favourite of X), and the other favourites are ticked
+   as its members. A favourite is a member of one group at most; a group's own account is no member.
+   Nothing is kept until the box is saved. What a group does to the events: lib/merge.mjs. */
+async function editGroups() {
+  const draft = new Map(Object.entries(groupsNow()).map(([g, list]) => [g, new Set(list)]));
+  const mains = S.accounts.filter(a => !a.own);
+  const pick = h('select', { name: 'main', 'aria-label': t('group.main') }, h('option', { value: '', text: t('group.pick') }),
+    mains.map(a => h('option', { value: key(a.h), text: shownName(a) + '（@' + a.h + '）' })));
+  const list = h('div', { class: 'members', role: 'group', 'aria-label': t('group.members') });
+  const draw = () => {
+    const g = pick.value, mine = draft.get(g) || new Set();
+    list.hidden = !g;
+    list.replaceChildren(h('span', { text: t('group.members') }), ...S.accounts.filter(a => key(a.h) !== g).map(a => {
+      const k = key(a.h), leads = (draft.get(k) || new Set()).size > 0;      // a group's own account is no member
+      const input = h('input', { type: 'checkbox', checked: mine.has(k) || null, disabled: leads || null, 'data-h': a.h,
+        onchange: () => {
+          for (const set of draft.values()) set.delete(k);
+          /* (ticked: it is a member of this group and of no other; and the account whose members are
+             ticked is a group's own account from then on, and no member itself) */
+          if (input.checked) { for (const set of draft.values()) set.delete(g); if (!draft.has(g)) draft.set(g, new Set()); draft.get(g).add(k); }
+        } });
+      return h('label', { class: 'pick' + (leads ? ' off' : '') }, input, avatar(a.h, shownName(a)), h('span', { text: shownName(a) }));
+    }));
+  };
+  pick.addEventListener('change', draw);
+  const first = [...draft.keys()].find(g => draft.get(g).size);
+  if (first) pick.value = first;
+  draw();
+  const body = h('div', { class: 'groups' }, h('label', { class: 'main' }, h('span', { text: t('group.main') }), pick), list);
+  if (!await formBox({ title: t('favs.groups'), body, save: t('edit.save'), cancel: t('edit.cancel') })) return;
+  setGroups(Object.fromEntries([...draft].map(([g, set]) => [g, [...set]])));
+  hooks.route(true); hooks.status();
+}
+
 export function favs() {
   const ofX = S.accounts.filter(a => !a.own);
+  const groups = groupsNow();
   const count = new Map();
   for (const e of S.events) for (const a of e.acts) count.set(key(a.h), (count.get(key(a.h)) || 0) + 1);
   const row = a => {
@@ -848,7 +896,9 @@ export function favs() {
       h('a', { class: 'main', href: '#/account/' + encodeURIComponent(a.h) }, avatar(a.h, name, 'big'),
         h('div', { class: 't' }, h('div', { class: 'name', text: name }),
           /* (An account of the reader's own has no @name and is never read: it says whose it is.) */
-          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: (a.own ? t('own.tag') : '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never')))) + (a.hidden ? '・' + t('favs.hidden') : '') }))),
+          h('div', { class: 'handle num' + (bad ? ' bad' : ''), text: (a.own ? t('own.tag') : '@' + a.h + '・' + (bad || (c.at ? t('favs.updated', W.stamp(c.at, S.today)) : t('favs.never')))) + (a.hidden ? '・' + t('favs.hidden') : '')
+            /* (which group it is in, or that it is a group's own account, and of how many) */
+            + (a.group && has(a.group) ? '・' + t('favs.memberOf', nameOf(a.group)) : '') + ((groups[key(a.h)] || []).length ? '・' + t('favs.groupOf', groups[key(a.h)].length) : '') }))),
       /* Its events are put out of sight, or brought back, with one press here too: the same button as
          on today's screen (the owner asked for it, 2026-12-01). */
       h('div', { class: 'side' },
@@ -869,7 +919,8 @@ export function favs() {
     h('div', { class: 'rowbtns' },
       h('a', { class: 'btn', href: '#/add', text: t('favs.add') }),
       ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
-      ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null),
+      ofX.length && !DEMO ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null,
+      ofX.length && S.accounts.length > 1 && !DEMO ? h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null),
   ];
 }
 

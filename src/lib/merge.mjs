@@ -44,22 +44,32 @@ export const ownName = (title, auto) => { const n = auto ? '' : norm(title); ret
    announce the group's event each from their own account, one of them with no place: one event, with
    all of them in it).
    `into`: the event this announcement was made one with by hand (mergeAll): it joins that one, whatever
-   it says itself, and what was corrected in it by hand is not laid over the event. */
-export function addEvent(events, found, src, into = null) {
-  const key = norm(found.venue);
+   it says itself, and what was corrected in it by hand is not laid over the event.
+   `how.alone`: the announcement was parted from the others by hand: it is an event of its own.
+   `how.groupOf(name)`: the group an account is in (mergeAll, groupsOf), or nothing. What an account of
+   a group announces for a day on which the group already has an event is that event, when it is at
+   about the same time and names no other place: the group was told to the app so that its accounts'
+   announcements need not say the same words. Another time of the day, or another place, is something
+   of the account's own, and stands by itself. */
+export function addEvent(events, found, src, into = null, how = null) {
+  const key = norm(found.venue), alone = !!(how && how.alone), group = how && how.groupOf ? how.groupOf(src.h) : null;
   /* 東京国際フォーラム and 東京国際フォーラム ホールA are one place: one name holds the other. */
   const there = v => { const k = norm(v); return k === key || (k.length >= 4 && key.length >= 4 && (k.includes(key) || key.includes(k))); };
   let e = into;
-  if (!e && key) e = events.find(x => x.date === found.date && x.venue && there(x.venue) && near(x.start || x.open, found.start || found.open));
-  if (!e) e = events.find(x => x.date === found.date && x.acts.some(a => same(a.h, src.h)) && (!key || !x.venue || there(x.venue)));
+  /* (An event that was parted from the others by hand is joined by nothing but what is made one with it by hand.) */
+  const seek = fits => { if (!e && !alone) e = events.find(x => !x.alone && fits(x)) || null; };
+  if (key) seek(x => x.date === found.date && x.venue && there(x.venue) && near(x.start || x.open, found.start || found.open));
+  seek(x => x.date === found.date && x.acts.some(a => same(a.h, src.h)) && (!key || !x.venue || there(x.venue)));
   const called = ownName(found.title, found.auto);
-  if (!e && called) e = events.find(x => x.date === found.date && ownName(x.title, x.auto) === called && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
+  if (called) seek(x => x.date === found.date && ownName(x.title, x.auto) === called && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
+  if (group) seek(x => x.date === found.date && x.acts.some(a => how.groupOf(a.h) === group) && near(x.start || x.open, found.start || found.open) && (!key || !x.venue || there(x.venue)));
   if (!e) {
     e = {
       id: hash(found.date + '|' + (key || src.h.toLowerCase() + '|' + norm(found.title))),
       date: found.date, until: '', open: '', start: '', title: found.title, auto: !!found.auto,
       venue: '', pref: '', price: '', kind: '', ticket: '', link: '', acts: [],
     };
+    if (alone) e.alone = true;
     events.push(e);
   }
   if (e.auto && !found.auto) { e.title = found.title; e.auto = false; }
@@ -157,6 +167,25 @@ export function carryOver(old, fresh, posts, now = Date.now(), keepPastDays = 1)
   return [...kept, ...fresh];
 }
 
+/* The groups among the favourites (the owner asked for them, 2026-12-02): a group has its own account of
+   X, and members, each a favourite too (`group` on a member: the name of the group's own account).
+   → Map(an account's name in small letters → { main, members }) for every account that is in a group,
+   the group's own account and its members. An account put out of sight is in none; nor is a member whose
+   group's own account is out of sight, gone, of the reader's own making, or itself a member. */
+export function groupsOf(accounts) {
+  const low = h => String(h).toLowerCase(), seen = (accounts || []).filter(a => a && a.h && !a.hidden);
+  const byName = new Map(seen.map(a => [low(a.h), a])), out = new Map();
+  for (const a of seen) {
+    const main = typeof a.group === 'string' && a.group ? byName.get(low(a.group)) : null;
+    if (!main || main === a || main.own || main.group) continue;
+    let g = out.get(low(main.h));
+    if (!g) { g = { main: main.h, members: [] }; out.set(low(main.h), g); }
+    g.members.push(a.h);
+    out.set(low(a.h), g);
+  }
+  return out;
+}
+
 /* Is the event on that day? (A run of several days is on every day of it.) */
 export const onDay = (e, day) => e.date <= day && day <= (e.until || e.date);
 /* The day an event is listed under from `today` on: its day, or today for a run that has begun. */
@@ -178,8 +207,10 @@ export function applyEdit(item, edits) {
   const found = { ...item.found, key };
   if (!edit) return { found, src: item.src };
   if (edit.hidden) return null;
-  /* Made one with another event by hand (`join`: the key of an announcement of that event). */
+  /* Made one with another event by hand (`join`: the key of an announcement of that event); or parted
+     from the others by hand (`apart`): an event of its own, whatever the rules would make of it. */
   if (typeof edit.join === 'string' && KEYISH.test(edit.join) && edit.join !== key) found.join = edit.join;
+  else if (edit.apart === true) found.apart = true;
   const changed = {};
   for (const k of FIELDS) {
     if (!(k in edit)) continue;
@@ -212,7 +243,8 @@ const wordsOf = a => [a.text, a.read ? PICTURE_WORDS + '\n' + a.read : ''].filte
 export function memoOf(e, nameOf = h => '@' + h) {
   if (typeof e.memo === 'string') return e.memo;
   const acts = (e.acts || []).filter(a => a.text || a.read);
-  if ((e.acts || []).length <= 1) return acts.length ? wordsOf(acts[0]) : '';
+  /* (a member shown in its group's event without having announced it has no words, and is not counted) */
+  if ((e.acts || []).filter(a => !a.member).length <= 1) return acts.length ? wordsOf(acts[0]) : '';
   return acts.map(a => `${nameOf(a.h)}（@${a.h}）\n${wordsOf(a)}` + (a.post ? '\n' + a.post : '')).join('\n\n');
 }
 
@@ -222,18 +254,34 @@ export function memoOf(e, nameOf = h => '@' + h) {
    and made one with the event that is edited). An announcement made one with another event
    (edits[key].join: the key of an announcement of that event) joins it after everything else has found
    its place; when the event it was joined to is not there (put away, gone, its favourite out of sight),
-   it is an event of its own again, as it was read. */
-export function mergeAll(lists, today, edits = {}) {
-  const events = [];
+   it is an event of its own again, as it was read. An announcement parted from the others by hand
+   (edits[key].apart) is an event of its own: it is put down after the rules have had their say, so that
+   nothing joins it by them; what is made one with it by hand joins it all the same.
+   `groups` (groupsOf): the groups among the favourites (the owner asked for them, 2026-12-02). The
+   group's own account speaks first, so that its events are the ones the members' announcements join;
+   and an event the group's own account announced has the group's members in it, also those who did not
+   announce it themselves (they are shown, and have no words in it). */
+export function mergeAll(lists, today, edits = {}, groups = null) {
+  const events = [], low = h => String(h).toLowerCase();
+  const groupOf = groups && groups.size ? h => groups.get(low(h)) || null : null;
+  const isMain = h => { const g = groupOf && groupOf(h); return !!g && low(g.main) === low(h); };
+  const how = groupOf ? { groupOf } : null;
   let drawn = [];
+  const all = [], alone = [];
   for (const list of lists) {
     for (const item of list || []) {
       if (!item || !item.found || !item.src) continue;
       const it = applyEdit(item, edits);
-      if (!it || (it.found.until || it.found.date) < today) continue;
-      if (it.found.join) drawn.push(it); else addEvent(events, it.found, it.src);
+      if (it && (it.found.until || it.found.date) >= today) all.push(it);
     }
   }
+  for (const first of groupOf ? [true, false] : [null]) {
+    for (const it of all) {
+      if (first != null && isMain(it.src.h) !== first) continue;
+      if (it.found.join) drawn.push(it); else if (it.found.apart) alone.push(it); else addEvent(events, it.found, it.src, null, how);
+    }
+  }
+  for (const it of alone) addEvent(events, it.found, it.src, null, { alone: true });
   const holds = k => events.find(e => e.acts.some(a => a.keys.includes(k)));
   for (let moved = true; drawn.length && moved;) {
     moved = false;
@@ -241,6 +289,13 @@ export function mergeAll(lists, today, edits = {}) {
     for (const it of drawn) { const into = holds(it.found.join); if (into) { addEvent(events, it.found, it.src, into); moved = true; } else still.push(it); }
     drawn = still;
   }
-  for (const it of drawn) addEvent(events, it.found, it.src);
+  for (const it of drawn) addEvent(events, it.found, it.src, null, how);
+  if (groupOf) {
+    for (const e of events) {
+      const g = e.acts.map(a => groupOf(a.h)).find((x, i) => x && isMain(e.acts[i].h));
+      if (!g) continue;
+      for (const m of g.members) if (!e.acts.some(a => same(a.h, m))) e.acts.push({ h: m, turn: '', post: '', at: '', text: '', read: '', pics: [], image: false, keys: [], member: true });
+    }
+  }
   return events.sort((a, b) => showDay(a, today).localeCompare(showDay(b, today)) || (a.start || a.open || '99').localeCompare(b.start || b.open || '99') || a.title.localeCompare(b.title, 'ja'));
 }

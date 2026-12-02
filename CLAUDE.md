@@ -286,8 +286,40 @@ the editing, ticked, and in the list of events changed by hand (「統合した�
 parted, it is an event of its own again, as it was read. Corrections are kept with the event's own
 announcements only; a merged event put away is put away whole; when the event something was made one
 with is not there (put away, gone, its favourite out of sight), it stands by itself again. An event of
-the reader's own is not made one with others. There is no way yet to part what was joined by the rules
-(same place, same name): only what was made one by hand is parted.
+the reader's own is not made one with others.
+
+What the rules joined (the same place, the same name, a group: below) is parted in the editing too
+(2026-12-02, with the groups): every announcement in an event that is not its first account's is listed
+there, ticked, like what was made one by hand. Unticked, it is an event of its own from then on,
+whatever the rules would make of it (`apart` in `edits`; `mergeAll` puts it down after the rules have
+had their say, and nothing joins it but what is made one with it by hand). It is had back in the list of
+events changed by hand (「分けた予定」, 「元に戻す」), and goes into a backup.
+
+The favourites have groups (the owner asked for them, 2026-12-02: 「お気に入りのところで、グループ設定
+できるように」; a group has an account of X of its own, which is its main account, and members, who are
+favourites too). The button 「グループ設定」 on the favourites' screen opens a box: the group's account is
+chosen among the favourites of X, and its members are ticked among the other favourites (`group` on a
+member: the name of the group's own account; `groupsOf` in `src/lib/merge.mjs`, `groupsNow` and `setGroups`
+in `src/app/core.mjs`, `editGroups` in `src/app/views.mjs`). A member is in one group; a group's own account is
+no member; an account of the reader's own can be a member, not a group's own account. In the favourites
+a row says whose member an account is, and how many members a group has. What a group does to the events
+(`mergeAll`, `addEvent`):
+
+- The group's own account speaks first, so that its events are the ones the others join.
+- What an account of the group announces for the same day at about the same time, naming no other place,
+  is the group's event, whatever its words: the group is told to the app beforehand so that the same
+  day's announcements are one event.
+- Another time of that day, or another place, is the member's own event, and stands by itself (the owner:
+  「個別の予定は、個別に表示されるように識別すること」).
+- An event the group's own account announced shows all the members, also those who said nothing of it
+  (`member` on such an act: shown only, no words in the memo, no announcement of its own to correct).
+- A member's event taken for the group's by mistake is parted in the editing, as above.
+
+A favourite out of sight is in no group while it is so, and a group whose own account is out of sight is
+none; when the group's own account is taken out of the favourites its members are members of nothing.
+Groups go into a backup with the favourites; the list of favourites that is shared does not carry them.
+Nothing more is read for a group: every account in it is a favourite the reader named. The terms name the
+risk (9: events joined or left apart, members shown who do not appear).
 
 Nothing is said in a passing message when something worked (the owner, 2026-12-01: the black box stood
 over the foot of the screen, and the next press had to wait for it; no explaining either). The screen

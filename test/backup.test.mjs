@@ -138,6 +138,16 @@ test('an event made one with another by hand is kept so in a backup: the mark na
   assert.deepEqual(unpack(JSON.stringify(pack({ accounts: [], edits: got }))).data.edits, got);
 });
 
+test('groups among the favourites, and events parted by hand, are kept in a backup', () => {
+  const file = { format: FORMAT, version: 1,
+    accounts: [{ h: 'Group_A', name: 'G' }, { h: 'member_a', name: 'A', group: 'GROUP_A' }, { h: 'member_b', name: 'B', group: 'not a name' }, { h: 'member_c', name: 'C', group: 'member_c' }, { h: 'member_d', name: 'D', group: 7 }],
+    edits: { '21:2026-12-05': { apart: true, at: 5 }, '22:2026-12-05': { apart: 'yes', at: 5 } } };
+  const got = unpack(JSON.stringify(file)).data;
+  assert.deepEqual(got.accounts.map(a => [a.h, a.group]), [['Group_A', undefined], ['member_a', 'group_a'], ['member_b', undefined], ['member_c', undefined], ['member_d', undefined]]);
+  assert.deepEqual(got.edits, { '21:2026-12-05': { at: 5, apart: true } });
+  assert.deepEqual(unpack(JSON.stringify(pack({ accounts: got.accounts, edits: got.edits }))).data.accounts[1].group, 'group_a');
+});
+
 test('a file with more announcements for an account than the app keeps brings the later ones', () => {
   const it = n => ({ found: { date: '2026-12-05', title: 'イベント' + n }, src: { h: 'many', post: 'https://x.com/many/status/' + (1000 + n), at: '2026-11-01T00:00:00.000Z', text: '告知' + n } });
   const file = { format: FORMAT, version: 1, accounts: [{ h: 'many', name: 'M' }], cache: { many: { v: 6, at: 5, tried: 5, name: 'M', state: '', list: Array.from({ length: 405 }, (x, n) => it(n)) } } };
