@@ -541,7 +541,7 @@ export function nothingYet() {
    no account's name is looked for there too.) */
 function askBox(value, words = {}) {
   const field = h('textarea', { rows: 1, placeholder: words.placeholder || t('ask.placeholder'), 'aria-label': words.label || t('ask.label'), autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search',
-    oninput: () => field.classList.toggle('tall', /\n/.test(field.value) || field.value.length > 60),
+    oninput: () => { field.classList.toggle('tall', /\n/.test(field.value) || field.value.length > 60); if (words.typed) words.typed(field.value); },
     onkeydown: ev => { if (ev.key === 'Enter' && !ev.shiftKey && !/\n/.test(field.value) && !ev.isComposing) { ev.preventDefault(); go(); } } });
   field.value = value || '';
   const go = () => { const v = field.value.trim(); if (v) { field.blur(); S.look = null; location.hash = '#/add?q=' + encodeURIComponent(v); if (nav.lastHash === location.hash) hooks.route(); } };
@@ -1082,6 +1082,7 @@ export function account(hdl) {
    In the second field a favourite is chosen (the owner, the same day): its group and the group's
    accounts are listed, each with a button that adds it. An account listed is read when it is added,
    not before. */
+const taken = { at: '', h: new Set() };          // (the accounts added from the list that is on the screen)
 export function add(params) {
   const q = params.get('q') || '', of = params.get('of') || '';
   /* A word, not a name: nothing in it is written as an account is (@name, an address), and some part of
@@ -1099,12 +1100,22 @@ export function add(params) {
         h('div', { class: 't' }, h('div', { class: 'name', text: a ? shownName(a) : '@' + x.h }),
           h('div', { class: 'handle num', text: a ? (a.own ? t('own.tag') : '@' + a.h) + (a.group && has(a.group) ? '・' + t('favs.memberOf', nameOf(a.group)) : '') : x.from ? t('add.from', nameOf(x.from)) : '' }))),
       a ? h('span', { class: 'kept', text: t('add.kept') })
-        : DEMO ? null : h('button', { class: 'btn small take', type: 'button', text: t('add.take'), 'aria-label': t('add.take') + ' @' + x.h, onclick: () => { register({ h: x.h, name: '' }); refresh(false); hooks.route(true); hooks.status(); } }));
+        : DEMO ? null : h('button', { class: 'btn small take', type: 'button', text: t('add.take'), 'aria-label': t('add.take') + ' @' + x.h, onclick: () => { taken.h.add(key(x.h)); register({ h: x.h, name: '' }); refresh(false); hooks.route(true); hooks.status(); } }));
   };
   const rows = list => (list.length ? h('div', { class: 'box' }, list.slice(0, 60).map(rowOf)) : h('p', { class: 'msg', text: t('add.none') }));
-  const found = words => { const hits = foundFor(words); return [
-    h('div', { class: 'sec' }, h('h2', { text: t('add.found', words) }), h('span', { class: 'n num', text: t('add.many', hits.length) })), rows(hits),
-    h('div', { class: 'rowbtns' }, h('a', { class: 'btn ghost onx', href: 'https://x.com/search?q=' + encodeURIComponent(words) + '&f=user', target: '_blank', rel: 'noopener', text: t('add.onX') }))]; };
+  /* What is listed is what can be added: an account that is a favourite already is not (the owner,
+     2026-12-02: 「お気に入りのものを表示しても意味ない」), but for the one that was added from the list
+     just now, which stays, and says so. */
+  if (taken.at !== q + '|' + of) { taken.at = q + '|' + of; taken.h.clear(); }
+  const fresh = list => list.filter(x => !x.fav || taken.h.has(key(x.h)));
+  const found = words => { const hits = fresh(foundFor(words)); return [
+    h('div', { class: 'sec' }, h('h2', { text: t('add.found', words) }), h('span', { class: 'n num', text: t('add.many', hits.length) })), rows(hits)]; };
+  /* The button that hands the word to X's own search, in the browser: there from the start (the owner,
+     the same day: 「はじめからxから探すというボタンは表示しておいて」), and for the word that stands in
+     the field as it is typed. The app itself asks nobody to search (see above): what X finds is seen on
+     X, and the account is named here. */
+  const onXFor = words => 'https://x.com/search?' + (String(words || '').trim() ? 'q=' + encodeURIComponent(String(words).trim()) + '&' : '') + 'f=user';
+  const onX = h('a', { class: 'btn ghost onx', href: onXFor(q), target: '_blank', rel: 'noopener', text: t('add.onX') });
   /* The favourites to choose among: all of them, or the ones the field's words are found in. */
   const chosen = S.accounts.find(a => key(a.h) === key(of)) || null;
   const pickBox = () => {
@@ -1169,13 +1180,14 @@ export function add(params) {
   } else if (q) {
     out.replaceChildren(h('p', { class: 'msg bad', text: t('add.bad') }));
   } else if (chosen) {
-    const list = relatedOf(chosen.h);
+    const list = fresh(relatedOf(chosen.h));
     out.replaceChildren(h('div', { class: 'sec' }, h('h2', { text: t('add.related', shownName(chosen)) }), h('span', { class: 'n num', text: t('add.many', list.length) })), rows(list));
   }
   return [
     h('section', { class: 'hero' }, h('h1', { text: t('add.title') }),
       h('p', { class: 'lead', text: t('add.lead') }),
-      askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go') }),
+      askBox(q, { placeholder: t('add.placeholder'), label: t('add.label'), go: t('search.go'), typed: v => { onX.href = onXFor(v); } }),
+      h('div', { class: 'rowbtns onxrow' }, onX),
       h('p', { class: 'hint', text: t('add.hint') }),
       S.accounts.length ? pickBox() : null),
     out,

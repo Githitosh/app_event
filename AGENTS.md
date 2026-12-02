@@ -412,15 +412,20 @@ Where an account is added (the owner asked for it, 2026-12-02: 「アカウン�
 before (@name, its address on X, or its name alone), and a word too: what is not written as an account's
 name is looked for among what the device knows (`findAccounts` in `src/lib/groups.mjs`, `foundFor` in
 `src/app/core.mjs`): the favourites (their names on X, the names the reader gave them, their @names,
-their own words, their group's name), and the accounts a favourite's own words name. What is found is
-listed under the fields: a favourite as a way to its own screen (「登録済み」), an account that is none
-yet with the button 「追加」. X itself is not searched from the app: no service is asked (above). Under
-the list a button, 「X でさがす ↗」, opens X's own search for the word in the browser, and that is all the
-app does for a search of X. A name that turns out to be no account's has what the device knows of the
+their own words, their group's name), and the accounts a favourite's own words name. What is listed
+under the fields is what can be added: the accounts that are no favourites yet, each with the button
+「追加」 (a favourite is not listed: the owner, the same day, 「お気に入りのものを表示しても意味ない」; one
+added from the list just now stays, and says 「登録済み」). X itself is not searched from the app: no
+service is asked (above). The owner then asked that what X finds be shown here (「Xから検索してヒットした
+アカウントを表示して」): that needs X's own API (a paid key, a sign-in, and somewhere to keep the key),
+which is the owner's decision and has not been made; until it is, the button 「X からさがす ↗」 stands
+under the first field from the start (the owner: 「はじめからxから探すというボタンは表示しておいて」) and
+opens X's own search in the browser, for the word that stands in the field as it is typed, and that is
+all the app does for a search of X. Do not put another service's search in its place. A name that turns out to be no account's has what the device knows of the
 word listed under the reader's answer. The second field (「お気に入りからさがす」) looks through the
 favourites as it is typed in and shows them to be chosen; one chosen, its group, the group's members,
-and the accounts its own words and its group's words name are listed (`relatedTo`, `relatedOf`), each
-with 「追加」 when it is no favourite yet. An account listed is read when the reader adds it, not
+and the accounts its own words and its group's words name are looked up (`relatedTo`, `relatedOf`), and
+the ones that are no favourites yet are listed, each with 「追加」. An account listed is read when the reader adds it, not
 before: nothing is read because another account names it. Added, it is read with the accounts that are
 due, and its group is found as any favourite's is.
 

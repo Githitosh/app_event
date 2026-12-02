@@ -2007,29 +2007,35 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await page.getAttribute('.ask textarea', 'placeholder'), await text('.ask .btn'), await page.getAttribute('.favfind', 'placeholder'), await chips(), await page.locator('.result > *').count()],
       ['@アカウント名・キーワード', '検索', 'お気に入りからさがす', ['ほしぞらパレット', '森野さんぷる'], 0]);
     assert.equal(await text('.favpick'), 'ほしぞらパレット\n森野さんぷる');                       // the favourites, and nothing else written there
+    /* The button that hands a word to X's own search is there from the start (the owner asked for it,
+       2026-12-02), and follows the word as it is typed. */
+    assert.deepEqual([await text('.hero .onx'), await page.getAttribute('.hero .onx', 'href'), await page.getAttribute('.hero .onx', 'target')], ['X からさがす ↗', 'https://x.com/search?f=user', '_blank']);
+    await page.fill('.ask textarea', 'ほしぞら');
+    assert.equal(await page.getAttribute('.hero .onx', 'href'), 'https://x.com/search?q=' + encodeURIComponent('ほしぞら') + '&f=user');
     /* A word that is no account's name: what the device knows is looked through, and what is found is
-       listed under the fields. Nobody is asked: X is not searched from here; a button hands the word to
+       listed under the fields: the accounts that are no favourites yet (a favourite is not listed: the
+       owner, 2026-12-02). Nobody is asked: X is not searched from here; the button hands the word to
        X's own search. */
     const before = net.asked.length;
     await look('メンバー');
     await page.waitForSelector('.result .sec h2');
     assert.deepEqual([await text('.result .sec h2'), await text('.result .sec .n'), await rows()],
-      ['「メンバー」の検索結果', '3件のアカウント', [['ほしぞらパレット', '@sample_idol', '登録済み'], ['@sample_sora', 'ほしぞらパレット のプロフィールより', '追加'], ['@sample_moon', 'ほしぞらパレット のプロフィールより', '追加']]]);
-    assert.deepEqual([await text('.result .onx'), await page.getAttribute('.result .onx', 'href'), await page.getAttribute('.result .onx', 'target'), net.asked.slice(before)],
-      ['X でさがす ↗', 'https://x.com/search?q=' + encodeURIComponent('メンバー') + '&f=user', '_blank', []]);
+      ['「メンバー」の検索結果', '2件のアカウント', [['@sample_sora', 'ほしぞらパレット のプロフィールより', '追加'], ['@sample_moon', 'ほしぞらパレット のプロフィールより', '追加']]]);
+    assert.deepEqual([await page.getAttribute('.hero .onx', 'href'), await page.locator('.result .onx').count(), net.asked.slice(before)],
+      ['https://x.com/search?q=' + encodeURIComponent('メンバー') + '&f=user', 0, []]);
     await shot('22-word-found');
     await look('姉妹 グループ');                                                         // every word typed is to be said
     await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.includes('姉妹'));
-    assert.deepEqual((await rows()).map(r => r[0]), ['ほしぞらパレット', '@sample_sora', '@sample_moon']);
+    assert.deepEqual((await rows()).map(r => r[0]), ['@sample_sora', '@sample_moon']);
     await look('どこにもない言葉');
     await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.includes('どこにもない'));
-    assert.deepEqual([await text('.result .sec .n'), await rows(), await text('.result .msg'), await page.locator('.result .onx').count(), net.asked.slice(before)], ['0件のアカウント', [], '見つかりませんでした。', 1, []]);
+    assert.deepEqual([await text('.result .sec .n'), await rows(), await text('.result .msg'), await page.locator('.hero .onx').count(), net.asked.slice(before)], ['0件のアカウント', [], '見つかりませんでした。', 1, []]);
     /* A word written as an account's name is taken for one, as before; when there is no such account,
        what the device knows of the word is listed under the answer. */
     await look('sora');
     await page.waitForSelector('.result .msg.bad');
     await page.waitForSelector('.result .sec h2');
-    assert.deepEqual([await text('.result .sec h2'), (await rows()).map(r => r[0] + '|' + r[2])], ['「sora」の検索結果', ['ほしぞらパレット|登録済み', '@sample_sora|追加']]);
+    assert.deepEqual([await text('.result .sec h2'), (await rows()).map(r => r[0] + '|' + r[2])], ['「sora」の検索結果', ['@sample_sora|追加']]);
     /* The second field: the favourites are looked through as it is typed in, and one is chosen. Its group
        and the accounts its words name are listed, each with the button that adds it. */
     await go('#/add');
@@ -2043,7 +2049,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await shot('22-who-goes-with-it');
     await page.click('.favpick .chip.pick[data-h="sample_actor"]');
     await page.waitForFunction(() => document.querySelector('.result .sec h2').textContent.startsWith('森野'));
-    assert.deepEqual(await rows(), [['ほしぞらパレット', '@sample_idol', '登録済み']]);          // (its own words name the other favourite)
+    assert.deepEqual([await rows(), await text('.result .sec .n'), await text('.result .msg')], [[], '0件のアカウント', '見つかりませんでした。']);   // (its own words name a favourite: nothing to add)
     /* Added by its button, the account is a favourite, and is read as one: the row is a favourite's, with
        its name on X; and it is found to be the group's member by what it says of itself. Nobody else was read. */
     await page.click('.favpick .chip.pick[data-h="sample_idol"]');
