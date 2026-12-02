@@ -2112,6 +2112,17 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.waitForSelector('.result .sec h2');
     assert.deepEqual([await text('.result .sec h2'), await text('.result .sec .n'), await rows(), await chips()],
       ['ほしぞらパレット のグループとアカウント', '2件のアカウント', [['@sample_sora', 'ほしぞらパレット のプロフィールより', '追加'], ['@sample_moon', 'ほしぞらパレット のプロフィールより', '追加']], ['ほしぞらパレット*', '森野さんぷる']]);
+    /* A favourite chosen: its posts are looked at further back for whom they point to (the owner asked
+       for a group's members to be listed, 2026-12-02): the favourite itself is asked, as far back as its
+       answers go, once; chosen again the same day, nothing is asked. Nobody else is asked. */
+    /* (but for the name that was looked up as an account's a moment ago) */
+    const dug = () => net.asked.slice(before).filter(a => a.endsWith('/statuses') && !a.endsWith('/sora/statuses'));
+    await page.waitForTimeout(1500);
+    const first = dug();
+    assert.ok(first.length >= 1 && first.every(a => a === 'api.fxtwitter.com/2/profile/sample_idol/statuses'), JSON.stringify(first));
+    await page.click('.favpick .chip.pick[data-h="sample_idol"]');
+    await page.waitForTimeout(800);
+    assert.deepEqual(dug(), first);
     /* With a favourite chosen, the button searches X for that account's name, there where X lists the
        accounts it finds (the owner asked for it, 2026-12-02): the one at the top, and the one under the
        list. A word typed in the first field takes its place at the top; the field emptied, the name is back. */

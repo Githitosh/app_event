@@ -9,7 +9,7 @@
 import { h, icon, PIN, CHEV, CROSS, PEN, STAR, CAL, LEFT, RIGHT, UP, TOP, confirmBox, nameBox, formBox, photoOpen, photoDraw, photoCut, toast } from './dom.mjs';
 import {
   S, DEMO, hooks, nav, t, W, lang, weekStart, region, holidayName, wdClass, kindOf, prefShown, titleOf, memoFor,
-  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, listedNow, inOrder, moveAccount, foundFor, relatedOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
+  key, has, nameOf, shownName, givenName, rename, isOwn, hueFor, paint, photoFor, setPhoto, faceFor, faceNow, listOf, pastEvents, groupsNow, setGroups, listedNow, inOrder, moveAccount, lookFurther, foundFor, relatedOf, rebuild, save, within, keysOf, read, keep, pictures, refresh, register, unregister, showAccount, showArea, putAwayCount, showPutAway, namesIn, why, stateWord, run,
   ownOf, addOwn, changeOwn, removeOwn,
   addDays, dow, fold, httpsOnly, xPost,
 } from './core.mjs';
@@ -1177,7 +1177,8 @@ export function add(params) {
   const onXRow = words => h('div', { class: 'rowbtns onxrow' }, onXLink(words));
   const xWord = chosen ? String((chosen.own ? shownName(chosen) : chosen.name || shownName(chosen)) || chosen.h) : '';
   const onX = onXLink(q || xWord);
-  const found = words => { const hits = fresh(foundFor(words)); return [
+  /* (a favourite found by its name: its group's posts are looked at further back for its members, once a day) */
+  const found = words => { const all = foundFor(words), hits = fresh(all), named = all.find(x => x.fav && x.called); if (named) lookFurther(named.h); return [
     h('div', { class: 'sec' }, h('h2', { text: t('add.found', words) }), h('span', { class: 'n num', text: t('add.many', hits.length) })), rows(hits), onXRow(words)]; };
   const pickBox = () => {
     const field = h('input', { class: 'favfind', type: 'search', name: 'fav', placeholder: t('add.fav'), 'aria-label': t('add.fav'), autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'search' });
@@ -1242,6 +1243,7 @@ export function add(params) {
     out.replaceChildren(h('p', { class: 'msg bad', text: t('add.bad') }));
   } else if (chosen) {
     const list = fresh(relatedOf(chosen.h));
+    lookFurther(chosen.h);
     out.replaceChildren(h('div', { class: 'sec' }, h('h2', { text: t('add.related', shownName(chosen)) }), h('span', { class: 'n num', text: t('add.many', list.length) })), rows(list), onXRow(xWord));
   }
   return [

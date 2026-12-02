@@ -101,7 +101,7 @@ const isOf = (x, y) => { const n = says(x, y); return n >= 2 && n > says(y, x); 
 
 /* The accounts a favourite's posts point to, as they are kept (lib/readers.mjs `near`): a few, each with
    its name on X and a little of its own words. */
-const NEAR_MOST = 20, NEAR_WORDS = 160;
+const NEAR_MOST = 40, NEAR_WORDS = 160;
 export function nearOf(v) {
   const out = [], had = new Set();
   for (const x of Array.isArray(v) ? v : []) {
@@ -110,6 +110,21 @@ export function nearOf(v) {
     out.push({ h: x.h, name: [...String(typeof x.name === 'string' ? x.name : '').replace(/\s+/g, ' ').trim()].slice(0, 80).join(''), about: [...aboutOf(x.about)].slice(0, NEAR_WORDS).join(''), n: Number.isInteger(x.n) && x.n > 0 ? x.n : 1 });
   }
   return out;
+}
+
+/* What is kept of them grows as the account is read again, and when its posts are looked at further
+   back (the owner, 2026-12-02: the members of a group are to be listed; seen on a real member's posts:
+   the latest twenty point to one fellow member, a hundred to three). An account met again keeps the
+   larger number and what is known of it; forty at most, the most pointed to first, the newly met before
+   the old among equals. */
+export function moreNear(kept, fresh) {
+  const by = new Map();
+  for (const x of [...nearOf(fresh), ...nearOf(kept)]) {
+    const had = by.get(low(x.h));
+    if (!had) by.set(low(x.h), { ...x });
+    else { had.n = Math.max(had.n, x.n); if (!had.name && x.name) had.name = x.name; if (!had.about && x.about) had.about = x.about; }
+  }
+  return nearOf([...by.values()].map((x, i) => ({ x, i })).sort((a, b) => b.x.n - a.x.n || a.i - b.i).map(({ x }) => x));
 }
 
 /* accounts: [{ h, name, about, own, group, fixed }]: the favourites: an account's name on X and its own
@@ -291,8 +306,9 @@ export function findAccounts(accounts, words) {
   const favs = [], rest = [], had = new Set(list.map(a => low(a.h))), called = [];
   for (const a of list) {
     if (!said(flat([nameOf(a), a.own ? '' : a.h, a.own ? '' : aboutOf(a.about), nameOf(by.get(low(a.group)))].join(' ')))) continue;
-    favs.push({ h: a.h, name: '', fav: true, from: '', as: '' });
-    if (said(flat([nameOf(a), a.own ? '' : a.h].join(' ')))) called.push(a);
+    const byName = said(flat([nameOf(a), a.own ? '' : a.h].join(' ')));
+    favs.push({ h: a.h, name: '', fav: true, from: '', as: '', ...(byName ? { called: true } : {}) });
+    if (byName) called.push(a);
   }
   /* Who goes with the favourites the word is a name of: its group, and that group's members. */
   const role = new Map();

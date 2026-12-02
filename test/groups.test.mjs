@@ -1,7 +1,7 @@
 /* A group and its members, told from what the accounts say of themselves on X (lib/groups.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guessGroups, aboutOf, nearOf, listed, moved, relatedTo, findAccounts, bracketOf } from '../src/lib/groups.mjs';
+import { guessGroups, aboutOf, nearOf, moreNear, listed, moved, relatedTo, findAccounts, bracketOf } from '../src/lib/groups.mjs';
 
 test("a member's name carries its group's name beside its own", () => {
   assert.deepEqual(guessGroups([
@@ -147,8 +147,15 @@ test("who goes with a favourite, told from the accounts its posts point to: its 
     { h: 'Group_A', name: 'グループA', shown: 'グループA', near: [{ h: 'saburo', name: '三郎', about: '@group_a', n: 2 }, { h: 'm1', name: '花子', about: '', n: 7 }] }];
   assert.deepEqual(told(both), ['Group_A:group=グループA', 'saburo+:member=三郎', 'taro_a+:member=太郎（グループA）']);
   /* What is kept of the accounts the posts point to: a few, each once, with a name on one line and a little of its words. */
-  const kept = nearOf([{ h: 'a', name: ' x \n y ', about: 'あ'.repeat(300), n: 2.5 }, { h: 'A', n: 9 }, { h: 'bad name' }, null, 'words', { h: 'b', n: 3 }, ...Array.from({ length: 30 }, (x, i) => ({ h: 'more' + i }))]);
-  assert.deepEqual([kept.length, kept[0].name, [...kept[0].about].length, kept[0].n, kept[1], nearOf(null), nearOf('x')], [20, 'x y', 160, 1, { h: 'b', name: '', about: '', n: 3 }, [], []]);
+  const kept = nearOf([{ h: 'a', name: ' x \n y ', about: 'あ'.repeat(300), n: 2.5 }, { h: 'A', n: 9 }, { h: 'bad name' }, null, 'words', { h: 'b', n: 3 }, ...Array.from({ length: 50 }, (x, i) => ({ h: 'more' + i }))]);
+  assert.deepEqual([kept.length, kept[0].name, [...kept[0].about].length, kept[0].n, kept[1], nearOf(null), nearOf('x')], [40, 'x y', 160, 1, { h: 'b', name: '', about: '', n: 3 }, [], []]);
+  /* What is kept grows as the account is read again and its posts are looked at further back: an account
+     met again keeps the larger number and what was known of it; the most pointed to first, the newly
+     met before the old among equals; forty at most. */
+  const before = [{ h: 'umi_hp', name: 'うみ【ほしパレ】', about: '青', n: 1 }, { h: 'hall_x', name: 'サンプルホール', about: '', n: 3 }];
+  const after = moreNear(before, [{ h: 'Umi_HP', name: '', about: '', n: 2 }, { h: 'riku_hp', name: 'りく【ほしパレ】', about: '', n: 1 }, { h: 'sora_hp', name: 'そら【ほしパレ】', about: '', n: 3 }]);
+  assert.deepEqual(after.map(x => `${x.h}=${x.name}(${x.n})`), ['sora_hp=そら【ほしパレ】(3)', 'hall_x=サンプルホール(3)', 'Umi_HP=うみ【ほしパレ】(2)', 'riku_hp=りく【ほしパレ】(1)']);
+  assert.deepEqual([moreNear(before, []).length, moreNear(null, null), moreNear(before, Array.from({ length: 60 }, (x, i) => ({ h: 'm' + i, n: 5 }))).length], [2, [], 40]);
 });
 
 test('a name written twice, in full and in short: the members carry the short one; a group that passes on nobody\'s posts has its members told from the other favourites\' posts', () => {
@@ -195,6 +202,8 @@ test('the name in 【 】 in an account\'s name: members are looked for by it, a
   assert.deepEqual(told('sora_s'), ['umi_s+:member', 'hall_x+:near', 'riku_o+:near']);
   /* Words with a name in 【 】: that name alone is looked for (the other words are not asked for too). */
   const found = words => findAccounts(list, words).map(x => `${x.h}${x.fav ? '' : '+'}${x.as ? ':' + x.as : ''}`);
+  /* (a favourite found by its name is told so: its group's posts are then looked at further back) */
+  assert.deepEqual(findAccounts(list, 'サンプル学園').filter(x => x.called).map(x => x.h), ['smp_info']);
   assert.deepEqual([found('サンプル学園【SMP】'), found('なにか ほかの言葉【ｓｍｐ】'), found('サンプル学園'), found('【OTR】')], [['smp_info', 'sora_s', 'umi_s+:member'], ['smp_info', 'sora_s', 'umi_s+:member'], ['smp_info', 'umi_s+:member'], ['riku_o+']]);
 });
 

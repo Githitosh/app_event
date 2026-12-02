@@ -521,6 +521,23 @@ so nothing was listed for it. What was done, with what the device has and nothin
   and under the line that says nothing was found, for the word or the account that was looked for. It is
   a link, as before: the app asks nobody to search.
 
+The members are looked for further back, and what was met is kept (the owner, 2026-12-02, with a picture
+of X's own search listing every member: 「【】付きの検索だけでなく、アカウント名やプロフィールから、同じ
+グループを検知して、検索結果にメンバーを、表示して」). Telling a member is not what is missing (its name
+in 【 】, its profile's words): who can be listed is who the device has seen, and it sees the accounts
+that the favourites' posts point to. So:
+
+- When a favourite is chosen where an account is added, or a favourite is found by its name there, its
+  posts, its group's and the posts of that group's members among the favourites are read further back
+  (`lookFurther` in `src/app/core.mjs`: five answers each, about a hundred posts), only for the accounts
+  they point to: no event and no picture is read from them. Gently: one account at a time, six at
+  most, each once a day, not while the favourites are being read, stopped when a reader says "too
+  many". Nobody is read but favourites the reader named. (Seen on a real member's posts: the latest
+  twenty point to one fellow member, a hundred to three.)
+- The accounts a favourite's posts point to are kept as the account is read again (`moreNear` in
+  `src/lib/groups.mjs`: forty at most, twenty before; an answer that tells fewer does not take away what
+  was met before).
+
 Who is listed is still only who the device has seen: a member that neither the group nor a favourite has
 passed on, quoted or named is not known, and X's own list of whom an account follows is not read (that
 would be another way of reading: the owner's decision). The button to X is the way then; the README says so.

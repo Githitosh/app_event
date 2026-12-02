@@ -16,7 +16,7 @@ import { announcements, mergeAll, memoOf, carryOver, showDay, picturePosts, edit
 import { PREPARATIONS, LARGER, prepare, mergeReadings, picturesSay, waysFor, enoughFor } from '../lib/ocr.mjs';
 import { words, langOf, kindWord, prefWord } from '../lib/i18n.mjs';
 import { writer, regionOf, weekStartOf } from '../lib/dates.mjs';
-import { aboutOf, nearOf, guessGroups, listed, moved, relatedTo, findAccounts } from '../lib/groups.mjs';
+import { aboutOf, nearOf, moreNear, guessGroups, listed, moved, relatedTo, findAccounts } from '../lib/groups.mjs';
 import { holidayOn } from '../lib/holidays.mjs';
 import { createStore } from '../lib/store.mjs';
 import { settingsFrom } from '../lib/backup.mjs';
@@ -520,8 +520,8 @@ export async function read(hdl) {
     h: r.h, name: r.name || (had && had.name) || '', face: r.face || (had && had.face) || '',
     /* (the account's own words about itself: what was kept stays when the reader did not tell them) */
     about: typeof r.about === 'string' ? r.about : (had && had.about) || '',
-    /* (the accounts its posts point to: the ones kept stay when this answer told none) */
-    near: Array.isArray(r.near) && r.near.length ? r.near : (had && had.near) || [],
+    /* (the accounts its posts point to: the ones met before are kept beside the ones this answer told) */
+    near: moreNear((had && had.near) || [], r.near || []),
     at: got ? now : (old && old.at) || 0, tried: now,
     /* An announcement that has moved down the account's page since it was read stays until its day is over.
        A notice among the posts (a change, a day put off, an event called off) changes the event it is
@@ -533,6 +533,45 @@ export async function read(hdl) {
   };
 }
 const intoCache = hdl => items => { const c = S.cache[key(hdl)]; if (c) c.list = amended([...c.list, ...items], c.notes); };
+/* The members of a group are looked for further back (the owner, 2026-12-02: 「アカウント名やプロフィール
+   から、同じグループを検知して、検索結果にメンバーを、表示して」). Who can be listed is who the device
+   has seen, and it sees the accounts that the favourites' posts point to: so, when a favourite is chosen
+   where an account is added (or its name is looked for), its posts, its group's and the posts of that
+   group's members among the favourites are read further back (five answers each, about a hundred
+   posts), only for the accounts they point to: no event is read from them, and no picture. Gently: one
+   account at a time, six accounts at most, each once a day; not while the favourites are being read;
+   stopped when a reader says "too many". Nobody is read but favourites the reader named. */
+const DIG_PAGES = 5, DIG_MOST = 6;
+export const dig = { busy: false, done: 0, total: 0 };
+export function lookFurther(hdl) {
+  if (DEMO || !S.agreed || !S.online || dig.busy || run) return;
+  const me = S.accounts.find(a => key(a.h) === key(hdl));
+  if (!me) return;
+  const main = me.group && has(me.group) ? key(me.group) : S.accounts.some(a => a.group && key(a.group) === key(me.h)) ? key(me.h) : '';
+  const names = [key(me.h), ...(main ? [main, ...S.accounts.filter(a => a.group && key(a.group) === main).map(a => key(a.h))] : [])];
+  const now = Date.now();
+  const due = k => { const a = S.accounts.find(x => key(x.h) === k), c = S.cache[k]; return !!a && !a.own && !!c && !!c.at && now - (c.dug || 0) > DAY; };
+  const todo = [...new Set(names)].filter(due).slice(0, DIG_MOST);
+  if (!todo.length) return;
+  Object.assign(dig, { busy: true, done: 0, total: todo.length });
+  hooks.status();
+  (async () => {
+    for (const k of todo) {
+      try {
+        const r = await readAccount(k, { pages: DIG_PAGES });
+        const c = S.cache[k];
+        if (c && has(k)) { c.near = moreNear(c.near, r.near || []); c.dug = Date.now(); dirty.now = true; }
+      } catch (e) {
+        if (e instanceof ReadFailed && (e.why === 'busy' || e.why === 'offline')) break;
+        const c = S.cache[k];
+        if (c) c.dug = Date.now();
+      }
+      dig.done++; hooks.status();
+      if (dig.done < dig.total) await sleep(GAP);
+    }
+    dig.busy = false; save(); hooks.status(); hooks.redraw(true);
+  })();
+}
 /* Everything anew (the owner asked for it, 2026-12-02: a button in the settings, 「全更新」: 「そのボタン
    押すと全て改めて更新するようにして」): every favourite is read now, as far back as a first read, and
    the pictures of its posts are read again, also those read before. What is kept stays until it is read. */
@@ -548,7 +587,7 @@ export function keep(entry) {
   if (a) { a.h = entry.h; if (entry.name) a.name = entry.name; }
   S.cache[key(entry.h)] = { v: RULES, at: entry.at, tried: entry.tried, name: entry.name, list: entry.list, state: entry.state, pending: entry.pending || [], notes: entry.notes || [], face: portrait(entry.face),
     about: aboutOf(entry.about != null ? entry.about : (S.cache[key(entry.h)] || {}).about),
-    near: nearOf(entry.near != null ? entry.near : (S.cache[key(entry.h)] || {}).near) };
+    near: nearOf(entry.near != null ? entry.near : (S.cache[key(entry.h)] || {}).near), dug: (S.cache[key(entry.h)] || {}).dug || 0 };
   pictures(entry.h, entry.pending, intoCache(entry.h));
   wantFace(entry.h, entry.face);
   if (a) autoGroups(entry.h);

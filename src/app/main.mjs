@@ -5,7 +5,7 @@
    inside it. */
 import './compat.mjs';
 import { h } from './dom.mjs';
-import { S, DEMO, hooks, nav, t, W, key, todayIso, restore, save, saved, rebuild, refresh, picturesWaiting, remindSoon, run, pic, dirty } from './core.mjs';
+import { S, DEMO, hooks, nav, t, W, key, todayIso, restore, save, saved, rebuild, refresh, picturesWaiting, remindSoon, run, pic, dig, dirty } from './core.mjs';
 import { home, weekend, search, calendar, favs, account, add } from './views.mjs';
 import { settings, edits, later, page, welcome } from './settings.mjs';
 import * as native from './native.mjs';
@@ -42,6 +42,8 @@ function showStatus(pending) {
   reloadBtn.hidden = DEMO || fresh() || !S.accounts.some(a => !a.own);   // (an account of the reader's own is not read)
   statusBox.classList.toggle('warn', !run && (!!S.note || S.unsaved));
   if (run) box.replaceChildren(...bar('status.reading', run.done, run.total));
+  /* (a group's posts looked at further back, for its members: core.mjs lookFurther) */
+  else if (dig.busy && dig.total) box.replaceChildren(...bar('status.reading', dig.done, dig.total));
   else if (pic.busy && pic.total) box.replaceChildren(...bar('status.pictures', pic.done, pic.total));
   else if (S.unsaved) box.replaceChildren(h('span', { text: t('status.unsaved') }));
   else if (!S.online) box.replaceChildren(h('span', { class: 'offline', text: t('status.offline') }));
