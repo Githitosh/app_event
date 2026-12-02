@@ -1709,8 +1709,8 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* The favourites have a button for the groups (the owner asked for it, 2026-12-02). In its box the
        group's own account is chosen, and the other favourites are ticked as its members. */
     await go('#/favs');
-    assert.equal(await text('.rowbtns .groups'), 'グループ設定');
-    await page.click('.rowbtns .groups');
+    assert.equal(await text('.favsec .groups'), 'グループ設定');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     const members = () => page.locator('dialog.form-box .members .pick').evaluateAll(l => l.map(p => [p.querySelector('span:last-child').textContent, p.querySelector('input').checked, p.querySelector('input').disabled]));
     assert.deepEqual([await text('dialog.form-box h2'), await page.locator('dialog.form-box .groups > .main > span').allInnerTexts(), await page.locator('dialog.form-box select option').allInnerTexts(), await page.locator('dialog.form-box .members').isVisible(), await page.locator('dialog.form-box .links .btn').allInnerTexts()],
@@ -1723,7 +1723,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await page.click('dialog.form-box button[value="no"]');
     await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
     assert.doesNotMatch(await text(row('sample_actor') + ' .handle'), /メンバー/);
-    await page.click('.rowbtns .groups');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     await page.selectOption('dialog.form-box select', 'sample_idol');
     await page.check('dialog.form-box .members .pick input');
@@ -1770,7 +1770,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     await go('#/favs');
     await page.click(row('sample_idol') + ' .sight');
     /* The box again: the group as it is kept; the member unticked, the group is no group any more. */
-    await page.click('.rowbtns .groups');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     assert.deepEqual([await page.inputValue('dialog.form-box select'), await members()], ['sample_idol', [['森野さんぷる', true, false]]]);
     await page.selectOption('dialog.form-box select', 'sample_actor');
@@ -1823,7 +1823,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const members = () => page.locator('dialog.form-box .members .pick').evaluateAll(l => l.map(p => [p.querySelector('span:last-child').textContent, p.querySelector('input').checked]));
     const tick = async (name, on) => {
       await go('#/favs');
-      await page.click('.rowbtns .groups');
+      await page.click('.favsec .groups');
       await page.waitForSelector('dialog.form-box[open]');
       await page.selectOption('dialog.form-box select', 'sample_idol');
       const had = await members();
@@ -1881,7 +1881,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     const members = () => page.locator('dialog.form-box .members .pick').evaluateAll(l => l.map(p => [p.querySelector('span:last-child').textContent, p.querySelector('input').checked]));
     const before = net.asked.length;
     await go('#/favs');
-    await page.click('.rowbtns .groups');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     /* The last choice makes a group by its name (the owner asked for it, 2026-12-02): a field for the name, and every favourite to tick. */
     assert.deepEqual([await page.locator('dialog.form-box select option').allInnerTexts(), await page.locator('dialog.form-box .who-new').isVisible()], [['（選ぶ）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）', '新しく入力'], false]);
@@ -1902,7 +1902,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.match(hdl, /^me_[0-9a-z]{1,12}$/);
     assert.deepEqual([(await text('.hero .count')).replace(/\s+/g, ''), await text(made + ' .handle'), (await text(row('sample_actor') + ' .handle')).replace(/^.*・/, ''), net.asked.slice(before)], ['3', '自分で追加・グループ（メンバー1人）', 'ほしもり座 のメンバー', []]);
     /* It is chosen like the others from then on (it has no @name); one more member is ticked. */
-    await page.click('.rowbtns .groups');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     assert.deepEqual([await page.inputValue('dialog.form-box select'), await page.locator('dialog.form-box select option').allInnerTexts(), await members()],
       [hdl, ['（選ぶ）', 'ほしぞらパレット（@sample_idol）', '森野さんぷる（@sample_actor）', 'ほしもり座', '新しく入力'], [['ほしぞらパレット', false], ['森野さんぷる', true]]]);
@@ -1954,7 +1954,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     /* (The member the reader put into a group by hand in the step before is found again by itself, by
        what it says of itself on X, once that group is gone: it is taken out by hand, and stays out.) */
     if (await page.locator('.grouplist').count()) {
-      await page.click('.rowbtns .groups');
+      await page.click('.favsec .groups');
       await page.waitForSelector('dialog.form-box[open]');
       await page.uncheck('dialog.form-box .members .pick input:checked');
       await page.click('dialog.form-box .save');
@@ -1967,7 +1967,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
        lines and no word. The buttons at the foot are the others. */
     await go('#/favs');
     assert.deepEqual(await page.evaluate(() => { const top = document.querySelector('.favtop'), box = document.querySelector('.favlist, .grouplist'); return [[...top.children].map(c => c.tagName + (c.getAttribute('href') || '') + ':' + c.textContent.trim()), !!(top.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING), [...document.querySelectorAll('.rowbtns .btn')].map(b => b.textContent)]; }),
-      [['A#/add:＋ アカウントを追加'], true, ['すべて更新', '一覧を共有', 'グループ設定']]);
+      [['A#/add:＋ アカウントを追加'], true, ['すべて更新', '一覧を共有']]);
     /* (the small button: on the heading's own line, at its right end; three lines, no word) */
     assert.deepEqual(await page.locator('.favhead .sort').evaluate(b => { const r = b.getBoundingClientRect(), h1 = document.querySelector('.favhead h1').getBoundingClientRect(), main = document.querySelector('#main').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.querySelector('#main')).paddingRight) || 0;
       return [r.width, r.height, b.textContent, b.querySelectorAll('svg path').length >= 1, r.top < h1.bottom && r.bottom > h1.top, r.left > h1.left, Math.abs(r.right - (main.right - pad)) <= 1]; }), [44, 44, '', true, true, true, true]);
@@ -2004,14 +2004,18 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual([await names('.favlist'), await page.locator('.idol.fav.sorting').count()], [['森野さんぷる', 'ほしぞらパレット'], 0]);
     /* A group's own account is listed above the accounts, each list under a heading of its own (the
        owner, 2026-12-02: 「グループを上にして」); in an event it stands before them. */
-    await page.click('.rowbtns .groups');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     await page.selectOption('dialog.form-box select', 'sample_idol');
     await page.check('dialog.form-box .members .pick input');
     await page.click('dialog.form-box .save');
     await page.waitForFunction(() => !document.querySelector('dialog.form-box'));
     assert.deepEqual([await names('.favlist'), await page.locator('#main .sec h2').allInnerTexts(), await names('.grouplist'), (await text('.hero .count')).replace(/\s+/g, '').replace('/100', '')], [['森野さんぷる'], ['グループ', 'アカウント'], ['ほしぞらパレット'], '2']);
-    assert.deepEqual(await page.locator('#main .sec, #main .box').evaluateAll(l => l.map(x => (x.classList.contains('sec') ? x.textContent : x.className.replace('box ', '')))), ['グループ', 'grouplist', 'アカウント', 'favlist']);
+    assert.deepEqual(await page.locator('#main .sec, #main .box').evaluateAll(l => l.map(x => (x.classList.contains('sec') ? x.querySelector('h2').textContent : x.className.replace('box ', '')))), ['グループ', 'grouplist', 'アカウント', 'favlist']);
+    /* The button that sets the groups up stands at the right end of the line of the heading 「グループ」
+       (the owner asked for it, 2026-12-02); the buttons at the foot are the two others. */
+    assert.deepEqual(await page.locator('.favsec').evaluate(sec => { const b = sec.querySelector('.groups').getBoundingClientRect(), h2 = sec.querySelector('h2').getBoundingClientRect(), r = sec.getBoundingClientRect();
+      return [sec.querySelector('.groups').textContent, b.top < h2.bottom && b.bottom > h2.top, Math.abs(b.right - r.right) <= 1, b.left > h2.right, [...document.querySelectorAll('.rowbtns .btn')].map(x => x.textContent)]; }), ['グループ設定', true, true, true, ['すべて更新', '一覧を共有']]);
     await shot('21-favourites-and-groups');
     await page.click('.favhead .sort');
     assert.deepEqual([(await buttons('sample_actor')).map(b => b[2]), (await buttons('sample_idol')).map(b => b[2])], [[true, true, true], [true, true, true]]);   // one of its like: nowhere to move
@@ -2021,7 +2025,7 @@ const OUTSIDE = ['api.fxtwitter.com', 'api.vxtwitter.com', 'pbs.twimg.com'];
     assert.deepEqual(await page.locator('.homefoot .chips .chip.fav a').evaluateAll(l => l.map(a => a.firstChild.textContent)), ['ほしぞらパレット', '森野さんぷる']);
     /* (as it was before this: no group, and the favourites in the order they were kept in) */
     await go('#/favs');
-    await page.click('.rowbtns .groups');
+    await page.click('.favsec .groups');
     await page.waitForSelector('dialog.form-box[open]');
     await page.uncheck('dialog.form-box .members .pick input');
     await page.click('dialog.form-box .save');

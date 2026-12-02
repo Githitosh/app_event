@@ -360,7 +360,9 @@ events changed by hand (「分けた予定」, 「元に戻す」), and goes int
 
 The favourites have groups (the owner asked for them, 2026-12-02: 「お気に入りのところで、グループ設定
 できるように」; a group has an account of X of its own, which is its main account, and members, who are
-favourites too). The button 「グループ設定」 on the favourites' screen opens a box: the group's account is
+favourites too). The button 「グループ設定」 on the favourites' screen (at the right end of the line of the heading
+「グループ」: the owner, 2026-12-02, 「グループ設定ボタンは、グループの文字の行の右端につけて」; among the
+buttons at the foot before) opens a box: the group's account is
 chosen among the favourites, and its members are ticked among the other favourites (`group` on a
 member: the name of the group's own account; `groupsOf` in `src/lib/merge.mjs`, `groupsNow` and `setGroups`
 in `src/app/core.mjs`, `editGroups` in `src/app/views.mjs`). A member is in one group; a group's own account is
@@ -417,15 +419,16 @@ account has the group's members in it (`withOwn` in `src/lib/own.mjs`; so has on
 group's account of X). The group's own account is not put into an event it did not announce, and an
 event of the reader's own is still not made one with the events read. Such a group is found by itself
 too, by its name alone (`guessGroups`: an account whose name on X carries the group's whole name beside
-its own). The button 「グループ設定」 is there as soon as there is a favourite.
+its own). The button 「グループ設定」 is there as soon as there is a favourite: so is the heading 「グループ」 that
+carries it, also before there is a group.
 
 The favourites are in the reader's order, and the groups are listed apart from them (the owner asked for
 it, 2026-12-02: 「グループと分けて表示して、お気に入りは表示順変えられるようにして。その順番が、優先して
 カレンダーやイベントのアイコンの最初に表示されるように紐付けしておいて」). On the favourites' screen the
 groups' own accounts (an account another favourite is a member of) stand in one box, under the heading
 「グループ」, and the accounts in a second one under it, under the heading 「アカウント」: the groups above
-(the owner, the same day: 「お気に入りは、グループを上にして」); with no group there is one list and no
-heading (`listed` in `src/lib/groups.mjs`). At the top of that screen, above the groups, stand the way
+(the owner, the same day: 「お気に入りは、グループを上にして」); with no group yet the heading 「グループ」 stands alone, with its button, above the accounts
+(`listed` in `src/lib/groups.mjs`; in the sample, which has no such button, there is one list and no heading). At the top of that screen, above the groups, stand the way
 to add an account (「＋ アカウントを追加」, under the heading) and a small button with three lines and no
 word, at the right end of the heading's own line (the owner, the same day: 「三ボタンは、お気に入りと
 同じ行の右端にして」)

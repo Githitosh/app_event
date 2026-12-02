@@ -1059,6 +1059,7 @@ export function favs() {
     const r = await native.shareText({ title: t('app.name'), text: t('favs.shareText', ofX.length, ofX.map(a => '@' + a.h).join(' ')) });
     if (r === 'copied') toast(t('share.copied')); else if (r === 'failed') toast(t('share.failed'));
   };
+  const setup = S.accounts.length && !DEMO ? h('button', { class: 'btn small ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') }) : null;
   return [
     /* The way to add an account, and the button that puts the favourites in order, stand at the top,
        above the groups (the owner asked for it, 2026-12-02: at the foot they went down as the
@@ -1071,14 +1072,18 @@ export function favs() {
         onclick: () => { sorting = !sorting; hooks.route(true); } }, icon(LINES)) : null),
     h('div', { class: 'favtop' }, h('a', { class: 'btn', href: '#/add', text: t('favs.add') })),
     S.accounts.length ? null : h('div', { style: 'margin-top:16px' }, nothingYet()),
-    lists.groups.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.groupsTitle') })) : null,
+    /* The heading 「グループ」 has the button that sets the groups up at the right end of its line (the
+       owner asked for it, 2026-12-02: 「グループ設定ボタンは、グループの文字の行の右端につけて」; before,
+       it stood among the buttons at the foot). So the heading is there as soon as there is a favourite,
+       also before there is a group: the button is how the first one is made. The accounts then have
+       their heading too. (The sample has no such button, and its headings are as before.) */
+    lists.groups.length || setup ? h('div', { class: 'sec favsec' }, h('h2', { text: t('favs.groupsTitle') }), setup) : null,
     lists.groups.length ? h('div', { class: 'box grouplist' }, lists.groups.map(row)) : null,
-    lists.groups.length && lists.favs.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.accountsTitle') })) : null,
-    lists.favs.length ? h('div', { class: 'box favlist', style: lists.groups.length ? null : 'margin-top:16px' }, lists.favs.map(row)) : null,
-    S.accounts.length && !DEMO ? h('div', { class: 'rowbtns' },
-      ofX.length ? h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }) : null,
-      ofX.length ? h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') }) : null,
-      h('button', { class: 'btn ghost groups', type: 'button', onclick: editGroups, text: t('favs.groups') })) : null,
+    (lists.groups.length || setup) && lists.favs.length ? h('div', { class: 'sec' }, h('h2', { text: t('favs.accountsTitle') })) : null,
+    lists.favs.length ? h('div', { class: 'box favlist', style: lists.groups.length || setup ? null : 'margin-top:16px' }, lists.favs.map(row)) : null,
+    ofX.length && !DEMO ? h('div', { class: 'rowbtns' },
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => refresh(true), text: t('favs.refresh') }),
+      h('button', { class: 'btn ghost', type: 'button', onclick: share, text: t('favs.share') })) : null,
   ];
 }
 
